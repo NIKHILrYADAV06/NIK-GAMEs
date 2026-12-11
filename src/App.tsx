@@ -413,9 +413,9 @@ export function App() {
       : null;
 
   return (
-    <main className="relative flex h-[100dvh] w-screen flex-col overflow-hidden bg-[#12151C]">
-      {/* Full-bleed live golden-hour Grand Prix track canvas */}
-      <div ref={stageRef} className="relative min-h-[200px] flex-1 w-full overflow-hidden">
+    <main className="relative flex h-[100dvh] w-screen flex-col overflow-hidden bg-black text-white">
+      {/* Full-bleed live Grand Prix track canvas */}
+      <div ref={stageRef} className="relative min-h-[110px] flex-1 w-full overflow-hidden sm:min-h-[180px]">
         <canvas ref={canvasRef} className="block h-full w-full" />
 
         {hud && hud.phase === "start" && (

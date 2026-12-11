@@ -61,13 +61,13 @@ export function TouchKeyboard({
   return (
     <div
       aria-label="Touch racing keyboard"
-      className="relative z-20 shrink-0 select-none bg-[#0D1017] px-1.5 pt-1.5 pb-safe sm:px-3 sm:pt-2"
+      className="relative z-20 shrink-0 select-none border-t border-white/12 bg-[#050505] px-1 pt-1.5 pb-safe sm:px-3 sm:pt-2"
     >
-      <div className="mx-auto flex w-full max-w-[600px] flex-col gap-1.5">
+      <div className="mx-auto flex w-full max-w-[680px] flex-col gap-1 sm:gap-1.5">
         {ROWS.map((row, rowIdx) => (
           <div
             key={rowIdx}
-            className="flex w-full justify-center gap-[5px] sm:gap-1.5"
+            className="flex w-full justify-center gap-[4px] sm:gap-1.5"
             style={{
               paddingLeft: rowIdx === 1 ? "4.5%" : rowIdx === 2 ? "11%" : undefined,
               paddingRight: rowIdx === 1 ? "4.5%" : rowIdx === 2 ? "11%" : undefined,
@@ -84,12 +84,12 @@ export function TouchKeyboard({
                   onPointerUp={handleKeyUp}
                   onPointerCancel={handleKeyUp}
                   onPointerLeave={handleKeyUp}
-                  className={`touch-key font-mono-race flex h-[45px] flex-1 cursor-pointer items-center justify-center rounded-lg border text-[18px] font-bold uppercase sm:h-[48px] ${
+                  className={`touch-key font-mono-race flex h-[clamp(34px,5.6dvh,50px)] flex-1 cursor-pointer items-center justify-center rounded-lg border text-[clamp(14px,3.9vw,19px)] font-bold uppercase ${
                     isHeld
-                      ? "translate-y-[2px] scale-[0.96] border-amber-300 bg-[#FF5733] text-white shadow-none"
+                      ? "translate-y-[2px] scale-[0.96] border-white bg-white text-black shadow-none"
                       : isNext
-                        ? "border-amber-300/75 bg-[#2A2622] text-[#FFF8E7] shadow-[0_3px_0_#0A0C11,0_0_12px_rgba(255,190,11,0.22)]"
-                        : "border-white/10 bg-[#1C212E] text-[#E6EBF5] shadow-[0_3px_0_#0A0C11] hover:bg-[#23293A]"
+                        ? "border-white/85 bg-[#242424] text-white shadow-[0_3px_0_#000000,0_0_12px_rgba(255,255,255,0.22)]"
+                        : "border-white/14 bg-[#121212] text-neutral-200 shadow-[0_3px_0_#000000] hover:bg-[#1B1B1B]"
                   }`}
                 >
                   {ch}
@@ -100,7 +100,7 @@ export function TouchKeyboard({
         ))}
 
         {/* Ergonomic full-width thumb Nitro Overdrive bar */}
-        <div className="px-[10%] pt-0.5">
+        <div className="px-[8%] pt-0.5 sm:px-[10%]">
           <button
             type="button"
             disabled={!nitroReady}
@@ -108,33 +108,35 @@ export function TouchKeyboard({
               e.preventDefault();
               if (nitroReady) onNitro();
             }}
-            className={`touch-key relative flex h-[42px] w-full items-center justify-center gap-2 overflow-hidden rounded-xl border transition ${
+            className={`touch-key relative flex h-[clamp(34px,5.2dvh,44px)] w-full items-center justify-center gap-2 overflow-hidden rounded-xl border transition ${
               nitroActive
-                ? "border-sky-300/85 bg-sky-950/70"
+                ? "border-white bg-white text-black"
                 : nitroReady
-                  ? "cursor-pointer border-amber-300 bg-amber-950/40 shadow-[0_3px_0_#7C2D12,0_0_20px_rgba(255,190,11,0.4)] active:translate-y-[2px]"
-                  : "border-white/10 bg-[#171B26] shadow-[0_2px_0_#0A0C11]"
+                  ? "cursor-pointer border-white bg-white text-black shadow-[0_3px_0_#737373,0_0_20px_rgba(255,255,255,0.35)] active:translate-y-[2px]"
+                  : "border-white/18 bg-[#0C0C0C] text-white shadow-[0_2px_0_#000000]"
             }`}
           >
-            <div
-              className={`absolute inset-y-0 left-0 transition-[width] duration-100 ${
-                nitroActive
-                  ? "bg-gradient-to-r from-sky-500 via-cyan-400 to-sky-300"
-                  : nitroReady
-                    ? "bg-gradient-to-r from-[#FF4D2D] via-orange-500 to-amber-300"
-                    : "bg-gradient-to-r from-[#FF4D2D]/80 to-amber-400/80"
-              }`}
-              style={{ width: `${fillPct}%` }}
-            />
+            {!nitroReady && !nitroActive && (
+              <div
+                className="absolute inset-y-0 left-0 border-r-2 border-white bg-gradient-to-r from-neutral-800 to-neutral-600 transition-[width] duration-100"
+                style={{ width: `${fillPct}%` }}
+              />
+            )}
+            {nitroActive && (
+              <div
+                className="absolute inset-y-0 left-0 bg-neutral-200 transition-[width] duration-100"
+                style={{ width: `${fillPct}%` }}
+              />
+            )}
             {(nitroReady || nitroActive) && (
-              <span className="animate-nitro-shimmer pointer-events-none absolute inset-y-0 w-24 bg-gradient-to-r from-transparent via-white/40 to-transparent" />
+              <span className="animate-nitro-shimmer pointer-events-none absolute inset-y-0 w-24 bg-gradient-to-r from-transparent via-black/15 to-transparent" />
             )}
             <Zap
-              className={`relative z-10 h-4 w-4 text-white drop-shadow ${
-                nitroReady || nitroActive ? "fill-white" : "opacity-80"
+              className={`relative z-10 h-4 w-4 ${
+                nitroReady || nitroActive ? "fill-black text-black" : "text-white opacity-85"
               }`}
             />
-            <span className="font-display relative z-10 text-xs font-bold tracking-[0.16em] text-white uppercase drop-shadow-[0_1px_2px_rgba(0,0,0,0.7)]">
+            <span className="font-display relative z-10 text-xs font-bold tracking-[0.16em] uppercase">
               {nitroActive
                 ? `OVERDRIVE ×2 · ${nitroTimeLeft.toFixed(1)}s`
                 : nitroReady
