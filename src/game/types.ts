@@ -1,0 +1,189 @@
+export type GamePhase = "start" | "countdown" | "racing" | "paused" | "finished";
+
+export type GameMode = "gp" | "blitz";
+
+export type DifficultyId = "street" | "gt" | "apex";
+
+export interface DifficultyConfig {
+  id: DifficultyId;
+  label: string;
+  tag: string;
+  targetWpmLabel: string;
+  distanceMeters: number;
+  rivalWpms: [number, number, number];
+  wordMix: {
+    short: number;
+    medium: number;
+    long: number;
+  };
+  turboEvery: number;
+  scoreBonusFactor: number;
+}
+
+export interface WordEntry {
+  id: number;
+  text: string;
+  isTurbo: boolean;
+}
+
+export interface CarLivery {
+  body: string;
+  bodyShade: string;
+  bodyHighlight: string;
+  stripe: string;
+  accent: string;
+  wing: string;
+  glow: string;
+  badgeBg: string;
+  badgeText: string;
+}
+
+export interface RacerState {
+  id: string;
+  name: string;
+  lane: number; // 0 (top) to 3 (bottom)
+  isPlayer: boolean;
+  x: number; // meters traveled
+  vx: number; // m/s forward velocity
+  displayVx: number; // smoothed visual velocity
+  baseTargetWpm: number;
+  phaseOffset: number;
+  surgeTimer: number;
+  surgeStrength: number;
+  pitch: number; // nose lift/dip radians
+  bobPhase: number;
+  exhaustIntensity: number; // 0..1.6
+  hitFlash: number; // red brake flash timer (seconds)
+  boostFlash: number; // gold/cyan surge flash timer (seconds)
+  finished: boolean;
+  finishTime: number | null;
+  livery: CarLivery;
+}
+
+export type ParticleKind = "spark" | "smoke" | "nitro" | "confetti" | "ring" | "ember";
+
+export interface Particle {
+  kind: ParticleKind;
+  x: number; // world meters
+  y: number; // normalized lane vertical coordinate (0..4)
+  vx: number; // m/s
+  vy: number; // lane-units/s
+  size: number;
+  alpha: number;
+  life: number;
+  maxLife: number;
+  color: string;
+  rotation: number;
+  vRot: number;
+}
+
+export interface SkidMark {
+  x1: number;
+  x2: number;
+  lane: number;
+  offset: number;
+  alpha: number;
+}
+
+export interface FloatingCallout {
+  id: number;
+  text: string;
+  subtext?: string;
+  x: number; // world meters
+  y: number; // lane-units (0..4)
+  vy: number;
+  color: string;
+  accent: string;
+  scale: number;
+  life: number;
+  maxLife: number;
+}
+
+export interface HighScoreEntry {
+  id: string;
+  name: string;
+  mode: GameMode;
+  difficulty: DifficultyId;
+  score: number;
+  wpm: number;
+  accuracy: number;
+  placement: number | null; // 1..4 in GP, null in Blitz
+  maxStreak: number;
+  wordsCompleted: number;
+  timeSeconds: number;
+  distanceMeters: number;
+  createdAt: number;
+  isCpu?: boolean;
+}
+
+export interface CompletedWordEcho {
+  id: number;
+  text: string;
+  perfect: boolean;
+  isTurbo: boolean;
+}
+
+export interface HudSnapshot {
+  phase: GamePhase;
+  mode: GameMode;
+  difficulty: DifficultyId;
+  countdownStep: number; // 3, 2, 1, 0 (GO)
+  countdownProgress: number; // 0..1 within current beat
+  goBannerActive: boolean;
+  activeWord: WordEntry;
+  charIndex: number;
+  queue: WordEntry[];
+  lastCompleted: CompletedWordEcho | null;
+  score: number;
+  wpm: number;
+  peakWpm: number;
+  speedKmh: number;
+  accuracy: number;
+  correctChars: number;
+  mistakes: number;
+  streak: number;
+  maxStreak: number;
+  multiplier: number;
+  multiplierProgress: number; // 0..1 toward next tier
+  wordsCompleted: number;
+  perfectWords: number;
+  overtakes: number;
+  nitro: number; // 0..100
+  nitroActive: boolean;
+  nitroTimeLeft: number;
+  nitroDuration: number;
+  drafting: boolean;
+  draftTargetName: string | null;
+  placement: number; // 1..4
+  distanceMeters: number;
+  targetDistance: number;
+  elapsedTime: number;
+  timeRemaining: number; // Blitz mode seconds left
+  finishBonus: number;
+  accuracyBonus: number;
+  typoSeq: number;
+  wordSeq: number;
+  comboSeq: number;
+  nitroSeq: number;
+  overtakeSeq: number;
+  standings: Array<{
+    id: string;
+    name: string;
+    isPlayer: boolean;
+    placement: number;
+    distanceMeters: number;
+    finishTime: number | null;
+    color: string;
+  }>;
+}
+
+export type GameAudioEvent =
+  | { type: "countdown"; step: number }
+  | { type: "go" }
+  | { type: "key"; streak: number; isTurbo: boolean; nitroActive: boolean }
+  | { type: "typo" }
+  | { type: "word"; perfect: boolean; isTurbo: boolean; drafting: boolean; nitroActive: boolean }
+  | { type: "nitroReady" }
+  | { type: "nitroStart" }
+  | { type: "overtake" }
+  | { type: "finish"; placement: number; mode: GameMode };

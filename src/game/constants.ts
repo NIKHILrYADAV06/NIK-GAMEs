@@ -1,0 +1,155 @@
+import type { CarLivery, DifficultyConfig, DifficultyId } from "./types";
+
+export const BLITZ_DURATION_SECONDS = 60;
+export const BLITZ_TURBO_TIME_BONUS = 1.5;
+
+export const NITRO_DURATION_SECONDS = 4.2;
+export const NITRO_CRUISE_BOOST_MPS = 10.6;
+export const NITRO_CHAR_GAIN = 4.4;
+export const NITRO_WORD_BONUS = 9.0;
+export const NITRO_TURBO_MULTIPLIER = 2.0;
+
+// Velocity decay constant k (s^-1).
+// Adding dv = meters * k moves the car smoothly by exactly `meters` total impulse distance.
+export const VELOCITY_DRAG_K = 2.65;
+export const METERS_PER_CHAR = 2.05;
+export const WORD_FINISH_METERS_PER_CHAR = 0.38;
+export const PERFECT_WORD_METERS_PER_CHAR = 0.68;
+export const DRAFT_BONUS_FACTOR = 0.42;
+export const IDLE_COAST_MPS = 0.65;
+
+// Slipstream window: rival ahead between min & max meters behind/ahead of player
+export const DRAFT_MIN_GAP_M = 4.5;
+export const DRAFT_MAX_GAP_M = 34;
+
+export const COUNTDOWN_BEAT_SECONDS = 0.56;
+export const GO_BANNER_SECONDS = 0.72;
+
+export const COMBO_THRESHOLDS = [0, 8, 18, 30, 46, 65] as const;
+
+export const PLACEMENT_BONUSES: Record<number, number> = {
+  1: 1500,
+  2: 900,
+  3: 450,
+  4: 150,
+};
+
+export const DIFFICULTIES: Record<DifficultyId, DifficultyConfig> = {
+  street: {
+    id: "street",
+    label: "STREET",
+    tag: "220m",
+    targetWpmLabel: "~36 WPM",
+    distanceMeters: 220,
+    rivalWpms: [29, 36, 42],
+    wordMix: { short: 0.68, medium: 0.28, long: 0.04 },
+    turboEvery: 4,
+    scoreBonusFactor: 1.0,
+  },
+  gt: {
+    id: "gt",
+    label: "GT PRO",
+    tag: "320m",
+    targetWpmLabel: "~55 WPM",
+    distanceMeters: 320,
+    rivalWpms: [45, 55, 64],
+    wordMix: { short: 0.36, medium: 0.5, long: 0.14 },
+    turboEvery: 4,
+    scoreBonusFactor: 1.2,
+  },
+  apex: {
+    id: "apex",
+    label: "APEX F1",
+    tag: "440m",
+    targetWpmLabel: "~76 WPM",
+    distanceMeters: 440,
+    rivalWpms: [64, 75, 86],
+    wordMix: { short: 0.18, medium: 0.48, long: 0.34 },
+    turboEvery: 5,
+    scoreBonusFactor: 1.45,
+  },
+};
+
+export const DIFFICULTY_ORDER: DifficultyId[] = ["street", "gt", "apex"];
+
+export const PLAYER_LIVERY: CarLivery = {
+  body: "#FF4D2D",
+  bodyShade: "#B82411",
+  bodyHighlight: "#FF8A65",
+  stripe: "#FFF7E8",
+  accent: "#FFBE0B",
+  wing: "#1A1F2B",
+  glow: "#FF7847",
+  badgeBg: "#FF4D2D",
+  badgeText: "#FFFDF8",
+};
+
+export const RIVAL_ROSTER: Array<{
+  id: string;
+  name: string;
+  lane: number;
+  livery: CarLivery;
+}> = [
+  {
+    id: "rival-nikhil",
+    name: "NIKHIL",
+    lane: 0,
+    livery: {
+      body: "#14B8A6",
+      bodyShade: "#0F766E",
+      bodyHighlight: "#5EEAD4",
+      stripe: "#F0FDFA",
+      accent: "#FDE047",
+      wing: "#132A2E",
+      glow: "#2DD4BF",
+      badgeBg: "#0F766E",
+      badgeText: "#ECFEFF",
+    },
+  },
+  {
+    id: "rival-manav",
+    name: "MANAV",
+    lane: 1,
+    livery: {
+      body: "#3B82F6",
+      bodyShade: "#1D4ED8",
+      bodyHighlight: "#93C5FD",
+      stripe: "#FDE047",
+      accent: "#FEF08A",
+      wing: "#172554",
+      glow: "#60A5FA",
+      badgeBg: "#1D4ED8",
+      badgeText: "#EFF6FF",
+    },
+  },
+  {
+    id: "rival-anand",
+    name: "ANAND",
+    lane: 3,
+    livery: {
+      body: "#F1F5F9",
+      bodyShade: "#94A3B8",
+      bodyHighlight: "#FFFFFF",
+      stripe: "#E11D48",
+      accent: "#FB7185",
+      wing: "#1E293B",
+      glow: "#FDA4AF",
+      badgeBg: "#334155",
+      badgeText: "#F8FAFC",
+    },
+  },
+];
+
+export const PLAYER_LANE = 2;
+
+export const MAX_PARTICLES = 240;
+export const MAX_SKID_MARKS = 120;
+export const MAX_CALLOUTS = 14;
+export const WORD_QUEUE_LENGTH = 5;
+
+export function wpmToMetersPerSecond(wpm: number): number {
+  // Expected velocity closely matching player average typing speed (clean ~85% efficiency)
+  const charsPerSec = (wpm * 5) / 60;
+  const effectiveMetersPerChar = METERS_PER_CHAR + PERFECT_WORD_METERS_PER_CHAR * 0.78;
+  return charsPerSec * effectiveMetersPerChar;
+}
