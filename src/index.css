@@ -26,6 +26,64 @@
   font-variant-numeric: tabular-nums;
 }
 
+/* ---------------------------------------------------------------------------
+ * Device adaptation helpers
+ * Short-height classes target landscape phones and split-screen windows, where
+ * vertical space — not width — is the constraint. Coarse-pointer classes give
+ * comfortable touch targets and stop iOS from zooming focused inputs.
+ * ------------------------------------------------------------------------ */
+
+@media (max-height: 560px) {
+  .hide-short {
+    display: none !important;
+  }
+  .stage-short {
+    min-height: 84px !important;
+  }
+  .pad-short {
+    padding-top: 0.25rem !important;
+    padding-bottom: 0.25rem !important;
+  }
+  .tight-short {
+    gap: 0.375rem !important;
+  }
+  .short-type {
+    font-size: clamp(1.75rem, 6.5vw, 3rem) !important;
+    line-height: 1 !important;
+  }
+}
+
+@media (max-height: 440px) {
+  .hide-tiny {
+    display: none !important;
+  }
+}
+
+@media (pointer: coarse) {
+  .tap-icon {
+    width: 2.75rem;
+    height: 2.75rem;
+  }
+  .tap-icon-sm {
+    width: 2.5rem;
+    height: 2.5rem;
+  }
+  .tap-pill {
+    min-height: 44px;
+  }
+  .no-zoom {
+    font-size: 16px !important;
+  }
+}
+
+/* Keep the track visible when the on-screen keyboard is up on short screens */
+@media (max-height: 520px) {
+  .touch-key {
+    height: clamp(28px, 6.2dvh, 38px) !important;
+    font-size: 13px !important;
+  }
+}
+
 .pb-safe {
   padding-bottom: max(0.5rem, env(safe-area-inset-bottom));
 }

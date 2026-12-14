@@ -39,7 +39,7 @@ export function TypingDeck({ hud, compactForTouch, onActivateNitro }: TypingDeck
             : "border-white/15 bg-black"
       } ${compactForTouch ? "px-2 pt-1.5 pb-1.5 sm:px-3" : "px-3 py-3 sm:px-6 sm:py-5"}`}
     >
-      <div className="mx-auto flex w-full max-w-4xl flex-col gap-1.5 sm:gap-3">
+      <div className="mx-auto flex w-full max-w-4xl flex-col gap-1.5 sm:gap-3 xl:max-w-5xl">
         {/* Micro status chips bar */}
         <div className="flex h-6 items-center justify-between gap-2 text-[11px]">
           {/* Combo Multiplier Pill */}
