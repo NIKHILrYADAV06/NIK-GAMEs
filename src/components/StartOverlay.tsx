@@ -1,19 +1,8 @@
-import {
-  Car,
-  Flag,
-  Loader2,
-  Play,
-  Timer,
-  Trophy,
-  User,
-  Volume2,
-  VolumeX,
-  Wifi,
-  WifiOff,
-} from "lucide-react";
-import { DIFFICULTIES, DIFFICULTY_ORDER, RIVAL_ROSTER, getCarById } from "../game/constants";
+import { ChevronRight, Loader2, Play, Trophy, Volume2, VolumeX, Wifi, WifiOff } from "lucide-react";
+import { DIFFICULTIES, DIFFICULTY_ORDER, getCarById } from "../game/constants";
 import type { DifficultyId, GameMode } from "../game/types";
 import type { SessionPhase } from "../net/session";
+import { CarPreview } from "./CarPreview";
 
 interface StartOverlayProps {
   mode: GameMode;
@@ -36,6 +25,51 @@ interface StartOverlayProps {
   onStart: () => void;
   onOpenScores: () => void;
   onToggleMute: () => void;
+}
+
+interface SegmentOption<T extends string> {
+  id: T;
+  label: string;
+}
+
+/** iOS-style segmented control: one container, one raised white thumb. */
+function Segmented<T extends string>({
+  label,
+  options,
+  value,
+  onChange,
+}: {
+  label: string;
+  options: SegmentOption<T>[];
+  value: T;
+  onChange: (id: T) => void;
+}) {
+  return (
+    <div
+      role="group"
+      aria-label={label}
+      className="flex w-full items-center gap-0.5 rounded-full border border-white/12 bg-white/[0.055] p-[3px] backdrop-blur-md"
+    >
+      {options.map((option) => {
+        const active = option.id === value;
+        return (
+          <button
+            key={option.id}
+            type="button"
+            onClick={() => onChange(option.id)}
+            aria-pressed={active}
+            className={`font-display flex-1 cursor-pointer rounded-full px-2 py-[7px] text-[10.5px] font-bold tracking-[0.14em] uppercase transition-colors duration-150 sm:text-[11px] ${
+              active
+                ? "bg-white text-black shadow-[0_1px_8px_rgba(0,0,0,0.45)]"
+                : "text-white/45 hover:text-white/80"
+            }`}
+          >
+            {option.label}
+          </button>
+        );
+      })}
+    </div>
+  );
 }
 
 export function StartOverlay({
@@ -63,259 +97,174 @@ export function StartOverlay({
   const activeTier = DIFFICULTIES[difficulty];
   const activeCar = getCarById(carId);
   const waitingForHost = onlineInRoom && !onlineIsHost;
+  const linking = onlinePhase === "connecting";
+
+  const onlineLabel = onlineInRoom
+    ? `ROOM ${onlinePlayers}/4`
+    : linking
+      ? "LINKING"
+      : networkOnline
+        ? "ONLINE"
+        : "OFFLINE";
 
   return (
     <div className="pad-short edge-safe absolute inset-0 z-20 overflow-y-auto pt-safe pb-safe">
-      {/* Monochrome top-bottom scrim keeping center road action crisp */}
-      <div className="pointer-events-none fixed inset-x-0 top-0 h-44 bg-gradient-to-b from-black/90 via-black/45 to-transparent sm:h-56" />
-      <div className="pointer-events-none fixed inset-x-0 bottom-0 h-60 bg-gradient-to-t from-black/96 via-black/75 to-transparent sm:h-72" />
+      {/* Two soft scrims only — enough contrast for the type, still the track behind */}
+      <div className="pointer-events-none fixed inset-x-0 top-0 h-32 bg-gradient-to-b from-black/85 via-black/35 to-transparent sm:h-40" />
+      <div className="pointer-events-none fixed inset-x-0 bottom-0 h-72 bg-gradient-to-t from-black/95 via-black/70 to-transparent sm:h-80" />
 
-      <div className="relative z-10 mx-auto flex min-h-full w-full max-w-4xl flex-col justify-between gap-3">
-        {/* Top utility row — one control left, the driver cluster right. Nothing extra. */}
+      <div className="relative z-10 mx-auto flex min-h-full w-full max-w-[26rem] flex-col justify-between gap-4 sm:max-w-md">
+        {/* ---- Brand + the only two controls that belong up here ---- */}
         <div className="flex items-center justify-between gap-2 pt-1">
-          <div className="flex min-w-0 items-center gap-1.5 sm:gap-2">
-          <button
-            type="button"
-            onClick={onOpenOnline}
-            className={`tap-pill flex cursor-pointer items-center gap-1.5 rounded-full border px-3 py-1.5 text-xs font-semibold shadow-sm backdrop-blur-md transition active:scale-95 sm:px-3.5 sm:py-2 ${
-              onlineInRoom
-                ? "border-emerald-300/70 bg-emerald-400/15 text-emerald-100 hover:bg-emerald-300 hover:text-black"
-                : "border-white/25 bg-black/80 text-white hover:border-white hover:bg-white hover:text-black"
-            }`}
-          >
-            {onlinePhase === "connecting" ? (
-              <Loader2 className="h-3.5 w-3.5 animate-spin" />
-            ) : networkOnline ? (
-              <Wifi className="h-3.5 w-3.5" />
-            ) : (
-              <WifiOff className="h-3.5 w-3.5 opacity-70" />
-            )}
-            <span className="font-display tracking-wider uppercase">
-              {onlineInRoom ? `ROOM ${onlinePlayers}/4` : onlinePhase === "connecting" ? "LINKING" : "ONLINE"}
+          <div className="flex items-center gap-2">
+            <span className="checkered-strip h-2.5 w-6 rounded-[2px]" aria-hidden />
+            <span className="font-display text-[10px] font-bold tracking-[0.34em] text-white/55 uppercase">
+              Nik Race
             </span>
-            {onlineInRoom && !onlineIsHost && (
-              <span className="font-mono-race rounded-full bg-black/30 px-1.5 py-0.5 text-[9px] tracking-widest">
-                {onlineRoomCode}
-              </span>
-            )}
-          </button>
           </div>
 
-          <div className="ml-auto flex shrink-0 items-center gap-1.5 sm:gap-2">
-            {/* Driver callsign — a field, not a button */}
-            <label className="flex items-center gap-1.5 rounded-full border border-white/22 bg-black/80 px-2.5 py-1.5 backdrop-blur-md transition focus-within:border-white focus-within:bg-black sm:px-3">
-              <User className="h-3.5 w-3.5 text-white/75" />
-              <input
-                type="text"
-                maxLength={8}
-                value={driverName}
-                aria-label="Driver callsign"
-                onChange={(e) =>
-                  onDriverNameChange(e.target.value.toUpperCase().replace(/[^A-Z0-9_-]/g, ""))
-                }
-                onKeyDown={(e) => {
-                  if (e.key === "Enter") {
-                    e.currentTarget.blur();
-                  }
-                }}
-                placeholder="DRIVER"
-                className="no-zoom input-compact font-display w-[4.75rem] bg-transparent text-base font-bold tracking-[0.14em] text-white uppercase outline-none placeholder:text-white/30 sm:w-20 sm:text-xs"
-              />
-            </label>
-
+          <div className="flex items-center gap-1.5">
             <button
               type="button"
-              onClick={onOpenGarage}
-              aria-label={`Open car garage — currently driving ${activeCar.name}`}
-              title={`Garage · ${activeCar.name}`}
-              className="tap-icon relative flex h-8 w-8 cursor-pointer items-center justify-center rounded-full border border-white/22 bg-black/80 text-white backdrop-blur-md transition hover:border-white hover:bg-white hover:text-black active:scale-95 sm:h-9 sm:w-9"
+              onClick={onOpenOnline}
+              aria-label="Open online multiplayer"
+              className={`tap-pill flex cursor-pointer items-center gap-1.5 rounded-full border px-2.5 py-1.5 text-[10px] font-bold tracking-[0.14em] uppercase backdrop-blur-md transition active:scale-95 ${
+                onlineInRoom
+                  ? "border-emerald-300/60 bg-emerald-400/15 text-emerald-100 hover:bg-emerald-300 hover:text-black"
+                  : "border-white/15 bg-black/55 text-white/70 hover:border-white/50 hover:text-white"
+              }`}
             >
-              <Car className="h-4 w-4" />
-              <span
-                aria-hidden
-                className="absolute -right-0.5 -bottom-0.5 h-2.5 w-2.5 rounded-full ring-2 ring-black"
-                style={{ backgroundColor: activeCar.livery.body }}
-              />
+              {linking ? (
+                <Loader2 className="h-3 w-3 animate-spin" />
+              ) : networkOnline ? (
+                <Wifi className="h-3 w-3" />
+              ) : (
+                <WifiOff className="h-3 w-3 opacity-70" />
+              )}
+              <span className="font-display">{onlineLabel}</span>
             </button>
 
             <button
               type="button"
               onClick={onToggleMute}
               aria-label={muted ? "Unmute sound" : "Mute sound"}
-              className="tap-icon flex h-8 w-8 cursor-pointer items-center justify-center rounded-full border border-white/22 bg-black/80 text-white backdrop-blur-md transition hover:border-white hover:bg-white hover:text-black active:scale-95 sm:h-9 sm:w-9"
+              className="tap-icon flex h-8 w-8 cursor-pointer items-center justify-center rounded-full border border-white/15 bg-black/55 text-white/70 backdrop-blur-md transition hover:border-white/50 hover:text-white active:scale-95"
             >
-              {muted ? <VolumeX className="h-4 w-4 opacity-60" /> : <Volume2 className="h-4 w-4" />}
+              {muted ? <VolumeX className="h-3.5 w-3.5 opacity-60" /> : <Volume2 className="h-3.5 w-3.5" />}
             </button>
           </div>
         </div>
 
-        {/* Upper-sky hero lockup */}
+        {/* ---- Hero ---- */}
         <div className="flex flex-col items-center text-center">
-          <div className="hide-short mb-1.5 inline-flex items-center gap-2 rounded-full border border-white/25 bg-black/75 px-3 py-1 backdrop-blur-sm sm:mb-2">
-            <span className="checkered-strip h-2 w-5 rounded-[2px] sm:h-2.5 sm:w-6" />
-            <span className="font-display text-[9px] font-bold tracking-[0.26em] text-white/90 uppercase sm:text-[11px]">
-              GRAND PRIX TYPING
-            </span>
-            <span className="checkered-strip h-2 w-5 rounded-[2px] sm:h-2.5 sm:w-6" />
-          </div>
-
-          <h1 className="short-type font-display bg-gradient-to-b from-white via-neutral-100 to-neutral-400 bg-clip-text pr-2 text-[clamp(2.5rem,9vw,5.75rem)] font-bold italic leading-none tracking-tight text-transparent drop-shadow-[0_8px_28px_rgba(0,0,0,0.9)]">
+          <span className="font-mono-race text-[9px] font-semibold tracking-[0.46em] text-white/35 uppercase sm:text-[10px]">
+            Grand Prix Typing
+          </span>
+          <h1 className="short-type font-display mt-1 bg-gradient-to-b from-white via-white to-neutral-400 bg-clip-text pr-1 text-[clamp(2.75rem,12vw,4.75rem)] font-bold italic leading-[0.92] tracking-[-0.02em] text-transparent">
             NIK RACE
           </h1>
-
-          {/* Compact starting grid lineup preview */}
-          <div className="hide-tiny mt-2 inline-flex flex-wrap items-center justify-center gap-x-2 gap-y-1 rounded-full border border-white/18 bg-black/75 px-3 py-1 backdrop-blur-md">
-            <span className="inline-flex items-center gap-1.5 text-[10px] font-bold tracking-wider text-white">
-              <span
-                className="h-2 w-2 rounded-full ring-2 ring-white/80"
-                style={{ backgroundColor: activeCar.livery.body }}
-              />
-              <span className="font-display">{driverName || "YOU"}</span>
-              <span className="font-mono-race hidden text-[9px] tracking-wider text-white/45 sm:inline">
-                {activeCar.name}
-              </span>
-            </span>
-            {RIVAL_ROSTER.map((rival) => (
-              <span
-                key={rival.id}
-                className="inline-flex items-center gap-1 text-[10px] font-semibold tracking-wider text-neutral-300"
-              >
-                <span className="text-white/25">·</span>
-                <span
-                  className="h-2 w-2 rounded-full"
-                  style={{ backgroundColor: rival.livery.body }}
-                />
-                <span className="font-display">{rival.name}</span>
-              </span>
-            ))}
-          </div>
+          <p className="hide-short mt-2 max-w-[19rem] text-[11px] leading-relaxed text-white/40">
+            Type fast. Overtake clean. Take the flag.
+          </p>
         </div>
 
-        {/* Flexible spacer */}
-        <div className="min-h-[16px] flex-1" />
-
-        {/* Bottom compact racing selector deck & primary CTA */}
-        <div className="tight-short mx-auto mb-1 flex w-full max-w-lg flex-col items-center gap-2 sm:mb-4 sm:gap-2.5 lg:max-w-xl">
-          {/* Mode pills */}
-          <div className="grid w-full grid-cols-2 gap-1.5 rounded-2xl border border-white/20 bg-black/88 p-1.5 shadow-[0_12px_32px_rgba(0,0,0,0.65)] backdrop-blur-md">
+        {/* ---- Everything you tune, stacked, then one button ---- */}
+        <div className="tight-short flex w-full flex-col items-stretch gap-2.5 sm:gap-3">
+          {/* Driver card: your callsign, your car, one tap into the garage */}
+          <div className="flex items-center gap-3 rounded-2xl border border-white/12 bg-white/[0.055] px-3 py-2 backdrop-blur-md transition hover:border-white/25">
+            <span className="h-8 w-14 shrink-0">
+              <CarPreview livery={activeCar.livery} idSuffix="home-driver" />
+            </span>
+            <div className="min-w-0 flex-1">
+              <input
+                type="text"
+                maxLength={8}
+                value={driverName}
+                aria-label="Driver callsign"
+                placeholder="YOUR NAME"
+                onChange={(e) => onDriverNameChange(e.target.value.toUpperCase().replace(/[^A-Z0-9_-]/g, ""))}
+                onKeyDown={(e) => {
+                  if (e.key === "Enter") e.currentTarget.blur();
+                }}
+                className="no-zoom font-display w-full bg-transparent text-sm font-bold tracking-[0.14em] text-white uppercase outline-none placeholder:tracking-[0.18em] placeholder:text-white/25"
+              />
+              <p className="font-mono-race truncate text-[9px] tracking-[0.2em] text-white/35 uppercase">
+                {activeCar.name} · {activeCar.tagline}
+              </p>
+            </div>
             <button
               type="button"
-              onClick={() => onSelectMode("gp")}
-              className={`font-display flex cursor-pointer items-center justify-center gap-1.5 rounded-xl px-2 py-2 text-xs font-bold tracking-wider uppercase transition sm:gap-2 sm:px-3 sm:text-sm ${
-                mode === "gp"
-                  ? "bg-white text-black shadow-sm"
-                  : "text-neutral-400 hover:bg-white/10 hover:text-white"
-              }`}
+              onClick={onOpenGarage}
+              aria-label={`Open car garage — currently driving ${activeCar.name}`}
+              title="Change car"
+              className="tap-icon-sm group flex h-8 w-8 shrink-0 cursor-pointer items-center justify-center rounded-full border border-white/12 text-white/55 transition hover:border-white/60 hover:text-white active:scale-95"
             >
-              <Flag className="h-3.5 w-3.5" />
-              GRAND PRIX
-            </button>
-            <button
-              type="button"
-              onClick={() => onSelectMode("blitz")}
-              className={`font-display flex cursor-pointer items-center justify-center gap-1.5 rounded-xl px-2 py-2 text-xs font-bold tracking-wider uppercase transition sm:gap-2 sm:px-3 sm:text-sm ${
-                mode === "blitz"
-                  ? "bg-white text-black shadow-sm"
-                  : "text-neutral-400 hover:bg-white/10 hover:text-white"
-              }`}
-            >
-              <Timer className="h-3.5 w-3.5" />
-              BLITZ 60S
+              <ChevronRight className="h-4 w-4 transition-transform group-hover:translate-x-0.5" />
             </button>
           </div>
 
-          {/* Speed Tier selector */}
-          <div className="grid w-full grid-cols-3 gap-1.5 rounded-2xl border border-white/20 bg-black/88 p-1.5 shadow-[0_12px_32px_rgba(0,0,0,0.65)] backdrop-blur-md">
-            {DIFFICULTY_ORDER.map((id) => {
-              const cfg = DIFFICULTIES[id];
-              const selected = difficulty === id;
-              return (
-                <button
-                  key={id}
-                  type="button"
-                  onClick={() => onSelectDifficulty(id)}
-                  className={`flex cursor-pointer flex-col items-center rounded-xl px-1.5 py-2 transition sm:px-2 ${
-                    selected
-                      ? "bg-white/14 text-white ring-1 ring-white shadow-inner"
-                      : "text-neutral-400 hover:bg-white/6 hover:text-white"
-                  }`}
-                >
-                  <span className="font-display text-[11px] font-bold italic tracking-wider sm:text-sm">
-                    {cfg.label}
-                  </span>
-                  <span className="font-mono-race text-[9px] font-semibold opacity-80 sm:text-[10px]">
-                    {mode === "gp" ? `${cfg.tag} · ${cfg.targetWpmLabel}` : cfg.targetWpmLabel}
-                  </span>
-                </button>
-              );
-            })}
-          </div>
+          <Segmented<GameMode>
+            label="Race mode"
+            value={mode}
+            onChange={onSelectMode}
+            options={[
+              { id: "gp", label: "Grand Prix" },
+              { id: "blitz", label: "Blitz 60s" },
+            ]}
+          />
 
-          {/* Primary Launch CTA */}
+          <Segmented<DifficultyId>
+            label="Speed tier"
+            value={difficulty}
+            onChange={onSelectDifficulty}
+            options={DIFFICULTY_ORDER.map((id) => ({ id, label: DIFFICULTIES[id].label }))}
+          />
+
+          {/* Primary CTA */}
           <button
             type="button"
             onClick={waitingForHost ? onOpenOnline : onStart}
-            className={`group relative flex w-full cursor-pointer items-center justify-between overflow-hidden rounded-2xl border px-5 py-3.5 transition active:translate-y-[1px] active:scale-[0.99] sm:px-6 sm:py-4 ${
+            className={`group relative mt-0.5 flex w-full cursor-pointer items-center justify-center gap-2 overflow-hidden rounded-2xl px-5 py-3.5 transition active:translate-y-[1px] active:scale-[0.99] sm:py-4 ${
               waitingForHost
-                ? "border-white/30 bg-white/10 text-white backdrop-blur-md hover:bg-white/15"
-                : "border-white bg-white text-black shadow-[0_12px_36px_rgba(255,255,255,0.22)] hover:bg-neutral-100"
+                ? "border border-white/25 bg-white/10 text-white backdrop-blur-md hover:bg-white/15"
+                : "bg-white text-black shadow-[0_16px_40px_rgba(255,255,255,0.18)] hover:bg-neutral-100"
             }`}
           >
             {!waitingForHost && (
               <span className="animate-nitro-shimmer pointer-events-none absolute inset-y-0 w-24 bg-gradient-to-r from-transparent via-black/10 to-transparent" />
             )}
-            <span
-              className={`font-mono-race relative z-10 hidden rounded-md px-2 py-0.5 text-[10px] font-bold tracking-wider sm:inline-block ${
-                waitingForHost ? "bg-white/15 text-white/80" : "bg-black/10 text-black/80"
-              }`}
-            >
-              {onlineInRoom
-                ? `${onlinePlayers}/4 ONLINE`
-                : `${activeTier.scoreBonusFactor.toFixed(2).replace(/\.00$/, "")}× PTS`}
+            {waitingForHost ? (
+              <Loader2 className="relative z-10 h-4 w-4 animate-spin" />
+            ) : (
+              <Play className="relative z-10 h-3.5 w-3.5 fill-black" />
+            )}
+            <span className="font-display relative z-10 text-base font-bold italic tracking-[0.2em] uppercase sm:text-lg">
+              {waitingForHost ? "Waiting for host" : onlineInRoom ? "Start race" : "Race"}
             </span>
-            <span className="relative z-10 mx-auto flex items-center gap-2 sm:mx-0 sm:gap-2.5">
-              {waitingForHost ? (
-                <Loader2 className="h-4 w-4 animate-spin sm:h-5 sm:w-5" />
-              ) : (
-                <Play className={`h-4 w-4 sm:h-5 sm:w-5 ${waitingForHost ? "" : "fill-black"}`} />
-              )}
-              <span className="font-display text-lg font-bold italic tracking-[0.16em] uppercase sm:text-xl">
-                {waitingForHost ? "WAITING FOR HOST" : onlineInRoom ? "START RACE" : "RACE"}
-              </span>
-            </span>
-            <span
-              className={`font-mono-race relative z-10 hidden rounded-md px-2 py-0.5 text-[10px] font-bold tracking-wider sm:inline-block ${
-                waitingForHost ? "bg-white/15 text-white/80" : "bg-black/10 text-black/80"
-              }`}
-            >
-              {onlineInRoom ? onlineRoomCode : "ENTER"}
-            </span>
+            {!waitingForHost && (
+              <kbd className="font-mono-race absolute right-4 hidden text-[10px] font-bold text-black/30 sm:block">↵</kbd>
+            )}
           </button>
 
-          {/* Micro status line — a hint, then records. Quiet by design. */}
-          <div className="hide-short flex w-full items-center justify-center gap-1.5">
-            <p className="font-mono-race min-w-0 truncate text-[10px] font-medium tracking-wide text-neutral-400 sm:text-[11px]">
-              {onlineInRoom
-                ? onlineIsHost
-                  ? `GRID ${onlinePlayers}/4 · ${onlineRoomCode}`
-                  : `HOST LAUNCHES · ${onlineRoomCode}`
-                : networkOnline
-                  ? "TYPE TO SURGE · SHIFT = NITRO"
-                  : "OFFLINE · RACES SAVE LOCALLY"}
-            </p>
-            <span aria-hidden className="text-white/15">
-              ·
-            </span>
+          {/* One quiet line: your best, the tier you're on, and the network state */}
+          <div className="font-mono-race flex items-center justify-center gap-1.5 text-[9.5px] font-semibold tracking-[0.16em] text-white/30 uppercase">
             <button
               type="button"
               onClick={onOpenScores}
               aria-label="Open race records and best scores"
-              title="Records"
-              className="font-mono-race flex shrink-0 items-center gap-1 rounded-md px-1 py-0.5 text-[10px] font-semibold tracking-wide text-neutral-400 transition hover:text-white sm:text-[11px]"
+              className="flex cursor-pointer items-center gap-1 rounded px-1 py-0.5 transition hover:text-white/70"
             >
-              <Trophy className="h-3 w-3" />
-              {bestScore > 0 ? bestScore.toLocaleString() : "RECORDS"}
+              <Trophy className="h-2.5 w-2.5" />
+              {bestScore > 0 ? `Best ${bestScore.toLocaleString()}` : "Records"}
             </button>
+            <span aria-hidden>·</span>
+            <span>
+              {activeTier.label} {mode === "gp" ? activeTier.tag : ""}
+            </span>
+            <span aria-hidden>·</span>
+            <span className={onlineInRoom ? "text-emerald-300/80" : ""}>
+              {onlineInRoom ? onlineRoomCode || "LIVE" : networkOnline ? "Online" : "Offline"}
+            </span>
           </div>
         </div>
       </div>
