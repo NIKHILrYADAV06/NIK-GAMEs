@@ -65,24 +65,24 @@ export function StartOverlay({
   const waitingForHost = onlineInRoom && !onlineIsHost;
 
   return (
-    <div className="pad-short absolute inset-0 z-20 overflow-y-auto px-3 pt-safe pb-safe sm:px-6">
+    <div className="pad-short edge-safe absolute inset-0 z-20 overflow-y-auto pt-safe pb-safe">
       {/* Monochrome top-bottom scrim keeping center road action crisp */}
       <div className="pointer-events-none fixed inset-x-0 top-0 h-44 bg-gradient-to-b from-black/90 via-black/45 to-transparent sm:h-56" />
       <div className="pointer-events-none fixed inset-x-0 bottom-0 h-60 bg-gradient-to-t from-black/96 via-black/75 to-transparent sm:h-72" />
 
       <div className="relative z-10 mx-auto flex min-h-full w-full max-w-4xl flex-col justify-between gap-3">
         {/* Top utility row */}
-        <div className="flex flex-wrap items-center justify-between gap-2 pt-1">
-          <div className="flex items-center gap-1.5 sm:gap-2">
+        <div className="flex flex-wrap items-center justify-between gap-x-2 gap-y-2 pt-1">
+          <div className="flex min-w-0 items-center gap-1.5 sm:gap-2">
           <button
             type="button"
             onClick={onOpenScores}
             className="tap-pill flex cursor-pointer items-center gap-1.5 rounded-full border border-white/25 bg-black/80 px-3 py-1.5 text-xs font-semibold text-white shadow-sm backdrop-blur-md transition hover:border-white hover:bg-white hover:text-black active:scale-95 sm:gap-2 sm:px-3.5 sm:py-2"
           >
             <Trophy className="h-3.5 w-3.5" />
-            <span className="font-display tracking-wider uppercase">RECORDS</span>
+            <span className="font-display hide-compact tracking-wider uppercase">RECORDS</span>
             {bestScore > 0 && (
-              <span className="font-mono-race rounded-full bg-white/15 px-2 py-0.5 text-[10px] font-bold sm:text-[11px]">
+              <span className="font-mono-race hide-narrow rounded-full bg-white/15 px-2 py-0.5 text-[10px] font-bold sm:text-[11px]">
                 {bestScore.toLocaleString()}
               </span>
             )}
@@ -108,14 +108,14 @@ export function StartOverlay({
               {onlineInRoom ? `ROOM ${onlinePlayers}/4` : onlinePhase === "connecting" ? "LINKING" : "ONLINE"}
             </span>
             {onlineInRoom && !onlineIsHost && (
-              <span className="font-mono-race rounded-full bg-black/30 px-1.5 py-0.5 text-[9px] tracking-widest">
+              <span className="font-mono-race hide-compact rounded-full bg-black/30 px-1.5 py-0.5 text-[9px] tracking-widest">
                 {onlineRoomCode}
               </span>
             )}
           </button>
           </div>
 
-          <div className="flex items-center gap-1.5 sm:gap-2">
+          <div className="ml-auto flex shrink-0 items-center gap-1.5 sm:gap-2">
             {/* Inline Driver Callsign pill */}
             <label className="flex items-center gap-1.5 rounded-full border border-white/22 bg-black/80 px-2.5 py-1.5 backdrop-blur-md transition focus-within:border-white focus-within:bg-black sm:px-3">
               <User className="h-3.5 w-3.5 text-white/75" />
@@ -133,7 +133,7 @@ export function StartOverlay({
                   }
                 }}
                 placeholder="DRIVER"
-                className="no-zoom font-display w-[4.75rem] bg-transparent text-base font-bold tracking-[0.14em] text-white uppercase outline-none placeholder:text-white/30 sm:w-20 sm:text-xs"
+                className="no-zoom input-compact font-display w-[4.75rem] bg-transparent text-base font-bold tracking-[0.14em] text-white uppercase outline-none placeholder:text-white/30 sm:w-20 sm:text-xs"
               />
             </label>
 

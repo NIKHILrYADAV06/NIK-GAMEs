@@ -59,6 +59,24 @@
   }
 }
 
+/* Narrow-width helpers: phones in portrait, where width (not height) is the
+ * constraint. Keeps the right-hand utility cluster on screen instead of letting
+ * it overflow off the edge of the viewport. */
+@media (max-width: 430px) {
+  .hide-narrow {
+    display: none !important;
+  }
+}
+
+@media (max-width: 380px) {
+  .hide-compact {
+    display: none !important;
+  }
+  .input-compact {
+    width: 3.25rem !important;
+  }
+}
+
 @media (pointer: coarse) {
   .tap-icon {
     width: 2.75rem;
@@ -90,6 +108,30 @@
 
 .pt-safe {
   padding-top: max(0.5rem, env(safe-area-inset-top));
+}
+
+/* Side insets for notched phones in landscape: keeps the right-hand buttons out
+ * from under the notch / rounded corners. Unlayered, so it wins over the
+ * Tailwind px-* utilities on the same element while keeping the same scale. */
+.edge-safe {
+  padding-left: max(0.75rem, env(safe-area-inset-left));
+  padding-right: max(0.75rem, env(safe-area-inset-right));
+}
+
+.edge-safe-hud {
+  padding-left: max(0.5rem, env(safe-area-inset-left));
+  padding-right: max(0.5rem, env(safe-area-inset-right));
+}
+
+@media (min-width: 640px) {
+  .edge-safe {
+    padding-left: max(1.5rem, env(safe-area-inset-left));
+    padding-right: max(1.5rem, env(safe-area-inset-right));
+  }
+  .edge-safe-hud {
+    padding-left: max(1rem, env(safe-area-inset-left));
+    padding-right: max(1rem, env(safe-area-inset-right));
+  }
 }
 
 .checkered-strip {
