@@ -2,6 +2,10 @@ import { DIFFICULTIES, PLAYER_LANE } from "./constants";
 import type { TypingRaceEngine } from "./engine";
 import type { Particle, RacerState } from "./types";
 
+// Stable racing numbers for the CPU grid, chosen by lane so a rival keeps its
+// identity for the whole race (and season).
+const RIVAL_NUMBERS: Record<number, string> = { 0: "07", 1: "11", 3: "23" };
+
 function withAlpha(hex: string, alpha: number): string {
   const clean = hex.replace("#", "");
   const full =
@@ -190,11 +194,10 @@ export class RaceRenderer {
 
     ctx.restore();
 
-    // Screen-space atmospheric velocity lines, nitro rim vignette, finish gleam & race minimap
+    // Screen-space atmospheric velocity lines, nitro rim vignette & finish gleam.
+    // The progress rail lives in the HUD only — drawing a second one on the canvas
+    // duplicated the race tracker and collided with the HUD on phone viewports.
     this.drawSpeedEffects(ctx, width, height, engine, player);
-    if (engine.phase !== "start" && engine.mode === "gp") {
-      this.drawMiniProgressBar(ctx, width, m, engine);
-    }
   }
 
   private drawSkyAndSun(
@@ -584,8 +587,10 @@ export class RaceRenderer {
     const period = dashLen + gapLen;
     const shift = (((scrollX * m.pxPerMeter) % period) + period) % period;
 
-    ctx.fillStyle = "rgba(247, 243, 232, 0.44)";
-    for (let div = 1; div < 4; div++) {
+    // Two separators only — the centre boundary is left clean, so the road reads
+    // as two paired lanes instead of a four-rung ladder (one line fewer to parse).
+    ctx.fillStyle = "rgba(247, 243, 232, 0.4)";
+    for (const div of [1, 3]) {
       const y = m.roadTop + div * m.laneHeight - 1.5;
       for (let x = -shift; x < m.width + period; x += period) {
         ctx.fillRect(x, y, dashLen, 3);
@@ -854,15 +859,16 @@ export class RaceRenderer {
     ctx.save();
     ctx.translate(sx, sy);
 
-    // Subtle soft aura beneath player chassis
-    if (car.isPlayer) {
-      const auraR = 54 * s;
+    // Soft livery aura beneath every chassis. Rivals used to be flat silhouettes
+    // on dark asphalt — a faint tint of their own glow makes them read instantly.
+    {
+      const auraR = (car.isPlayer ? 54 : 42) * s;
       const aura = ctx.createRadialGradient(0, 2 * s, 6 * s, 0, 2 * s, auraR);
       if (isNitroPlayer) {
         aura.addColorStop(0, `rgba(56, 189, 248, ${0.42 * engine.nitroVisual})`);
         aura.addColorStop(1, "rgba(56, 189, 248, 0)");
       } else {
-        aura.addColorStop(0, withAlpha(car.livery.glow, 0.28));
+        aura.addColorStop(0, withAlpha(car.livery.glow, car.isPlayer ? 0.28 : 0.18));
         aura.addColorStop(1, withAlpha(car.livery.glow, 0));
       }
       ctx.fillStyle = aura;
@@ -1066,6 +1072,16 @@ export class RaceRenderer {
     ctx.quadraticCurveTo(10 * s, -3.9 * s, 5.2 * s, -4.4 * s);
     ctx.closePath();
     ctx.fill();
+
+    // Racing number decal on the rival roof panel — instant identification at a glance
+    if (!car.isPlayer && s > 0.6) {
+      const num = RIVAL_NUMBERS[car.lane] ?? "08";
+      ctx.fillStyle = withAlpha(car.livery.badgeText, 0.85);
+      ctx.font = `italic 700 ${Math.round(9 * s)}px "Chakra Petch", sans-serif`;
+      ctx.textAlign = "center";
+      ctx.textBaseline = "middle";
+      ctx.fillText(num, -3.6 * s, 0.2 * s);
+    }
 
     // Rear aero package varies by livery
     const wingGrad = ctx.createLinearGradient(0, -16 * s, 0, 16 * s);
@@ -1323,61 +1339,6 @@ export class RaceRenderer {
       ctx.fillStyle = `rgba(255, 247, 224, ${engine.finishBannerFlash * 0.42})`;
       ctx.fillRect(0, 0, width, height);
     }
-  }
-
-  private drawMiniProgressBar(
-    ctx: CanvasRenderingContext2D,
-    width: number,
-    m: TrackMetrics,
-    engine: TypingRaceEngine
-  ): void {
-    const target = DIFFICULTIES[engine.difficulty].distanceMeters;
-    const barW = Math.min(380, width - 44);
-    const bx = (width - barW) / 2;
-    const by = m.compact ? 56 : 62;
-
-    ctx.save();
-    // Sleek dark track pill
-    ctx.fillStyle = "rgba(15, 19, 29, 0.68)";
-    this.roundRect(ctx, bx, by, barW, 8, 4);
-    ctx.fill();
-    ctx.strokeStyle = "rgba(255, 247, 232, 0.2)";
-    ctx.lineWidth = 1;
-    ctx.stroke();
-
-    // Player filled ribbon
-    const player = engine.getPlayer();
-    const pRatio = Math.max(0, Math.min(1, player.x / target));
-    const fillGrad = ctx.createLinearGradient(bx, 0, bx + barW, 0);
-    fillGrad.addColorStop(0, "#FF4D2D");
-    fillGrad.addColorStop(1, "#FFBE0B");
-    ctx.fillStyle = fillGrad;
-    this.roundRect(ctx, bx + 1, by + 1, Math.max(6, (barW - 2) * pRatio), 6, 3);
-    ctx.fill();
-
-    // Checkered finish diamond pip on right cap
-    ctx.fillStyle = "#FAF6EE";
-    ctx.fillRect(bx + barW - 4, by - 2, 4, 12);
-    ctx.fillStyle = "#141822";
-    ctx.fillRect(bx + barW - 4, by + 1, 2, 3);
-    ctx.fillRect(bx + barW - 2, by + 4, 2, 3);
-    ctx.fillRect(bx + barW - 4, by + 7, 2, 3);
-
-    // Rival pips first, player pip prominently on top
-    const ordered = engine.racers.slice().sort((a, b) => Number(a.isPlayer) - Number(b.isPlayer));
-    for (const r of ordered) {
-      const ratio = Math.max(0, Math.min(1, r.x / target));
-      const rx = bx + ratio * barW;
-      const ry = by + 4;
-      ctx.beginPath();
-      ctx.arc(rx, ry, r.isPlayer ? 5.6 : 3.9, 0, Math.PI * 2);
-      ctx.fillStyle = r.livery.body;
-      ctx.fill();
-      ctx.lineWidth = r.isPlayer ? 2 : 1.2;
-      ctx.strokeStyle = r.isPlayer ? "#FFFDF7" : "rgba(15, 19, 29, 0.9)";
-      ctx.stroke();
-    }
-    ctx.restore();
   }
 
   private roundRect(

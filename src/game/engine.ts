@@ -56,6 +56,10 @@ export interface EngineCallbacks {
 
 const CONFETTI_COLORS = ["#FF4D2D", "#FFBE0B", "#FFF7E8", "#2DD4BF", "#60A5FA", "#FB7185"];
 
+// Each CPU rival drives to its own permanent skill rating instead of the raw
+// roster WPM, so the field spreads naturally and ANAND stays the benchmark.
+const RIVAL_SKILL: Record<number, number> = { 0: 1.012, 1: 0.972, 3: 1.046 };
+
 export class TypingRaceEngine {
   phase: GamePhase = "start";
   mode: GameMode;
@@ -880,7 +884,9 @@ export class TypingRaceEngine {
         continue;
       }
       if (r.finished && this.mode === "gp") {
-        r.vx += (6.5 - r.vx) * Math.min(1, dt * 2.2);
+        // Ease down after the flag and park up once well past the line.
+        const escort = r.x > cfg.distanceMeters + 70 ? 1.2 : 6.5;
+        r.vx += (escort - r.vx) * Math.min(1, dt * 2.2);
         r.x += r.vx * dt;
         r.displayVx += (r.vx - r.displayVx) * Math.min(1, dt * 6);
         r.bobPhase += dt * 10;
@@ -896,7 +902,7 @@ export class TypingRaceEngine {
         r.surgeStrength *= Math.exp(-0.7 * dt);
       }
 
-      const baseMps = wpmToMetersPerSecond(r.baseTargetWpm);
+      const baseMps = wpmToMetersPerSecond(r.baseTargetWpm) * (RIVAL_SKILL[r.lane] ?? 1);
       const rhythm =
         1 +
         Math.sin(this.elapsedTime * 1.35 + r.phaseOffset) * 0.065 +
@@ -912,7 +918,13 @@ export class TypingRaceEngine {
 
       // Soft launch ramp over opening 1.2s
       const launchRamp = Math.min(1, 0.42 + (this.elapsedTime / 1.2) * 0.58);
-      const targetVx = baseMps * rhythm * tensionMod * launchRamp;
+
+      // Final-stretch push: rivals find another gear inside the last fifth of a GP,
+      // so the run to the flag stays live instead of stringing out.
+      const raceFrac = this.mode === "gp" ? r.x / cfg.distanceMeters : 0;
+      const stretchPush = raceFrac > 0.8 ? 1 + (raceFrac - 0.8) * 0.22 : 1;
+
+      const targetVx = baseMps * rhythm * tensionMod * launchRamp * stretchPush;
       r.vx += (targetVx - r.vx) * Math.min(1, dt * 3.2);
       r.x += r.vx * dt;
       r.displayVx += (r.vx - r.displayVx) * Math.min(1, dt * 7);
@@ -927,7 +939,11 @@ export class TypingRaceEngine {
 
       // Recycle trailing traffic cars smoothly ahead in endless Blitz mode
       if (this.mode === "blitz" && player.x - r.x > 30) {
-        r.x = player.x + 64 + Math.random() * 34;
+        r.x = player.x + 70 + Math.random() * 34;
+        // Re-enter at 70% pace and spin up, so recycling never looks like a teleport.
+        r.vx = Math.min(r.vx, baseMps * 0.7);
+        r.surgeStrength = 0;
+        r.surgeTimer = 2.4 + Math.random() * 2;
         this.aheadOfIds.delete(r.id);
       }
     }

@@ -104,7 +104,7 @@ export function StartOverlay({
             ) : (
               <WifiOff className="h-3.5 w-3.5 opacity-70" />
             )}
-            <span className="font-display tracking-wider uppercase">
+            <span className={`font-display tracking-wider uppercase ${onlineInRoom ? "" : "hide-compact"}`}>
               {onlineInRoom ? `ROOM ${onlinePlayers}/4` : onlinePhase === "connecting" ? "LINKING" : "ONLINE"}
             </span>
             {onlineInRoom && !onlineIsHost && (
