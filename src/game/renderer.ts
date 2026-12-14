@@ -1116,7 +1116,7 @@ export class RaceRenderer {
     ctx.restore();
 
     // Compact driver callsign badge tucked cleanly above-left of car
-    if (engine.phase !== "start") {
+    if (engine.phase !== "start" || car.remote) {
       const label = car.name;
       const bw = Math.max(28, (label.length * 6.5 + 10) * Math.max(0.84, s));
       const bh = 14.5 * Math.max(0.84, s);

@@ -38,11 +38,13 @@ import type {
   GameMode,
   GamePhase,
   HudSnapshot,
+  OnlineRacer,
   Particle,
   RacerState,
   SkidMark,
   WordEntry,
 } from "./types";
+import type { RacerNetState } from "../net/protocol";
 import { WordDeck } from "./words";
 
 export interface EngineCallbacks {
@@ -77,6 +79,8 @@ export class TypingRaceEngine {
   draftTarget: RacerState | null = null;
   draftIntensity = 0; // smooth 0..1
   playerLivery: CarLivery;
+  /** Human peers currently linked into this race (empty for solo play). */
+  onlineRacers: OnlineRacer[] = [];
 
   private deck: WordDeck;
   private wordBuffer: WordEntry[] = [];
@@ -158,35 +162,90 @@ export class TypingRaceEngine {
     this.emitHud();
   }
 
+  /**
+   * Sync the humans in the room. In the lobby this rebuilds the demo grid so peers
+   * show up instantly; mid-race it only reconciles existing remote slots (never
+   * teleporting cars), handing a departed peer back to the AI.
+   */
+  setOnlineRoster(racers: OnlineRacer[]): void {
+    this.onlineRacers = racers.slice(0, 3);
+    if (this.phase === "start") {
+      this.setupDemoScene();
+      this.emitHud();
+      return;
+    }
+
+    let changed = false;
+    for (const racer of this.racers) {
+      if (!racer.remote) continue;
+      const peer = this.onlineRacers.find((p) => p.id === racer.id);
+      if (!peer) {
+        racer.remote = false;
+        racer.baseTargetWpm = DIFFICULTIES[this.difficulty].rivalWpms[1];
+        racer.surgeTimer = 2 + Math.random() * 3;
+        changed = true;
+        continue;
+      }
+      if (racer.name !== peer.name) {
+        racer.name = peer.name;
+        changed = true;
+      }
+      const livery = getCarById(peer.carId).livery;
+      if (racer.livery !== livery) {
+        racer.livery = livery;
+        changed = true;
+      }
+    }
+    if (changed) this.emitHud();
+  }
+
+  applyRemoteState(id: string, state: RacerNetState): void {
+    const racer = this.racers.find((r) => r.remote && r.id === id);
+    if (!racer) return;
+    racer.targetX = state.x;
+    if (state.finished && !racer.finished) {
+      racer.finished = true;
+      racer.finishTime = state.finishTime;
+      this.spawnFinishConfetti(racer.x + 2);
+    }
+  }
+
   private buildRacers(): RacerState[] {
     const cfg = DIFFICULTIES[this.difficulty];
-    const rivals: RacerState[] = RIVAL_ROSTER.map((spec, idx) => ({
-      id: spec.id,
-      name: spec.name,
-      lane: spec.lane,
-      isPlayer: false,
-      x: 0,
-      vx: 0,
-      displayVx: 0,
-      baseTargetWpm: cfg.rivalWpms[idx],
-      phaseOffset: idx * 2.17 + Math.random() * 1.4,
-      surgeTimer: 3.5 + idx * 2.8,
-      surgeStrength: 0,
-      pitch: 0,
-      bobPhase: idx * 1.6,
-      exhaustIntensity: 0.2,
-      hitFlash: 0,
-      boostFlash: 0,
-      finished: false,
-      finishTime: null,
-      livery: spec.livery,
-    }));
+    const rivals: RacerState[] = RIVAL_ROSTER.map((spec, idx) => {
+      const peer = this.onlineRacers.find((r) => r.lane === spec.lane);
+      return {
+        id: peer ? peer.id : spec.id,
+        name: peer ? peer.name : spec.name,
+        lane: spec.lane,
+        isPlayer: false,
+        remote: Boolean(peer),
+        targetX: 0,
+        x: 0,
+        vx: 0,
+        displayVx: 0,
+        baseTargetWpm: cfg.rivalWpms[idx],
+        phaseOffset: idx * 2.17 + Math.random() * 1.4,
+        surgeTimer: 3.5 + idx * 2.8,
+        surgeStrength: 0,
+        pitch: 0,
+        bobPhase: idx * 1.6,
+        exhaustIntensity: 0.2,
+        hitFlash: 0,
+        boostFlash: 0,
+        finished: false,
+        finishTime: null,
+        livery: peer ? getCarById(peer.carId).livery : spec.livery,
+      };
+    });
 
     const player: RacerState = {
       id: "player",
       name: "YOU",
       lane: PLAYER_LANE,
       isPlayer: true,
+      remote: false,
+      targetX: 0,
       x: 0,
       vx: 0,
       displayVx: 0,
@@ -800,9 +859,26 @@ export class TypingRaceEngine {
     player.hitFlash = Math.max(0, player.hitFlash - dt);
     player.boostFlash = Math.max(0, player.boostFlash - dt);
 
-    // Rival AI simulation
+    // Rival simulation: humans are driven by network snapshots, the rest by AI
     for (const r of this.racers) {
       if (r.isPlayer) continue;
+      if (r.remote) {
+        const follow = Math.min(1, dt * 11);
+        const prevX = r.x;
+        r.x += (r.targetX - r.x) * follow;
+        const instVx = dt > 0 ? (r.x - prevX) / dt : 0;
+        r.vx = instVx;
+        r.displayVx += (Math.max(0, instVx) - r.displayVx) * Math.min(1, dt * 8);
+        r.bobPhase += dt * (8 + r.displayVx * 0.5);
+        r.pitch *= Math.exp(-8 * dt);
+        r.exhaustIntensity = Math.min(1.2, 0.22 + r.displayVx / 22);
+        if (this.mode === "blitz" && player.x - r.x > 40) {
+          r.x = player.x + 60 + Math.random() * 30;
+          r.targetX = r.x;
+          this.aheadOfIds.delete(r.id);
+        }
+        continue;
+      }
       if (r.finished && this.mode === "gp") {
         r.vx += (6.5 - r.vx) * Math.min(1, dt * 2.2);
         r.x += r.vx * dt;

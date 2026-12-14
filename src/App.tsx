@@ -2,6 +2,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { CountdownOverlay } from "./components/CountdownOverlay";
 import { HighScoresModal } from "./components/HighScoresModal";
 import { HudBar } from "./components/HudBar";
+import { MultiplayerModal } from "./components/MultiplayerModal";
 import { PauseOverlay } from "./components/PauseOverlay";
 import { ResultsOverlay } from "./components/ResultsOverlay";
 import { StartOverlay } from "./components/StartOverlay";
@@ -21,7 +22,16 @@ import {
   saveHighScore,
   savePrefs,
 } from "./game/storage";
-import type { DifficultyId, GameMode, HighScoreEntry, HudSnapshot } from "./game/types";
+import type { DifficultyId, GameMode, HighScoreEntry, HudSnapshot, OnlineRacer } from "./game/types";
+import { REMOTE_LANES, isValidRoomCode, normalizeRoomCode, randomClientId } from "./net/protocol";
+import { MultiplayerSession, type SessionSnapshot } from "./net/session";
+import type { TransportKind } from "./net/transport";
+
+function readRoomFromUrl(): string {
+  if (typeof window === "undefined") return "";
+  const code = new URLSearchParams(window.location.search).get("room") ?? "";
+  return code.toUpperCase().replace(/[^A-Z0-9]/g, "").slice(0, 6);
+}
 
 function detectPreferTouchPad(): boolean {
   if (typeof window === "undefined") return false;
@@ -70,6 +80,11 @@ export function App() {
   const [showTouchKeyboard, setShowTouchKeyboard] = useState<boolean>(() => detectPreferTouchPad());
   const [pressedKey, setPressedKey] = useState<string | null>(null);
   const [hud, setHud] = useState<HudSnapshot | null>(null);
+  const [net, setNet] = useState<SessionSnapshot | null>(null);
+  const [showOnline, setShowOnline] = useState(false);
+  const [networkOnline, setNetworkOnline] = useState<boolean>(() =>
+    typeof navigator === "undefined" ? true : navigator.onLine !== false
+  );
 
   const stageRef = useRef<HTMLDivElement | null>(null);
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
@@ -81,10 +96,15 @@ export function App() {
   const pressedTimerRef = useRef<number | null>(null);
   const driverNameRef = useRef(driverName);
   const showScoresRef = useRef(showScores);
+  const showOnlineRef = useRef(showOnline);
   const prefsRef = useRef({ mode, difficulty, driverName, muted, carId });
+  const clientIdRef = useRef(randomClientId());
+  const sessionRef = useRef<MultiplayerSession | null>(null);
+  const netRef = useRef<SessionSnapshot | null>(null);
 
   driverNameRef.current = driverName;
   showScoresRef.current = showScores;
+  showOnlineRef.current = showOnline;
   prefsRef.current = { mode, difficulty, driverName, muted, carId };
 
   // Persist user preferences cleanly
@@ -157,6 +177,37 @@ export function App() {
     });
     engine.setPlayerCar(initialPrefs.carId);
     engineRef.current = engine;
+
+    const session = new MultiplayerSession(
+      {
+        id: clientIdRef.current,
+        name: sanitizeDriverName(initialPrefs.name),
+        carId: initialPrefs.carId,
+      },
+      {
+        onUpdate: (snapshot) => {
+          netRef.current = snapshot;
+          setNet(snapshot);
+        },
+        onStart: (startMode, startDifficulty) => {
+          setShowOnline(false);
+          setShowScores(false);
+          setIsNewRecord(false);
+          setLastSavedId(null);
+          setMode(startMode);
+          setDifficulty(startDifficulty);
+          audioRef.current?.unlock();
+          engineRef.current?.startRace(startMode, startDifficulty);
+        },
+        onRemoteState: (playerId, state) => {
+          engineRef.current?.applyRemoteState(playerId, state);
+        },
+      }
+    );
+    sessionRef.current = session;
+    netRef.current = session.snapshot();
+    setNet(session.snapshot());
+
     setHud(engine.buildSnapshot());
 
     let rafId = 0;
@@ -188,12 +239,84 @@ export function App() {
 
     return () => {
       window.cancelAnimationFrame(rafId);
+      session.leave();
+      sessionRef.current = null;
       audio.dispose();
       if (pressedTimerRef.current !== null) {
         window.clearTimeout(pressedTimerRef.current);
       }
     };
   }, [initialPrefs]);
+
+  // Browser connectivity drives the online/offline affordances
+  useEffect(() => {
+    const update = () => setNetworkOnline(navigator.onLine !== false);
+    update();
+    window.addEventListener("online", update);
+    window.addEventListener("offline", update);
+    return () => {
+      window.removeEventListener("online", update);
+      window.removeEventListener("offline", update);
+    };
+  }, []);
+
+  // Deep link: /?room=CODE opens the online panel straight away
+  useEffect(() => {
+    if (readRoomFromUrl().length >= 4) setShowOnline(true);
+  }, []);
+
+  // Keep the networked identity in step with the start screen
+  useEffect(() => {
+    sessionRef.current?.setProfile({ name: sanitizeDriverName(driverName), carId });
+  }, [driverName, carId]);
+
+  const onlineSignature = useMemo(() => {
+    if (!net) return "";
+    return `${net.phase}|${net.players
+      .map((p) => `${p.id}:${p.slot}:${p.name}:${p.carId}`)
+      .join("|")}`;
+  }, [net]);
+
+  const remoteRacers = useMemo<OnlineRacer[]>(() => {
+    const snapshot = net;
+    if (!snapshot) return [];
+    if (snapshot.phase !== "lobby" && snapshot.phase !== "racing") return [];
+    return snapshot.players
+      .filter((p) => p.id !== snapshot.localId)
+      .sort((a, b) => a.slot - b.slot)
+      .slice(0, REMOTE_LANES.length)
+      .map((p, index) => ({
+        id: p.id,
+        name: p.name,
+        carId: p.carId,
+        lane: REMOTE_LANES[index],
+      }));
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [onlineSignature]);
+
+  // Mirror human peers into the race engine (and hand leavers back to the AI)
+  useEffect(() => {
+    engineRef.current?.setOnlineRoster(remoteRacers);
+  }, [remoteRacers]);
+
+  // Broadcast this driver's car ~11×/s while an online race is running
+  useEffect(() => {
+    if (!net || net.phase !== "racing") return;
+    const timer = window.setInterval(() => {
+      const engine = engineRef.current;
+      const session = sessionRef.current;
+      if (!engine || !session) return;
+      const player = engine.getPlayer();
+      if (!player) return;
+      session.sendState({
+        x: player.x,
+        vx: player.vx,
+        finished: player.finished,
+        finishTime: player.finishTime,
+      });
+    }, 90);
+    return () => window.clearInterval(timer);
+  }, [net?.phase]);
 
   // High-DPI ResizeObserver keeping the canvas sharp across orientation flips & keyboard toggles
   useEffect(() => {
@@ -257,6 +380,18 @@ export function App() {
     setShowScores(false);
     setIsNewRecord(false);
     setLastSavedId(null);
+
+    const snap = netRef.current;
+    if (snap && (snap.phase === "lobby" || snap.phase === "racing")) {
+      if (snap.isHost) {
+        setShowOnline(false);
+        sessionRef.current?.startRace(prefsRef.current.mode, prefsRef.current.difficulty);
+      } else {
+        setShowOnline(true);
+      }
+      return;
+    }
+
     engineRef.current?.startRace(prefsRef.current.mode, prefsRef.current.difficulty);
   }, []);
 
@@ -265,13 +400,70 @@ export function App() {
     setShowScores(false);
     setIsNewRecord(false);
     setLastSavedId(null);
+
+    const snap = netRef.current;
+    if (snap && (snap.phase === "lobby" || snap.phase === "racing")) {
+      if (snap.isHost) {
+        setShowOnline(false);
+        sessionRef.current?.startRace(snap.mode, snap.difficulty);
+      } else {
+        setShowOnline(true);
+      }
+      return;
+    }
+
     engineRef.current?.startRace();
   }, []);
 
   const handleMenu = useCallback(() => {
     audioRef.current?.unlock();
     setShowScores(false);
+    sessionRef.current?.returnToLobby();
     engineRef.current?.returnToMenu();
+  }, []);
+
+  const handleOpenOnline = useCallback(() => {
+    audioRef.current?.unlock();
+    setShowOnline(true);
+  }, []);
+
+  const handleCreateRoom = useCallback((kind: TransportKind) => {
+    audioRef.current?.unlock();
+    const session = sessionRef.current;
+    if (!session) return;
+    void session
+      .host(prefsRef.current.mode, prefsRef.current.difficulty, kind)
+      .catch(() => {
+        // The failure is surfaced through the session snapshot.
+      });
+  }, []);
+
+  const handleJoinRoom = useCallback((rawCode: string, kind: TransportKind) => {
+    audioRef.current?.unlock();
+    const session = sessionRef.current;
+    if (!session) return;
+    const code = normalizeRoomCode(rawCode);
+    if (!isValidRoomCode(code)) return;
+    void session.join(code, kind).catch(() => {
+      // The failure is surfaced through the session snapshot.
+    });
+  }, []);
+
+  const handleLeaveRoom = useCallback(() => {
+    sessionRef.current?.leave();
+    engineRef.current?.setOnlineRoster([]);
+  }, []);
+
+  const handleStartOnline = useCallback(() => {
+    audioRef.current?.unlock();
+    const snap = netRef.current;
+    if (!snap) return;
+    if (snap.isHost) {
+      setShowOnline(false);
+      sessionRef.current?.startRace(prefsRef.current.mode, prefsRef.current.difficulty);
+    } else {
+      setShowOnline(true);
+    }
   }, []);
 
   const handleSelectMode = useCallback(
@@ -356,12 +548,17 @@ export function App() {
       const isEditingInput =
         target?.tagName === "INPUT" || target?.tagName === "TEXTAREA" || target?.isContentEditable;
       if (isEditingInput) return;
+      if (showOnlineRef.current) return;
 
       const engine = engineRef.current;
       if (!engine) return;
 
       if (e.key === "Escape") {
         e.preventDefault();
+        if (showOnlineRef.current) {
+          setShowOnline(false);
+          return;
+        }
         if (showScoresRef.current) {
           setShowScores(false);
           return;
@@ -449,6 +646,13 @@ export function App() {
             driverName={driverName}
             carId={carId}
             muted={muted}
+            networkOnline={networkOnline}
+            onlinePhase={net?.phase ?? "idle"}
+            onlineInRoom={Boolean(net && (net.phase === "lobby" || net.phase === "racing"))}
+            onlineIsHost={Boolean(net?.isHost)}
+            onlinePlayers={net?.players.length ?? 0}
+            onlineRoomCode={net?.roomCode ?? ""}
+            onOpenOnline={handleOpenOnline}
             onDriverNameChange={handleDriverNameChange}
             onSelectCar={handleSelectCar}
             onSelectMode={handleSelectMode}
@@ -539,6 +743,22 @@ export function App() {
           highlightId={lastSavedId}
           onClear={handleClearScores}
           onClose={() => setShowScores(false)}
+        />
+      )}
+
+      {/* Online room lobby / relay connection */}
+      {showOnline && net && (
+        <MultiplayerModal
+          snapshot={net}
+          mode={mode}
+          difficulty={difficulty}
+          online={networkOnline}
+          initialCode={readRoomFromUrl()}
+          onClose={() => setShowOnline(false)}
+          onCreate={handleCreateRoom}
+          onJoin={handleJoinRoom}
+          onLeave={handleLeaveRoom}
+          onStart={handleStartOnline}
         />
       )}
     </main>

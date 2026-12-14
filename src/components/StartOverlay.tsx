@@ -1,4 +1,16 @@
-import { Car, Flag, Play, Timer, Trophy, User, Volume2, VolumeX } from "lucide-react";
+import {
+  Car,
+  Flag,
+  Loader2,
+  Play,
+  Timer,
+  Trophy,
+  User,
+  Volume2,
+  VolumeX,
+  Wifi,
+  WifiOff,
+} from "lucide-react";
 import {
   CAR_CATALOG,
   DIFFICULTIES,
@@ -7,6 +19,7 @@ import {
   getCarById,
 } from "../game/constants";
 import type { DifficultyId, GameMode } from "../game/types";
+import type { SessionPhase } from "../net/session";
 import { CarPreview } from "./CarPreview";
 
 interface StartOverlayProps {
@@ -16,6 +29,13 @@ interface StartOverlayProps {
   driverName: string;
   carId: string;
   muted: boolean;
+  networkOnline: boolean;
+  onlinePhase: SessionPhase;
+  onlineInRoom: boolean;
+  onlineIsHost: boolean;
+  onlinePlayers: number;
+  onlineRoomCode: string;
+  onOpenOnline: () => void;
   onDriverNameChange: (name: string) => void;
   onSelectCar: (carId: string) => void;
   onSelectMode: (mode: GameMode) => void;
@@ -32,6 +52,13 @@ export function StartOverlay({
   driverName,
   carId,
   muted,
+  networkOnline,
+  onlinePhase,
+  onlineInRoom,
+  onlineIsHost,
+  onlinePlayers,
+  onlineRoomCode,
+  onOpenOnline,
   onDriverNameChange,
   onSelectCar,
   onSelectMode,
@@ -42,6 +69,7 @@ export function StartOverlay({
 }: StartOverlayProps) {
   const activeTier = DIFFICULTIES[difficulty];
   const activeCar = getCarById(carId);
+  const waitingForHost = onlineInRoom && !onlineIsHost;
 
   return (
     <div className="absolute inset-0 z-20 overflow-y-auto px-3 pt-safe pb-safe sm:px-6">
@@ -52,6 +80,7 @@ export function StartOverlay({
       <div className="relative z-10 mx-auto flex min-h-full w-full max-w-4xl flex-col justify-between gap-3">
         {/* Top utility row */}
         <div className="flex flex-wrap items-center justify-between gap-2 pt-1">
+          <div className="flex items-center gap-1.5 sm:gap-2">
           <button
             type="button"
             onClick={onOpenScores}
@@ -65,6 +94,33 @@ export function StartOverlay({
               </span>
             )}
           </button>
+
+          <button
+            type="button"
+            onClick={onOpenOnline}
+            className={`flex cursor-pointer items-center gap-1.5 rounded-full border px-3 py-1.5 text-xs font-semibold shadow-sm backdrop-blur-md transition active:scale-95 sm:px-3.5 sm:py-2 ${
+              onlineInRoom
+                ? "border-emerald-300/70 bg-emerald-400/15 text-emerald-100 hover:bg-emerald-300 hover:text-black"
+                : "border-white/25 bg-black/80 text-white hover:border-white hover:bg-white hover:text-black"
+            }`}
+          >
+            {onlinePhase === "connecting" ? (
+              <Loader2 className="h-3.5 w-3.5 animate-spin" />
+            ) : networkOnline ? (
+              <Wifi className="h-3.5 w-3.5" />
+            ) : (
+              <WifiOff className="h-3.5 w-3.5 opacity-70" />
+            )}
+            <span className="font-display tracking-wider uppercase">
+              {onlineInRoom ? `ROOM ${onlinePlayers}/4` : onlinePhase === "connecting" ? "LINKING" : "ONLINE"}
+            </span>
+            {onlineInRoom && !onlineIsHost && (
+              <span className="font-mono-race rounded-full bg-black/30 px-1.5 py-0.5 text-[9px] tracking-widest">
+                {onlineRoomCode}
+              </span>
+            )}
+          </button>
+          </div>
 
           <div className="flex items-center gap-1.5 sm:gap-2">
             {/* Inline Driver Callsign pill */}
@@ -252,27 +308,53 @@ export function StartOverlay({
           {/* Primary Launch CTA */}
           <button
             type="button"
-            onClick={onStart}
-            className="group relative flex w-full cursor-pointer items-center justify-between overflow-hidden rounded-2xl border border-white bg-white px-5 py-3.5 text-black shadow-[0_12px_36px_rgba(255,255,255,0.22)] transition hover:bg-neutral-100 active:translate-y-[1px] active:scale-[0.99] sm:px-6 sm:py-4"
+            onClick={waitingForHost ? onOpenOnline : onStart}
+            className={`group relative flex w-full cursor-pointer items-center justify-between overflow-hidden rounded-2xl border px-5 py-3.5 transition active:translate-y-[1px] active:scale-[0.99] sm:px-6 sm:py-4 ${
+              waitingForHost
+                ? "border-white/30 bg-white/10 text-white backdrop-blur-md hover:bg-white/15"
+                : "border-white bg-white text-black shadow-[0_12px_36px_rgba(255,255,255,0.22)] hover:bg-neutral-100"
+            }`}
           >
-            <span className="animate-nitro-shimmer pointer-events-none absolute inset-y-0 w-24 bg-gradient-to-r from-transparent via-black/10 to-transparent" />
-            <span className="font-mono-race relative z-10 hidden rounded-md bg-black/10 px-2 py-0.5 text-[10px] font-bold tracking-wider text-black/80 sm:inline-block">
-              {activeTier.scoreBonusFactor.toFixed(2).replace(/\.00$/, "")}× PTS
+            {!waitingForHost && (
+              <span className="animate-nitro-shimmer pointer-events-none absolute inset-y-0 w-24 bg-gradient-to-r from-transparent via-black/10 to-transparent" />
+            )}
+            <span
+              className={`font-mono-race relative z-10 hidden rounded-md px-2 py-0.5 text-[10px] font-bold tracking-wider sm:inline-block ${
+                waitingForHost ? "bg-white/15 text-white/80" : "bg-black/10 text-black/80"
+              }`}
+            >
+              {onlineInRoom
+                ? `${onlinePlayers}/4 ONLINE`
+                : `${activeTier.scoreBonusFactor.toFixed(2).replace(/\.00$/, "")}× PTS`}
             </span>
             <span className="relative z-10 mx-auto flex items-center gap-2 sm:mx-0 sm:gap-2.5">
-              <Play className="h-4 w-4 fill-black sm:h-5 sm:w-5" />
+              {waitingForHost ? (
+                <Loader2 className="h-4 w-4 animate-spin sm:h-5 sm:w-5" />
+              ) : (
+                <Play className={`h-4 w-4 sm:h-5 sm:w-5 ${waitingForHost ? "" : "fill-black"}`} />
+              )}
               <span className="font-display text-lg font-bold italic tracking-[0.16em] uppercase sm:text-xl">
-                RACE
+                {waitingForHost ? "WAITING FOR HOST" : onlineInRoom ? "START RACE" : "RACE"}
               </span>
             </span>
-            <span className="font-mono-race relative z-10 hidden rounded-md bg-black/10 px-2 py-0.5 text-[10px] font-bold tracking-wider text-black/80 sm:inline-block">
-              ENTER
+            <span
+              className={`font-mono-race relative z-10 hidden rounded-md px-2 py-0.5 text-[10px] font-bold tracking-wider sm:inline-block ${
+                waitingForHost ? "bg-white/15 text-white/80" : "bg-black/10 text-black/80"
+              }`}
+            >
+              {onlineInRoom ? onlineRoomCode : "ENTER"}
             </span>
           </button>
 
           {/* Minimal single-line keycap cue */}
           <p className="font-mono-race text-center text-[10px] font-medium tracking-wide text-neutral-400 sm:text-[11px]">
-            TYPE TO SURGE · DRAFT FOR +42% · <span className="text-white">SHIFT</span> FOR NITRO
+            {onlineInRoom
+              ? onlineIsHost
+                ? `ONLINE GRID · ${onlinePlayers}/4 · CODE ${onlineRoomCode}`
+                : `WAITING FOR THE HOST · CODE ${onlineRoomCode}`
+              : networkOnline
+                ? "TYPE TO SURGE · DRAFT FOR +42% · SHIFT FOR NITRO"
+                : "OFFLINE MODE · SOLO RACES SAVED ON THIS DEVICE"}
           </p>
         </div>
       </div>
