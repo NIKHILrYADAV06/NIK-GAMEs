@@ -11,16 +11,9 @@ import {
   Wifi,
   WifiOff,
 } from "lucide-react";
-import {
-  CAR_CATALOG,
-  DIFFICULTIES,
-  DIFFICULTY_ORDER,
-  RIVAL_ROSTER,
-  getCarById,
-} from "../game/constants";
+import { DIFFICULTIES, DIFFICULTY_ORDER, RIVAL_ROSTER, getCarById } from "../game/constants";
 import type { DifficultyId, GameMode } from "../game/types";
 import type { SessionPhase } from "../net/session";
-import { CarPreview } from "./CarPreview";
 
 interface StartOverlayProps {
   mode: GameMode;
@@ -36,8 +29,8 @@ interface StartOverlayProps {
   onlinePlayers: number;
   onlineRoomCode: string;
   onOpenOnline: () => void;
+  onOpenGarage: () => void;
   onDriverNameChange: (name: string) => void;
-  onSelectCar: (carId: string) => void;
   onSelectMode: (mode: GameMode) => void;
   onSelectDifficulty: (difficulty: DifficultyId) => void;
   onStart: () => void;
@@ -59,8 +52,8 @@ export function StartOverlay({
   onlinePlayers,
   onlineRoomCode,
   onOpenOnline,
+  onOpenGarage,
   onDriverNameChange,
-  onSelectCar,
   onSelectMode,
   onSelectDifficulty,
   onStart,
@@ -146,6 +139,21 @@ export function StartOverlay({
 
             <button
               type="button"
+              onClick={onOpenGarage}
+              aria-label={`Open car garage — currently driving ${activeCar.name}`}
+              title={`Garage · ${activeCar.name}`}
+              className="tap-icon relative flex h-8 w-8 cursor-pointer items-center justify-center rounded-full border border-white/22 bg-black/80 text-white backdrop-blur-md transition hover:border-white hover:bg-white hover:text-black active:scale-95 sm:h-9 sm:w-9"
+            >
+              <Car className="h-4 w-4" />
+              <span
+                aria-hidden
+                className="absolute -right-0.5 -bottom-0.5 h-2.5 w-2.5 rounded-full ring-2 ring-black"
+                style={{ backgroundColor: activeCar.livery.body }}
+              />
+            </button>
+
+            <button
+              type="button"
               onClick={onToggleMute}
               aria-label={muted ? "Unmute sound" : "Mute sound"}
               className="tap-icon flex h-8 w-8 cursor-pointer items-center justify-center rounded-full border border-white/22 bg-black/80 text-white backdrop-blur-md transition hover:border-white hover:bg-white hover:text-black active:scale-95 sm:h-9 sm:w-9"
@@ -177,6 +185,9 @@ export function StartOverlay({
                 style={{ backgroundColor: activeCar.livery.body }}
               />
               <span className="font-display">{driverName || "YOU"}</span>
+              <span className="font-mono-race hidden text-[9px] tracking-wider text-white/45 sm:inline">
+                {activeCar.name}
+              </span>
             </span>
             {RIVAL_ROSTER.map((rival) => (
               <span
@@ -199,57 +210,6 @@ export function StartOverlay({
 
         {/* Bottom compact racing selector deck & primary CTA */}
         <div className="tight-short mx-auto mb-1 flex w-full max-w-lg flex-col items-center gap-2 sm:mb-4 sm:gap-2.5 lg:max-w-xl">
-          {/* Garage: pick the car you race in */}
-          <div className="w-full rounded-2xl border border-white/20 bg-black/88 p-1.5 shadow-[0_12px_32px_rgba(0,0,0,0.65)] backdrop-blur-md">
-            <div className="flex items-center justify-between gap-2 px-1 pb-1.5">
-              <span className="flex items-center gap-1.5">
-                <Car className="h-3.5 w-3.5 text-white/70" />
-                <span className="font-display text-[9px] font-bold tracking-[0.24em] text-white/55 uppercase sm:text-[10px]">
-                  GARAGE
-                </span>
-              </span>
-              <span className="flex min-w-0 items-baseline gap-1.5">
-                <span className="font-display truncate text-[11px] font-bold tracking-wider text-white uppercase sm:text-xs">
-                  {activeCar.name}
-                </span>
-                <span className="hide-short font-mono-race hidden truncate text-[9px] text-neutral-400 sm:inline">
-                  {activeCar.tagline}
-                </span>
-              </span>
-            </div>
-
-            <div className="flex gap-1 overflow-x-auto pb-0.5 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
-              {CAR_CATALOG.map((car) => {
-                const selected = car.id === activeCar.id;
-                return (
-                  <button
-                    key={car.id}
-                    type="button"
-                    onClick={() => onSelectCar(car.id)}
-                    aria-pressed={selected}
-                    aria-label={`Race the ${car.name}`}
-                    className={`group relative flex w-[74px] shrink-0 cursor-pointer flex-col items-center gap-0.5 rounded-xl border px-1 pt-1 pb-0.5 transition sm:w-[78px] ${
-                      selected
-                        ? "border-white bg-white/12 shadow-[0_0_0_1px_rgba(255,255,255,0.65)_inset]"
-                        : "border-white/12 bg-white/4 hover:border-white/40 hover:bg-white/8"
-                    }`}
-                  >
-                    <span className="h-7 w-full sm:h-8">
-                      <CarPreview livery={car.livery} idSuffix={`garage-${car.id}`} />
-                    </span>
-                    <span
-                      className={`font-display w-full truncate text-center text-[8.5px] font-bold tracking-[0.08em] uppercase sm:text-[9px] ${
-                        selected ? "text-white" : "text-neutral-400 group-hover:text-white"
-                      }`}
-                    >
-                      {car.name}
-                    </span>
-                  </button>
-                );
-              })}
-            </div>
-          </div>
-
           {/* Mode pills */}
           <div className="grid w-full grid-cols-2 gap-1.5 rounded-2xl border border-white/20 bg-black/88 p-1.5 shadow-[0_12px_32px_rgba(0,0,0,0.65)] backdrop-blur-md">
             <button

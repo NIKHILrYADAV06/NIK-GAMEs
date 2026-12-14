@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { CountdownOverlay } from "./components/CountdownOverlay";
 import { HighScoresModal } from "./components/HighScoresModal";
+import { GarageModal } from "./components/GarageModal";
 import { HudBar } from "./components/HudBar";
 import { MultiplayerModal } from "./components/MultiplayerModal";
 import { PauseOverlay } from "./components/PauseOverlay";
@@ -86,6 +87,7 @@ export function App() {
   const [hud, setHud] = useState<HudSnapshot | null>(null);
   const [net, setNet] = useState<SessionSnapshot | null>(null);
   const [showOnline, setShowOnline] = useState(false);
+  const [showGarage, setShowGarage] = useState(false);
   const [networkOnline, setNetworkOnline] = useState<boolean>(() =>
     typeof navigator === "undefined" ? true : navigator.onLine !== false
   );
@@ -101,6 +103,7 @@ export function App() {
   const driverNameRef = useRef(driverName);
   const showScoresRef = useRef(showScores);
   const showOnlineRef = useRef(showOnline);
+  const showGarageRef = useRef(showGarage);
   const prefsRef = useRef({ mode, difficulty, driverName, muted, carId });
   const clientIdRef = useRef(randomClientId());
   const sessionRef = useRef<MultiplayerSession | null>(null);
@@ -109,6 +112,7 @@ export function App() {
   driverNameRef.current = driverName;
   showScoresRef.current = showScores;
   showOnlineRef.current = showOnline;
+  showGarageRef.current = showGarage;
   prefsRef.current = { mode, difficulty, driverName, muted, carId };
 
   // Persist user preferences cleanly
@@ -195,6 +199,7 @@ export function App() {
         },
         onStart: (startMode, startDifficulty) => {
           setShowOnline(false);
+          setShowGarage(false);
           setShowScores(false);
           setIsNewRecord(false);
           setLastSavedId(null);
@@ -381,6 +386,7 @@ export function App() {
 
   const handleStart = useCallback(() => {
     audioRef.current?.unlock();
+    setShowGarage(false);
     setShowScores(false);
     setIsNewRecord(false);
     setLastSavedId(null);
@@ -401,6 +407,7 @@ export function App() {
 
   const handleRestart = useCallback(() => {
     audioRef.current?.unlock();
+    setShowGarage(false);
     setShowScores(false);
     setIsNewRecord(false);
     setLastSavedId(null);
@@ -429,6 +436,11 @@ export function App() {
   const handleOpenOnline = useCallback(() => {
     audioRef.current?.unlock();
     setShowOnline(true);
+  }, []);
+
+  const handleOpenGarage = useCallback(() => {
+    audioRef.current?.unlock();
+    setShowGarage(true);
   }, []);
 
   const handleCreateRoom = useCallback((kind: TransportKind) => {
@@ -552,13 +564,17 @@ export function App() {
       const isEditingInput =
         target?.tagName === "INPUT" || target?.tagName === "TEXTAREA" || target?.isContentEditable;
       if (isEditingInput) return;
-      if (showOnlineRef.current) return;
+      if (showOnlineRef.current || showGarageRef.current) return;
 
       const engine = engineRef.current;
       if (!engine) return;
 
       if (e.key === "Escape") {
         e.preventDefault();
+        if (showGarageRef.current) {
+          setShowGarage(false);
+          return;
+        }
         if (showOnlineRef.current) {
           setShowOnline(false);
           return;
@@ -660,8 +676,8 @@ export function App() {
             onlinePlayers={net?.players.length ?? 0}
             onlineRoomCode={net?.roomCode ?? ""}
             onOpenOnline={handleOpenOnline}
+            onOpenGarage={handleOpenGarage}
             onDriverNameChange={handleDriverNameChange}
-            onSelectCar={handleSelectCar}
             onSelectMode={handleSelectMode}
             onSelectDifficulty={handleSelectDifficulty}
             onStart={handleStart}
@@ -750,6 +766,15 @@ export function App() {
           highlightId={lastSavedId}
           onClear={handleClearScores}
           onClose={() => setShowScores(false)}
+        />
+      )}
+
+      {/* Car garage sheet */}
+      {showGarage && (
+        <GarageModal
+          carId={carId}
+          onSelectCar={handleSelectCar}
+          onClose={() => setShowGarage(false)}
         />
       )}
 
