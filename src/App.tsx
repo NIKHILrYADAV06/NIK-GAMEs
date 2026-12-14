@@ -3,6 +3,7 @@ import { CountdownOverlay } from "./components/CountdownOverlay";
 import { HighScoresModal } from "./components/HighScoresModal";
 import { GarageModal } from "./components/GarageModal";
 import { HudBar } from "./components/HudBar";
+import { LoadingScreen } from "./components/LoadingScreen";
 import { MultiplayerModal } from "./components/MultiplayerModal";
 import { PauseOverlay } from "./components/PauseOverlay";
 import { ResultsOverlay } from "./components/ResultsOverlay";
@@ -10,6 +11,7 @@ import { StartOverlay } from "./components/StartOverlay";
 import { TouchKeyboard } from "./components/TouchKeyboard";
 import { TypingDeck } from "./components/TypingDeck";
 import { RaceAudio } from "./game/audio";
+import { HomeMusic, USER_TRACK_CREDIT } from "./game/music";
 import { getCarById } from "./game/constants";
 import { TypingRaceEngine } from "./game/engine";
 import { RaceRenderer } from "./game/renderer";
@@ -97,6 +99,10 @@ export function App() {
   const [net, setNet] = useState<SessionSnapshot | null>(null);
   const [showOnline, setShowOnline] = useState(false);
   const [showGarage, setShowGarage] = useState(false);
+  const [booting, setBooting] = useState(true);
+  const [bootProgress, setBootProgress] = useState(0);
+  const [bootLeaving, setBootLeaving] = useState(false);
+  const [musicCredit, setMusicCredit] = useState<string | null>(null);
   const [networkOnline, setNetworkOnline] = useState<boolean>(() =>
     typeof navigator === "undefined" ? true : navigator.onLine !== false
   );
@@ -107,6 +113,7 @@ export function App() {
   const engineRef = useRef<TypingRaceEngine | null>(null);
   const rendererRef = useRef<RaceRenderer | null>(null);
   const audioRef = useRef<RaceAudio | null>(null);
+  const musicRef = useRef<HomeMusic | null>(null);
   const userToggledPadRef = useRef(false);
   const pressedTimerRef = useRef<number | null>(null);
   const driverNameRef = useRef(driverName);
@@ -150,8 +157,10 @@ export function App() {
   // Initialize decoupled engine, renderer, audio, and 60fps loop once
   useEffect(() => {
     const audio = new RaceAudio(initialPrefs.muted);
+    const music = new HomeMusic(initialPrefs.muted);
     const renderer = new RaceRenderer();
     audioRef.current = audio;
+    musicRef.current = music;
     rendererRef.current = renderer;
 
     const engine = new TypingRaceEngine(initialPrefs.mode, initialPrefs.difficulty, {
@@ -259,12 +268,102 @@ export function App() {
       window.cancelAnimationFrame(rafId);
       session.leave();
       sessionRef.current = null;
+      music.dispose();
+      musicRef.current = null;
       audio.dispose();
       if (pressedTimerRef.current !== null) {
         window.clearTimeout(pressedTimerRef.current);
       }
     };
   }, [initialPrefs]);
+
+  // Boot warm-up: hold the loading sheet for a beat, then let the grid appear
+  useEffect(() => {
+    const startedAt = performance.now();
+    const MIN_MS = 1500;
+    // Hard ceiling: an offline first paint never gets to wait on webfonts.
+    const MAX_MS = 2600;
+    let fontsReady = false;
+    let settled = false;
+    let raf = 0;
+
+    const fonts = (document as unknown as { fonts?: { ready?: Promise<unknown> } }).fonts;
+    if (fonts?.ready) {
+      void fonts.ready.then(() => {
+        fontsReady = true;
+      });
+    } else {
+      fontsReady = true;
+    }
+
+    const finish = () => {
+      if (settled) return;
+      settled = true;
+      setBootProgress(1);
+      setBootLeaving(true);
+      window.setTimeout(() => setBooting(false), 280);
+    };
+
+    const tick = () => {
+      const elapsed = performance.now() - startedAt;
+      if ((fontsReady && elapsed >= MIN_MS) || elapsed >= MAX_MS) {
+        finish();
+        return;
+      }
+      setBootProgress(Math.min(0.94, (elapsed / MIN_MS) * 0.94));
+      raf = window.requestAnimationFrame(tick);
+    };
+
+    raf = window.requestAnimationFrame(tick);
+    return () => {
+      settled = true;
+      window.cancelAnimationFrame(raf);
+    };
+  }, []);
+
+  // Home-screen music: only on the start screen, and only after a gesture.
+  const phaseRef = useRef<string>("start");
+  useEffect(() => {
+    if (hud) phaseRef.current = hud.phase;
+  }, [hud]);
+
+  useEffect(() => {
+    const music = musicRef.current;
+    if (!music) return;
+    if (!booting && hud?.phase === "start") music.start();
+    else music.stop();
+  }, [booting, hud?.phase]);
+
+  // Stream the real NCS track when the project ships it, otherwise the synth bed plays
+  useEffect(() => {
+    let alive = true;
+    const music = musicRef.current;
+    if (!music) return;
+    void music.detectUserTrack().then((found) => {
+      if (alive && found) setMusicCredit(USER_TRACK_CREDIT);
+    });
+    return () => {
+      alive = false;
+    };
+  }, []);
+
+  // First interaction anywhere unlocks both audio graphs (autoplay policy)
+  useEffect(() => {
+    const kick = () => {
+      audioRef.current?.unlock();
+      const music = musicRef.current;
+      music?.unlock();
+      if (!booting && phaseRef.current === "start") music?.start();
+      window.removeEventListener("pointerdown", kick);
+      window.removeEventListener("keydown", kick);
+    };
+    window.addEventListener("pointerdown", kick, { passive: true });
+    window.addEventListener("keydown", kick);
+    return () => {
+      window.removeEventListener("pointerdown", kick);
+      window.removeEventListener("keydown", kick);
+    };
+  }, [booting]);
 
   // Browser connectivity drives the online/offline affordances
   useEffect(() => {
@@ -527,6 +626,7 @@ export function App() {
     setMuted((prev) => {
       const next = !prev;
       audioRef.current?.setMuted(next);
+      musicRef.current?.setMuted(next);
       persistPrefs({ muted: next });
       return next;
     });
@@ -663,6 +763,15 @@ export function App() {
 
   return (
     <main className="relative flex h-[100dvh] w-screen flex-col overflow-hidden bg-black text-white">
+      {booting && (
+        <LoadingScreen
+          progress={bootProgress}
+          carId={carId}
+          leaving={bootLeaving}
+          credit={musicCredit}
+        />
+      )}
+
       {/* Full-bleed live Grand Prix track canvas */}
       <div
         ref={stageRef}
