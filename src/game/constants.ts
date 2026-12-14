@@ -1,4 +1,4 @@
-import type { CarLivery, DifficultyConfig, DifficultyId } from "./types";
+import type { CarLivery, CarSpec, DifficultyConfig, DifficultyId } from "./types";
 
 export const BLITZ_DURATION_SECONDS = 60;
 export const BLITZ_TURBO_TIME_BONUS = 1.5;
@@ -72,17 +72,124 @@ export const DIFFICULTIES: Record<DifficultyId, DifficultyConfig> = {
 
 export const DIFFICULTY_ORDER: DifficultyId[] = ["street", "gt", "apex"];
 
-export const PLAYER_LIVERY: CarLivery = {
-  body: "#FF4D2D",
-  bodyShade: "#B82411",
-  bodyHighlight: "#FF8A65",
-  stripe: "#FFF7E8",
-  accent: "#FFBE0B",
-  wing: "#1A1F2B",
-  glow: "#FF7847",
-  badgeBg: "#FF4D2D",
-  badgeText: "#FFFDF8",
-};
+// Player garage: every entry is a fully drivable livery. Swap cars any time from
+// the start screen — the pick is persisted with the rest of the driver prefs.
+export const CAR_CATALOG: CarSpec[] = [
+  {
+    id: "phantom",
+    name: "PHANTOM",
+    tagline: "Midnight aero · slipstream spec",
+    livery: {
+      body: "#1E2C4E",
+      bodyShade: "#0F1930",
+      bodyHighlight: "#4F7BB8",
+      stripe: "#38BDF8",
+      accent: "#5EEAD4",
+      wing: "#0B1222",
+      glow: "#38BDF8",
+      badgeBg: "#12213F",
+      badgeText: "#E0F2FE",
+      stripeStyle: "center",
+      wingStyle: "swan",
+    },
+  },
+  {
+    id: "inferno",
+    name: "INFERNO",
+    tagline: "Classic scarlet · rear-wing brute",
+    livery: {
+      body: "#FF4D2D",
+      bodyShade: "#B82411",
+      bodyHighlight: "#FF8A65",
+      stripe: "#FFF7E8",
+      accent: "#FFBE0B",
+      wing: "#1A1F2B",
+      glow: "#FF7847",
+      badgeBg: "#FF4D2D",
+      badgeText: "#FFFDF8",
+      stripeStyle: "twin",
+      wingStyle: "gt",
+    },
+  },
+  {
+    id: "chrome",
+    name: "CHROME",
+    tagline: "Polished pearl · crimson pinstripe",
+    livery: {
+      body: "#E8EDF6",
+      bodyShade: "#A8B3C6",
+      bodyHighlight: "#FFFFFF",
+      stripe: "#E11D48",
+      accent: "#F59E0B",
+      wing: "#232936",
+      glow: "#F8FAFC",
+      badgeBg: "#334155",
+      badgeText: "#F8FAFC",
+      stripeStyle: "offset",
+      wingStyle: "ducktail",
+    },
+  },
+  {
+    id: "venom",
+    name: "VENOM",
+    tagline: "Acid lime · splitter downforce",
+    livery: {
+      body: "#34D399",
+      bodyShade: "#047857",
+      bodyHighlight: "#A7F3D0",
+      stripe: "#0B1220",
+      accent: "#FACC15",
+      wing: "#0B1220",
+      glow: "#4ADE80",
+      badgeBg: "#065F46",
+      badgeText: "#ECFDF5",
+      stripeStyle: "twin",
+      wingStyle: "gt",
+    },
+  },
+  {
+    id: "solaris",
+    name: "SOLARIS",
+    tagline: "Sunburst gold · low ducktail",
+    livery: {
+      body: "#FBBF24",
+      bodyShade: "#B45309",
+      bodyHighlight: "#FDE68A",
+      stripe: "#FFF7E8",
+      accent: "#F97316",
+      wing: "#241A0C",
+      glow: "#FBBF24",
+      badgeBg: "#B45309",
+      badgeText: "#FFFBEB",
+      stripeStyle: "twin",
+      wingStyle: "ducktail",
+    },
+  },
+  {
+    id: "ultraviolet",
+    name: "ULTRAVIOLET",
+    tagline: "Clean plum · neon magenta glow",
+    livery: {
+      body: "#7C3AED",
+      bodyShade: "#4C1D95",
+      bodyHighlight: "#C4B5FD",
+      stripe: "#F0ABFC",
+      accent: "#22D3EE",
+      wing: "#1E1033",
+      glow: "#C084FC",
+      badgeBg: "#4C1D95",
+      badgeText: "#F5F3FF",
+      stripeStyle: "none",
+      wingStyle: "swan",
+    },
+  },
+];
+
+export const DEFAULT_CAR_ID = "phantom";
+
+export function getCarById(id: string | undefined | null): CarSpec {
+  return CAR_CATALOG.find((car) => car.id === id) ?? CAR_CATALOG[0];
+}
 
 export const RIVAL_ROSTER: Array<{
   id: string;
@@ -104,6 +211,8 @@ export const RIVAL_ROSTER: Array<{
       glow: "#2DD4BF",
       badgeBg: "#0F766E",
       badgeText: "#ECFEFF",
+      stripeStyle: "center",
+      wingStyle: "swan",
     },
   },
   {
@@ -120,6 +229,8 @@ export const RIVAL_ROSTER: Array<{
       glow: "#60A5FA",
       badgeBg: "#1D4ED8",
       badgeText: "#EFF6FF",
+      stripeStyle: "twin",
+      wingStyle: "gt",
     },
   },
   {
@@ -136,6 +247,8 @@ export const RIVAL_ROSTER: Array<{
       glow: "#FDA4AF",
       badgeBg: "#334155",
       badgeText: "#F8FAFC",
+      stripeStyle: "offset",
+      wingStyle: "ducktail",
     },
   },
 ];

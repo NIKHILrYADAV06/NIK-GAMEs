@@ -1,14 +1,23 @@
-import { Flag, Play, Timer, Trophy, User, Volume2, VolumeX } from "lucide-react";
-import { DIFFICULTIES, DIFFICULTY_ORDER, PLAYER_LIVERY, RIVAL_ROSTER } from "../game/constants";
+import { Car, Flag, Play, Timer, Trophy, User, Volume2, VolumeX } from "lucide-react";
+import {
+  CAR_CATALOG,
+  DIFFICULTIES,
+  DIFFICULTY_ORDER,
+  RIVAL_ROSTER,
+  getCarById,
+} from "../game/constants";
 import type { DifficultyId, GameMode } from "../game/types";
+import { CarPreview } from "./CarPreview";
 
 interface StartOverlayProps {
   mode: GameMode;
   difficulty: DifficultyId;
   bestScore: number;
   driverName: string;
+  carId: string;
   muted: boolean;
   onDriverNameChange: (name: string) => void;
+  onSelectCar: (carId: string) => void;
   onSelectMode: (mode: GameMode) => void;
   onSelectDifficulty: (difficulty: DifficultyId) => void;
   onStart: () => void;
@@ -21,8 +30,10 @@ export function StartOverlay({
   difficulty,
   bestScore,
   driverName,
+  carId,
   muted,
   onDriverNameChange,
+  onSelectCar,
   onSelectMode,
   onSelectDifficulty,
   onStart,
@@ -30,6 +41,7 @@ export function StartOverlay({
   onToggleMute,
 }: StartOverlayProps) {
   const activeTier = DIFFICULTIES[difficulty];
+  const activeCar = getCarById(carId);
 
   return (
     <div className="absolute inset-0 z-20 overflow-y-auto px-3 pt-safe pb-safe sm:px-6">
@@ -106,7 +118,7 @@ export function StartOverlay({
             <span className="inline-flex items-center gap-1.5 text-[10px] font-bold tracking-wider text-white">
               <span
                 className="h-2 w-2 rounded-full ring-2 ring-white/80"
-                style={{ backgroundColor: PLAYER_LIVERY.body }}
+                style={{ backgroundColor: activeCar.livery.body }}
               />
               <span className="font-display">{driverName || "YOU"}</span>
             </span>
@@ -131,6 +143,57 @@ export function StartOverlay({
 
         {/* Bottom compact racing selector deck & primary CTA */}
         <div className="mx-auto mb-1 flex w-full max-w-lg flex-col items-center gap-2 sm:mb-4 sm:gap-2.5">
+          {/* Garage: pick the car you race in */}
+          <div className="w-full rounded-2xl border border-white/20 bg-black/88 p-1.5 shadow-[0_12px_32px_rgba(0,0,0,0.65)] backdrop-blur-md">
+            <div className="flex items-center justify-between gap-2 px-1 pb-1.5">
+              <span className="flex items-center gap-1.5">
+                <Car className="h-3.5 w-3.5 text-white/70" />
+                <span className="font-display text-[9px] font-bold tracking-[0.24em] text-white/55 uppercase sm:text-[10px]">
+                  GARAGE
+                </span>
+              </span>
+              <span className="flex min-w-0 items-baseline gap-1.5">
+                <span className="font-display truncate text-[11px] font-bold tracking-wider text-white uppercase sm:text-xs">
+                  {activeCar.name}
+                </span>
+                <span className="font-mono-race hidden truncate text-[9px] text-neutral-400 sm:inline">
+                  {activeCar.tagline}
+                </span>
+              </span>
+            </div>
+
+            <div className="flex gap-1 overflow-x-auto pb-0.5 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
+              {CAR_CATALOG.map((car) => {
+                const selected = car.id === activeCar.id;
+                return (
+                  <button
+                    key={car.id}
+                    type="button"
+                    onClick={() => onSelectCar(car.id)}
+                    aria-pressed={selected}
+                    aria-label={`Race the ${car.name}`}
+                    className={`group relative flex w-[74px] shrink-0 cursor-pointer flex-col items-center gap-0.5 rounded-xl border px-1 pt-1 pb-0.5 transition sm:w-[78px] ${
+                      selected
+                        ? "border-white bg-white/12 shadow-[0_0_0_1px_rgba(255,255,255,0.65)_inset]"
+                        : "border-white/12 bg-white/4 hover:border-white/40 hover:bg-white/8"
+                    }`}
+                  >
+                    <span className="h-7 w-full sm:h-8">
+                      <CarPreview livery={car.livery} idSuffix={`garage-${car.id}`} />
+                    </span>
+                    <span
+                      className={`font-display w-full truncate text-center text-[8.5px] font-bold tracking-[0.08em] uppercase sm:text-[9px] ${
+                        selected ? "text-white" : "text-neutral-400 group-hover:text-white"
+                      }`}
+                    >
+                      {car.name}
+                    </span>
+                  </button>
+                );
+              })}
+            </div>
+          </div>
+
           {/* Mode pills */}
           <div className="grid w-full grid-cols-2 gap-1.5 rounded-2xl border border-white/20 bg-black/88 p-1.5 shadow-[0_12px_32px_rgba(0,0,0,0.65)] backdrop-blur-md">
             <button

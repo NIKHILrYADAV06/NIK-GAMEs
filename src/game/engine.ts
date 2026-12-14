@@ -3,6 +3,7 @@ import {
   BLITZ_TURBO_TIME_BONUS,
   COMBO_THRESHOLDS,
   COUNTDOWN_BEAT_SECONDS,
+  DEFAULT_CAR_ID,
   DIFFICULTIES,
   DRAFT_BONUS_FACTOR,
   DRAFT_MAX_GAP_M,
@@ -21,14 +22,15 @@ import {
   PERFECT_WORD_METERS_PER_CHAR,
   PLACEMENT_BONUSES,
   PLAYER_LANE,
-  PLAYER_LIVERY,
   RIVAL_ROSTER,
   VELOCITY_DRAG_K,
   WORD_FINISH_METERS_PER_CHAR,
   WORD_QUEUE_LENGTH,
+  getCarById,
   wpmToMetersPerSecond,
 } from "./constants";
 import type {
+  CarLivery,
   CompletedWordEcho,
   DifficultyId,
   FloatingCallout,
@@ -74,6 +76,7 @@ export class TypingRaceEngine {
   finishBannerFlash = 0;
   draftTarget: RacerState | null = null;
   draftIntensity = 0; // smooth 0..1
+  playerLivery: CarLivery;
 
   private deck: WordDeck;
   private wordBuffer: WordEntry[] = [];
@@ -127,6 +130,7 @@ export class TypingRaceEngine {
   constructor(initialMode: GameMode, initialDifficulty: DifficultyId, callbacks: EngineCallbacks) {
     this.mode = initialMode;
     this.difficulty = initialDifficulty;
+    this.playerLivery = getCarById(DEFAULT_CAR_ID).livery;
     this.callbacks = callbacks;
     this.deck = new WordDeck(initialDifficulty);
     this.setupDemoScene();
@@ -145,6 +149,13 @@ export class TypingRaceEngine {
 
   getPlayer(): RacerState {
     return this.racers.find((r) => r.isPlayer) ?? this.racers[0];
+  }
+
+  setPlayerCar(carId: string): void {
+    this.playerLivery = getCarById(carId).livery;
+    const player = this.racers.find((r) => r.isPlayer);
+    if (player) player.livery = this.playerLivery;
+    this.emitHud();
   }
 
   private buildRacers(): RacerState[] {
@@ -190,7 +201,7 @@ export class TypingRaceEngine {
       boostFlash: 0,
       finished: false,
       finishTime: null,
-      livery: PLAYER_LIVERY,
+      livery: this.playerLivery,
     };
 
     return [...rivals, player].sort((a, b) => a.lane - b.lane);

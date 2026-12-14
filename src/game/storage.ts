@@ -1,3 +1,4 @@
+import { DEFAULT_CAR_ID, getCarById } from "./constants";
 import type { DifficultyId, GameMode, HighScoreEntry } from "./types";
 
 const SCORES_KEY = "slipstream_highscores_v1";
@@ -9,6 +10,7 @@ export interface PlayerPrefs {
   muted: boolean;
   mode: GameMode;
   difficulty: DifficultyId;
+  carId: string;
 }
 
 const DEFAULT_PREFS: PlayerPrefs = {
@@ -16,6 +18,7 @@ const DEFAULT_PREFS: PlayerPrefs = {
   muted: false,
   mode: "gp",
   difficulty: "gt",
+  carId: DEFAULT_CAR_ID,
 };
 
 const SEEDED_RECORDS: HighScoreEntry[] = [
@@ -137,6 +140,7 @@ export function loadPrefs(): PlayerPrefs {
           parsed.difficulty === "apex"
           ? parsed.difficulty
           : "gt",
+      carId: getCarById(parsed.carId).id,
     };
   } catch {
     return { ...DEFAULT_PREFS };

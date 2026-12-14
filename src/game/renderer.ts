@@ -2,6 +2,21 @@ import { DIFFICULTIES, PLAYER_LANE } from "./constants";
 import type { TypingRaceEngine } from "./engine";
 import type { Particle, RacerState } from "./types";
 
+function withAlpha(hex: string, alpha: number): string {
+  const clean = hex.replace("#", "");
+  const full =
+    clean.length === 3
+      ? clean
+          .split("")
+          .map((c) => c + c)
+          .join("")
+      : clean.padEnd(6, "0").slice(0, 6);
+  const r = parseInt(full.slice(0, 2), 16);
+  const g = parseInt(full.slice(2, 4), 16);
+  const b = parseInt(full.slice(4, 6), 16);
+  return `rgba(${r}, ${g}, ${b}, ${alpha})`;
+}
+
 interface TrackMetrics {
   width: number;
   height: number;
@@ -847,8 +862,8 @@ export class RaceRenderer {
         aura.addColorStop(0, `rgba(56, 189, 248, ${0.42 * engine.nitroVisual})`);
         aura.addColorStop(1, "rgba(56, 189, 248, 0)");
       } else {
-        aura.addColorStop(0, "rgba(255, 118, 64, 0.25)");
-        aura.addColorStop(1, "rgba(255, 118, 64, 0)");
+        aura.addColorStop(0, withAlpha(car.livery.glow, 0.28));
+        aura.addColorStop(1, withAlpha(car.livery.glow, 0));
       }
       ctx.fillStyle = aura;
       ctx.beginPath();
@@ -904,6 +919,11 @@ export class RaceRenderer {
           fGrad.addColorStop(0.28, "#7DD3FC");
           fGrad.addColorStop(0.7, "#0284C7");
           fGrad.addColorStop(1, "rgba(2, 132, 199, 0)");
+        } else if (car.isPlayer) {
+          fGrad.addColorStop(0, "#FFFFFF");
+          fGrad.addColorStop(0.32, car.livery.accent);
+          fGrad.addColorStop(0.72, car.livery.glow);
+          fGrad.addColorStop(1, withAlpha(car.livery.glow, 0));
         } else {
           fGrad.addColorStop(0, "#FFFBEB");
           fGrad.addColorStop(0.32, "#FFBE0B");
@@ -961,10 +981,19 @@ export class RaceRenderer {
     bodyPath();
     ctx.clip();
 
-    // Twin iconic center racing stripes
+    // Livery-specific racing stripes
     ctx.fillStyle = car.livery.stripe;
-    ctx.fillRect(-40 * s, -3.5 * s, 86 * s, 2.5 * s);
-    ctx.fillRect(-40 * s, 1.0 * s, 86 * s, 2.5 * s);
+    if (car.livery.stripeStyle === "twin") {
+      ctx.fillRect(-40 * s, -3.5 * s, 86 * s, 2.5 * s);
+      ctx.fillRect(-40 * s, 1.0 * s, 86 * s, 2.5 * s);
+    } else if (car.livery.stripeStyle === "center") {
+      ctx.fillRect(-40 * s, -2.2 * s, 86 * s, 4.4 * s);
+      ctx.fillStyle = withAlpha("#000000", 0.22);
+      ctx.fillRect(-40 * s, 1.2 * s, 86 * s, 0.9 * s);
+    } else if (car.livery.stripeStyle === "offset") {
+      ctx.fillRect(-40 * s, 4.4 * s, 86 * s, 1.7 * s);
+      ctx.fillRect(-40 * s, 7.0 * s, 86 * s, 1.1 * s);
+    }
 
     // Subtle dark recessed front hood cooling vent
     ctx.fillStyle = "rgba(15, 18, 28, 0.55)";
@@ -1038,13 +1067,39 @@ export class RaceRenderer {
     ctx.closePath();
     ctx.fill();
 
-    // Sleek carbon GT rear spoiler wing + endplates
-    ctx.fillStyle = car.livery.wing;
-    this.roundRect(ctx, -40.8 * s, -15.8 * s, 7.2 * s, 31.6 * s, 1.8 * s);
-    ctx.fill();
-    ctx.fillStyle = car.livery.accent;
-    ctx.fillRect(-41.2 * s, -16.4 * s, 8 * s, 2.3 * s);
-    ctx.fillRect(-41.2 * s, 14.1 * s, 8 * s, 2.3 * s);
+    // Rear aero package varies by livery
+    const wingGrad = ctx.createLinearGradient(0, -16 * s, 0, 16 * s);
+    wingGrad.addColorStop(0, withAlpha(car.livery.wing, 0.72));
+    wingGrad.addColorStop(0.5, car.livery.wing);
+    wingGrad.addColorStop(1, withAlpha(car.livery.wing, 0.72));
+
+    if (car.livery.wingStyle === "ducktail") {
+      // Low, wide ducktail lip hugging the rear deck
+      ctx.fillStyle = wingGrad;
+      this.roundRect(ctx, -39.6 * s, -14.2 * s, 4.6 * s, 28.4 * s, 2 * s);
+      ctx.fill();
+      ctx.fillStyle = car.livery.accent;
+      ctx.fillRect(-39.9 * s, -14.8 * s, 2.6 * s, 29.6 * s);
+    } else if (car.livery.wingStyle === "swan") {
+      // Swan-neck wing: slimmer plate raised on twin pylons
+      ctx.fillStyle = withAlpha(car.livery.wing, 0.9);
+      this.roundRect(ctx, -37.4 * s, -4.6 * s, 6.4 * s, 9.2 * s, 1.6 * s);
+      ctx.fill();
+      ctx.fillStyle = wingGrad;
+      this.roundRect(ctx, -41.6 * s, -13.4 * s, 5.4 * s, 26.8 * s, 2.4 * s);
+      ctx.fill();
+      ctx.fillStyle = car.livery.accent;
+      ctx.fillRect(-41.9 * s, -14 * s, 6 * s, 1.9 * s);
+      ctx.fillRect(-41.9 * s, 12.1 * s, 6 * s, 1.9 * s);
+    } else {
+      // Signature carbon GT rear spoiler wing + endplates
+      ctx.fillStyle = wingGrad;
+      this.roundRect(ctx, -40.8 * s, -15.8 * s, 7.2 * s, 31.6 * s, 1.8 * s);
+      ctx.fill();
+      ctx.fillStyle = car.livery.accent;
+      ctx.fillRect(-41.2 * s, -16.4 * s, 8 * s, 2.3 * s);
+      ctx.fillRect(-41.2 * s, 14.1 * s, 8 * s, 2.3 * s);
+    }
 
     // Bright crisp front headlight lenses
     ctx.fillStyle = "#FFFDF2";
