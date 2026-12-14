@@ -294,3 +294,43 @@
     border-color 90ms ease-out,
     box-shadow 70ms ease-out;
 }
+
+/* ---------------------------------------------------------------------------
+ * Boot / loading screen
+ * A dashed road that scrolls under the player's car while the engine warms up.
+ * ------------------------------------------------------------------------ */
+
+@keyframes road-scroll {
+  from {
+    background-position-x: 0;
+  }
+  to {
+    background-position-x: -48px;
+  }
+}
+
+@keyframes boot-bob {
+  0%,
+  100% {
+    transform: translateY(-50%) translateX(0);
+  }
+  50% {
+    transform: translateY(calc(-50% - 2px)) translateX(1px);
+  }
+}
+
+.boot-road-dashes {
+  animation: road-scroll 620ms linear infinite;
+}
+
+.boot-car {
+  animation: boot-bob 1.15s ease-in-out infinite;
+  filter: drop-shadow(0 6px 10px rgba(0, 0, 0, 0.65));
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .boot-road-dashes,
+  .boot-car {
+    animation: none !important;
+  }
+}
