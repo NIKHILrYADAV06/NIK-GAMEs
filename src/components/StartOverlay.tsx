@@ -58,11 +58,10 @@ function Segmented<T extends string>({
             type="button"
             onClick={() => onChange(option.id)}
             aria-pressed={active}
-            className={`font-display flex-1 cursor-pointer rounded-full px-2 py-[7px] text-[10.5px] font-bold tracking-[0.14em] uppercase transition-colors duration-150 sm:text-[11px] ${
-              active
+            className={`font-display flex-1 cursor-pointer rounded-full px-2 py-[7px] text-[10.5px] font-bold tracking-[0.14em] uppercase transition-colors duration-150 sm:text-[11px] ${active
                 ? "bg-white text-black shadow-[0_1px_8px_rgba(0,0,0,0.45)]"
                 : "text-white/45 hover:text-white/80"
-            }`}
+              }`}
           >
             {option.label}
           </button>
@@ -128,11 +127,10 @@ export function StartOverlay({
               type="button"
               onClick={onOpenOnline}
               aria-label="Open online multiplayer"
-              className={`tap-pill flex cursor-pointer items-center gap-1.5 rounded-full border px-2.5 py-1.5 text-[10px] font-bold tracking-[0.14em] uppercase backdrop-blur-md transition active:scale-95 ${
-                onlineInRoom
+              className={`tap-pill flex cursor-pointer items-center gap-1.5 rounded-full border px-2.5 py-1.5 text-[10px] font-bold tracking-[0.14em] uppercase backdrop-blur-md transition active:scale-95 ${onlineInRoom
                   ? "border-emerald-300/60 bg-emerald-400/15 text-emerald-100 hover:bg-emerald-300 hover:text-black"
                   : "border-white/15 bg-black/55 text-white/70 hover:border-white/50 hover:text-white"
-              }`}
+                }`}
             >
               {linking ? (
                 <Loader2 className="h-3 w-3 animate-spin" />
@@ -158,13 +156,13 @@ export function StartOverlay({
         {/* ---- Hero ---- */}
         <div className="flex flex-col items-center text-center">
           <span className="font-mono-race text-[9px] font-semibold tracking-[0.46em] text-white/35 uppercase sm:text-[10px]">
-            Grand Prix Typing
+
           </span>
           <h1 className="short-type font-display mt-1 bg-gradient-to-b from-white via-white to-neutral-400 bg-clip-text pr-1 text-[clamp(2.75rem,12vw,4.75rem)] font-bold italic leading-[0.92] tracking-[-0.02em] text-transparent">
-            NIK RACE
+
           </h1>
           <p className="hide-short mt-2 max-w-[19rem] text-[11px] leading-relaxed text-white/40">
-            Type fast. Overtake clean. Take the flag.
+
           </p>
         </div>
 
@@ -224,11 +222,10 @@ export function StartOverlay({
           <button
             type="button"
             onClick={waitingForHost ? onOpenOnline : onStart}
-            className={`group relative mt-0.5 flex w-full cursor-pointer items-center justify-center gap-2 overflow-hidden rounded-2xl px-5 py-3.5 transition active:translate-y-[1px] active:scale-[0.99] sm:py-4 ${
-              waitingForHost
+            className={`group relative mt-0.5 flex w-full cursor-pointer items-center justify-center gap-2 overflow-hidden rounded-2xl px-5 py-3.5 transition active:translate-y-[1px] active:scale-[0.99] sm:py-4 ${waitingForHost
                 ? "border border-white/25 bg-white/10 text-white backdrop-blur-md hover:bg-white/15"
                 : "bg-white text-black shadow-[0_16px_40px_rgba(255,255,255,0.18)] hover:bg-neutral-100"
-            }`}
+              }`}
           >
             {!waitingForHost && (
               <span className="animate-nitro-shimmer pointer-events-none absolute inset-y-0 w-24 bg-gradient-to-r from-transparent via-black/10 to-transparent" />
