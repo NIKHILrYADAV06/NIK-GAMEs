@@ -71,23 +71,9 @@ export function StartOverlay({
       <div className="pointer-events-none fixed inset-x-0 bottom-0 h-60 bg-gradient-to-t from-black/96 via-black/75 to-transparent sm:h-72" />
 
       <div className="relative z-10 mx-auto flex min-h-full w-full max-w-4xl flex-col justify-between gap-3">
-        {/* Top utility row */}
-        <div className="flex flex-wrap items-center justify-between gap-x-2 gap-y-2 pt-1">
+        {/* Top utility row — one control left, the driver cluster right. Nothing extra. */}
+        <div className="flex items-center justify-between gap-2 pt-1">
           <div className="flex min-w-0 items-center gap-1.5 sm:gap-2">
-          <button
-            type="button"
-            onClick={onOpenScores}
-            className="tap-pill flex cursor-pointer items-center gap-1.5 rounded-full border border-white/25 bg-black/80 px-3 py-1.5 text-xs font-semibold text-white shadow-sm backdrop-blur-md transition hover:border-white hover:bg-white hover:text-black active:scale-95 sm:gap-2 sm:px-3.5 sm:py-2"
-          >
-            <Trophy className="h-3.5 w-3.5" />
-            <span className="font-display hide-compact tracking-wider uppercase">RECORDS</span>
-            {bestScore > 0 && (
-              <span className="font-mono-race hide-narrow rounded-full bg-white/15 px-2 py-0.5 text-[10px] font-bold sm:text-[11px]">
-                {bestScore.toLocaleString()}
-              </span>
-            )}
-          </button>
-
           <button
             type="button"
             onClick={onOpenOnline}
@@ -104,11 +90,11 @@ export function StartOverlay({
             ) : (
               <WifiOff className="h-3.5 w-3.5 opacity-70" />
             )}
-            <span className={`font-display tracking-wider uppercase ${onlineInRoom ? "" : "hide-compact"}`}>
+            <span className="font-display tracking-wider uppercase">
               {onlineInRoom ? `ROOM ${onlinePlayers}/4` : onlinePhase === "connecting" ? "LINKING" : "ONLINE"}
             </span>
             {onlineInRoom && !onlineIsHost && (
-              <span className="font-mono-race hide-compact rounded-full bg-black/30 px-1.5 py-0.5 text-[9px] tracking-widest">
+              <span className="font-mono-race rounded-full bg-black/30 px-1.5 py-0.5 text-[9px] tracking-widest">
                 {onlineRoomCode}
               </span>
             )}
@@ -116,7 +102,7 @@ export function StartOverlay({
           </div>
 
           <div className="ml-auto flex shrink-0 items-center gap-1.5 sm:gap-2">
-            {/* Inline Driver Callsign pill */}
+            {/* Driver callsign — a field, not a button */}
             <label className="flex items-center gap-1.5 rounded-full border border-white/22 bg-black/80 px-2.5 py-1.5 backdrop-blur-md transition focus-within:border-white focus-within:bg-black sm:px-3">
               <User className="h-3.5 w-3.5 text-white/75" />
               <input
@@ -306,16 +292,31 @@ export function StartOverlay({
             </span>
           </button>
 
-          {/* Minimal single-line keycap cue */}
-          <p className="hide-short font-mono-race text-center text-[10px] font-medium tracking-wide text-neutral-400 sm:text-[11px]">
-            {onlineInRoom
-              ? onlineIsHost
-                ? `ONLINE GRID · ${onlinePlayers}/4 · CODE ${onlineRoomCode}`
-                : `WAITING FOR THE HOST · CODE ${onlineRoomCode}`
-              : networkOnline
-                ? "TYPE TO SURGE · DRAFT FOR +42% · SHIFT FOR NITRO"
-                : "OFFLINE MODE · SOLO RACES SAVED ON THIS DEVICE"}
-          </p>
+          {/* Micro status line — a hint, then records. Quiet by design. */}
+          <div className="hide-short flex w-full items-center justify-center gap-1.5">
+            <p className="font-mono-race min-w-0 truncate text-[10px] font-medium tracking-wide text-neutral-400 sm:text-[11px]">
+              {onlineInRoom
+                ? onlineIsHost
+                  ? `GRID ${onlinePlayers}/4 · ${onlineRoomCode}`
+                  : `HOST LAUNCHES · ${onlineRoomCode}`
+                : networkOnline
+                  ? "TYPE TO SURGE · SHIFT = NITRO"
+                  : "OFFLINE · RACES SAVE LOCALLY"}
+            </p>
+            <span aria-hidden className="text-white/15">
+              ·
+            </span>
+            <button
+              type="button"
+              onClick={onOpenScores}
+              aria-label="Open race records and best scores"
+              title="Records"
+              className="font-mono-race flex shrink-0 items-center gap-1 rounded-md px-1 py-0.5 text-[10px] font-semibold tracking-wide text-neutral-400 transition hover:text-white sm:text-[11px]"
+            >
+              <Trophy className="h-3 w-3" />
+              {bestScore > 0 ? bestScore.toLocaleString() : "RECORDS"}
+            </button>
+          </div>
         </div>
       </div>
     </div>

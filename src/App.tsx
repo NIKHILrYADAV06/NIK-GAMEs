@@ -34,6 +34,14 @@ function readRoomFromUrl(): string {
   return code.toUpperCase().replace(/[^A-Z0-9]/g, "").slice(0, 6);
 }
 
+/** True on hardware that actually has a touch pad (phones/tablets), regardless of width. */
+function isTouchDevice(): boolean {
+  if (typeof window === "undefined") return false;
+  const coarsePointer = window.matchMedia?.("(pointer: coarse)").matches ?? false;
+  const hasTouch = typeof navigator !== "undefined" && (navigator.maxTouchPoints ?? 0) > 0;
+  return coarsePointer || hasTouch;
+}
+
 function detectPreferTouchPad(): boolean {
   if (typeof window === "undefined") return false;
   const coarsePointer = window.matchMedia?.("(pointer: coarse)").matches ?? false;
@@ -83,6 +91,7 @@ export function App() {
   const [lastSavedId, setLastSavedId] = useState<string | null>(null);
   const [isNewRecord, setIsNewRecord] = useState(false);
   const [showTouchKeyboard, setShowTouchKeyboard] = useState<boolean>(() => detectPreferTouchPad());
+  const [touchDevice] = useState<boolean>(() => isTouchDevice());
   const [pressedKey, setPressedKey] = useState<string | null>(null);
   const [hud, setHud] = useState<HudSnapshot | null>(null);
   const [net, setNet] = useState<SessionSnapshot | null>(null);
@@ -692,11 +701,10 @@ export function App() {
         {hud && showCockpit && (
           <HudBar
             hud={hud}
-            muted={muted}
             showTouchKeyboard={showTouchKeyboard}
-            onToggleMute={handleToggleMute}
             onToggleKeyboard={handleToggleKeyboard}
             onPause={() => engineRef.current?.pause()}
+            touchDevice={touchDevice}
           />
         )}
 

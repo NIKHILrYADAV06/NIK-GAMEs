@@ -1,14 +1,14 @@
-import { Flag, Keyboard, Pause, Volume2, VolumeX } from "lucide-react";
+import { Flag, Keyboard, Pause } from "lucide-react";
 import { BLITZ_DURATION_SECONDS } from "../game/constants";
 import type { HudSnapshot } from "../game/types";
 
 interface HudBarProps {
   hud: HudSnapshot;
-  muted: boolean;
   showTouchKeyboard: boolean;
-  onToggleMute: () => void;
   onToggleKeyboard: () => void;
   onPause: () => void;
+  /** Touch devices keep the keyboard toggle; pointer devices get pause only. */
+  touchDevice: boolean;
 }
 
 const ORDINALS = ["1ST", "2ND", "3RD", "4TH"] as const;
@@ -22,11 +22,10 @@ const RANK_STYLE: Record<number, string> = {
 
 export function HudBar({
   hud,
-  muted,
   showTouchKeyboard,
-  onToggleMute,
   onToggleKeyboard,
   onPause,
+  touchDevice,
 }: HudBarProps) {
   const lowTime = hud.mode === "blitz" && hud.timeRemaining <= 10 && hud.phase === "racing";
   const timePct = Math.max(0, Math.min(100, (hud.timeRemaining / BLITZ_DURATION_SECONDS) * 100));
@@ -128,35 +127,23 @@ export function HudBar({
           </div>
         </div>
 
-        {/* Right: Compact Action Controls */}
+        {/* Right: one action. Keyboard toggle only where a pad exists, pause always. */}
         <div className="pointer-events-auto flex shrink-0 items-center gap-1 sm:gap-1.5">
-          <button
-            type="button"
-            onClick={onToggleKeyboard}
-            aria-label={showTouchKeyboard ? "Hide touch keyboard" : "Show touch keyboard"}
-            title="Toggle on-screen keyboard"
-            className={`tap-icon-sm flex h-8 w-8 cursor-pointer items-center justify-center rounded-xl border shadow-md backdrop-blur-md transition active:scale-95 sm:h-9 sm:w-9 ${
-              showTouchKeyboard
-                ? "border-white bg-white text-black"
-                : "border-white/20 bg-black/82 text-white/80 hover:border-white hover:text-white"
-            }`}
-          >
-            <Keyboard className="h-3.5 w-3.5 sm:h-4 sm:w-4" />
-          </button>
-
-          <button
-            type="button"
-            onClick={onToggleMute}
-            aria-label={muted ? "Unmute sound" : "Mute sound"}
-            title={muted ? "Unmute sound" : "Mute sound"}
-            className="tap-icon-sm flex h-8 w-8 cursor-pointer items-center justify-center rounded-xl border border-white/20 bg-black/82 text-white/85 shadow-md backdrop-blur-md transition hover:border-white hover:text-white active:scale-95 sm:h-9 sm:w-9"
-          >
-            {muted ? (
-              <VolumeX className="h-3.5 w-3.5 opacity-60 sm:h-4 sm:w-4" />
-            ) : (
-              <Volume2 className="h-3.5 w-3.5 sm:h-4 sm:w-4" />
-            )}
-          </button>
+          {touchDevice && (
+            <button
+              type="button"
+              onClick={onToggleKeyboard}
+              aria-label={showTouchKeyboard ? "Hide touch keyboard" : "Show touch keyboard"}
+              title="Toggle on-screen keyboard"
+              className={`tap-icon-sm flex h-8 w-8 cursor-pointer items-center justify-center rounded-xl border shadow-md backdrop-blur-md transition active:scale-95 sm:h-9 sm:w-9 ${
+                showTouchKeyboard
+                  ? "border-white/70 bg-white/10 text-white"
+                  : "border-white/20 bg-black/82 text-white/60 hover:border-white/60 hover:text-white"
+              }`}
+            >
+              <Keyboard className="h-3.5 w-3.5 sm:h-4 sm:w-4" />
+            </button>
+          )}
 
           <button
             type="button"
