@@ -26,6 +26,10 @@ export interface WordEntry {
   isTurbo: boolean;
 }
 
+export type StripeStyle = "twin" | "center" | "offset" | "none";
+
+export type WingStyle = "gt" | "swan" | "ducktail";
+
 export interface CarLivery {
   body: string;
   bodyShade: string;
@@ -36,6 +40,15 @@ export interface CarLivery {
   glow: string;
   badgeBg: string;
   badgeText: string;
+  stripeStyle: StripeStyle;
+  wingStyle: WingStyle;
+}
+
+export interface CarSpec {
+  id: string;
+  name: string;
+  tagline: string;
+  livery: CarLivery;
 }
 
 export interface RacerState {

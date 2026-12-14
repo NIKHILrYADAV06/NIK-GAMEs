@@ -8,6 +8,7 @@ import { StartOverlay } from "./components/StartOverlay";
 import { TouchKeyboard } from "./components/TouchKeyboard";
 import { TypingDeck } from "./components/TypingDeck";
 import { RaceAudio } from "./game/audio";
+import { getCarById } from "./game/constants";
 import { TypingRaceEngine } from "./game/engine";
 import { RaceRenderer } from "./game/renderer";
 import {
@@ -60,6 +61,7 @@ export function App() {
   const [mode, setMode] = useState<GameMode>(initialPrefs.mode);
   const [difficulty, setDifficulty] = useState<DifficultyId>(initialPrefs.difficulty);
   const [driverName, setDriverName] = useState<string>(initialPrefs.name);
+  const [carId, setCarId] = useState<string>(initialPrefs.carId);
   const [muted, setMuted] = useState<boolean>(initialPrefs.muted);
   const [highScores, setHighScores] = useState<HighScoreEntry[]>(() => loadHighScores());
   const [showScores, setShowScores] = useState(false);
@@ -79,21 +81,30 @@ export function App() {
   const pressedTimerRef = useRef<number | null>(null);
   const driverNameRef = useRef(driverName);
   const showScoresRef = useRef(showScores);
-  const prefsRef = useRef({ mode, difficulty, driverName, muted });
+  const prefsRef = useRef({ mode, difficulty, driverName, muted, carId });
 
   driverNameRef.current = driverName;
   showScoresRef.current = showScores;
-  prefsRef.current = { mode, difficulty, driverName, muted };
+  prefsRef.current = { mode, difficulty, driverName, muted, carId };
 
   // Persist user preferences cleanly
   const persistPrefs = useCallback(
-    (patch: Partial<{ mode: GameMode; difficulty: DifficultyId; name: string; muted: boolean }>) => {
+    (
+      patch: Partial<{
+        mode: GameMode;
+        difficulty: DifficultyId;
+        name: string;
+        muted: boolean;
+        carId: string;
+      }>
+    ) => {
       const cur = prefsRef.current;
       savePrefs({
         mode: patch.mode ?? cur.mode,
         difficulty: patch.difficulty ?? cur.difficulty,
         name: patch.name ?? cur.driverName,
         muted: patch.muted ?? cur.muted,
+        carId: patch.carId ?? cur.carId,
       });
     },
     []
@@ -144,6 +155,7 @@ export function App() {
         }
       },
     });
+    engine.setPlayerCar(initialPrefs.carId);
     engineRef.current = engine;
     setHud(engine.buildSnapshot());
 
@@ -278,6 +290,17 @@ export function App() {
       setDifficulty(nextDifficulty);
       persistPrefs({ difficulty: nextDifficulty });
       engineRef.current?.setConfig(prefsRef.current.mode, nextDifficulty);
+    },
+    [persistPrefs]
+  );
+
+  const handleSelectCar = useCallback(
+    (nextCarId: string) => {
+      audioRef.current?.unlock();
+      const car = getCarById(nextCarId);
+      setCarId(car.id);
+      persistPrefs({ carId: car.id });
+      engineRef.current?.setPlayerCar(car.id);
     },
     [persistPrefs]
   );
@@ -424,8 +447,10 @@ export function App() {
             difficulty={difficulty}
             bestScore={bestScore}
             driverName={driverName}
+            carId={carId}
             muted={muted}
             onDriverNameChange={handleDriverNameChange}
+            onSelectCar={handleSelectCar}
             onSelectMode={handleSelectMode}
             onSelectDifficulty={handleSelectDifficulty}
             onStart={handleStart}
