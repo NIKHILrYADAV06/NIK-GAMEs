@@ -72,7 +72,7 @@ export function StartOverlay({
   const waitingForHost = onlineInRoom && !onlineIsHost;
 
   return (
-    <div className="absolute inset-0 z-20 overflow-y-auto px-3 pt-safe pb-safe sm:px-6">
+    <div className="pad-short absolute inset-0 z-20 overflow-y-auto px-3 pt-safe pb-safe sm:px-6">
       {/* Monochrome top-bottom scrim keeping center road action crisp */}
       <div className="pointer-events-none fixed inset-x-0 top-0 h-44 bg-gradient-to-b from-black/90 via-black/45 to-transparent sm:h-56" />
       <div className="pointer-events-none fixed inset-x-0 bottom-0 h-60 bg-gradient-to-t from-black/96 via-black/75 to-transparent sm:h-72" />
@@ -84,7 +84,7 @@ export function StartOverlay({
           <button
             type="button"
             onClick={onOpenScores}
-            className="flex cursor-pointer items-center gap-1.5 rounded-full border border-white/25 bg-black/80 px-3 py-1.5 text-xs font-semibold text-white shadow-sm backdrop-blur-md transition hover:border-white hover:bg-white hover:text-black active:scale-95 sm:gap-2 sm:px-3.5 sm:py-2"
+            className="tap-pill flex cursor-pointer items-center gap-1.5 rounded-full border border-white/25 bg-black/80 px-3 py-1.5 text-xs font-semibold text-white shadow-sm backdrop-blur-md transition hover:border-white hover:bg-white hover:text-black active:scale-95 sm:gap-2 sm:px-3.5 sm:py-2"
           >
             <Trophy className="h-3.5 w-3.5" />
             <span className="font-display tracking-wider uppercase">RECORDS</span>
@@ -98,7 +98,7 @@ export function StartOverlay({
           <button
             type="button"
             onClick={onOpenOnline}
-            className={`flex cursor-pointer items-center gap-1.5 rounded-full border px-3 py-1.5 text-xs font-semibold shadow-sm backdrop-blur-md transition active:scale-95 sm:px-3.5 sm:py-2 ${
+            className={`tap-pill flex cursor-pointer items-center gap-1.5 rounded-full border px-3 py-1.5 text-xs font-semibold shadow-sm backdrop-blur-md transition active:scale-95 sm:px-3.5 sm:py-2 ${
               onlineInRoom
                 ? "border-emerald-300/70 bg-emerald-400/15 text-emerald-100 hover:bg-emerald-300 hover:text-black"
                 : "border-white/25 bg-black/80 text-white hover:border-white hover:bg-white hover:text-black"
@@ -140,7 +140,7 @@ export function StartOverlay({
                   }
                 }}
                 placeholder="DRIVER"
-                className="font-display w-14 bg-transparent text-xs font-bold tracking-[0.14em] text-white uppercase outline-none placeholder:text-white/30 sm:w-20"
+                className="no-zoom font-display w-[4.75rem] bg-transparent text-base font-bold tracking-[0.14em] text-white uppercase outline-none placeholder:text-white/30 sm:w-20 sm:text-xs"
               />
             </label>
 
@@ -148,7 +148,7 @@ export function StartOverlay({
               type="button"
               onClick={onToggleMute}
               aria-label={muted ? "Unmute sound" : "Mute sound"}
-              className="flex h-8 w-8 cursor-pointer items-center justify-center rounded-full border border-white/22 bg-black/80 text-white backdrop-blur-md transition hover:border-white hover:bg-white hover:text-black active:scale-95 sm:h-9 sm:w-9"
+              className="tap-icon flex h-8 w-8 cursor-pointer items-center justify-center rounded-full border border-white/22 bg-black/80 text-white backdrop-blur-md transition hover:border-white hover:bg-white hover:text-black active:scale-95 sm:h-9 sm:w-9"
             >
               {muted ? <VolumeX className="h-4 w-4 opacity-60" /> : <Volume2 className="h-4 w-4" />}
             </button>
@@ -157,7 +157,7 @@ export function StartOverlay({
 
         {/* Upper-sky hero lockup */}
         <div className="flex flex-col items-center text-center">
-          <div className="mb-1.5 inline-flex items-center gap-2 rounded-full border border-white/25 bg-black/75 px-3 py-1 backdrop-blur-sm sm:mb-2">
+          <div className="hide-short mb-1.5 inline-flex items-center gap-2 rounded-full border border-white/25 bg-black/75 px-3 py-1 backdrop-blur-sm sm:mb-2">
             <span className="checkered-strip h-2 w-5 rounded-[2px] sm:h-2.5 sm:w-6" />
             <span className="font-display text-[9px] font-bold tracking-[0.26em] text-white/90 uppercase sm:text-[11px]">
               GRAND PRIX TYPING
@@ -165,12 +165,12 @@ export function StartOverlay({
             <span className="checkered-strip h-2 w-5 rounded-[2px] sm:h-2.5 sm:w-6" />
           </div>
 
-          <h1 className="font-display bg-gradient-to-b from-white via-neutral-100 to-neutral-400 bg-clip-text pr-2 text-[clamp(2.5rem,9vw,5.75rem)] font-bold italic leading-none tracking-tight text-transparent drop-shadow-[0_8px_28px_rgba(0,0,0,0.9)]">
+          <h1 className="short-type font-display bg-gradient-to-b from-white via-neutral-100 to-neutral-400 bg-clip-text pr-2 text-[clamp(2.5rem,9vw,5.75rem)] font-bold italic leading-none tracking-tight text-transparent drop-shadow-[0_8px_28px_rgba(0,0,0,0.9)]">
             NIK RACE
           </h1>
 
           {/* Compact starting grid lineup preview */}
-          <div className="mt-2 inline-flex flex-wrap items-center justify-center gap-x-2 gap-y-1 rounded-full border border-white/18 bg-black/75 px-3 py-1 backdrop-blur-md">
+          <div className="hide-tiny mt-2 inline-flex flex-wrap items-center justify-center gap-x-2 gap-y-1 rounded-full border border-white/18 bg-black/75 px-3 py-1 backdrop-blur-md">
             <span className="inline-flex items-center gap-1.5 text-[10px] font-bold tracking-wider text-white">
               <span
                 className="h-2 w-2 rounded-full ring-2 ring-white/80"
@@ -198,7 +198,7 @@ export function StartOverlay({
         <div className="min-h-[16px] flex-1" />
 
         {/* Bottom compact racing selector deck & primary CTA */}
-        <div className="mx-auto mb-1 flex w-full max-w-lg flex-col items-center gap-2 sm:mb-4 sm:gap-2.5">
+        <div className="tight-short mx-auto mb-1 flex w-full max-w-lg flex-col items-center gap-2 sm:mb-4 sm:gap-2.5 lg:max-w-xl">
           {/* Garage: pick the car you race in */}
           <div className="w-full rounded-2xl border border-white/20 bg-black/88 p-1.5 shadow-[0_12px_32px_rgba(0,0,0,0.65)] backdrop-blur-md">
             <div className="flex items-center justify-between gap-2 px-1 pb-1.5">
@@ -212,7 +212,7 @@ export function StartOverlay({
                 <span className="font-display truncate text-[11px] font-bold tracking-wider text-white uppercase sm:text-xs">
                   {activeCar.name}
                 </span>
-                <span className="font-mono-race hidden truncate text-[9px] text-neutral-400 sm:inline">
+                <span className="hide-short font-mono-race hidden truncate text-[9px] text-neutral-400 sm:inline">
                   {activeCar.tagline}
                 </span>
               </span>
@@ -347,7 +347,7 @@ export function StartOverlay({
           </button>
 
           {/* Minimal single-line keycap cue */}
-          <p className="font-mono-race text-center text-[10px] font-medium tracking-wide text-neutral-400 sm:text-[11px]">
+          <p className="hide-short font-mono-race text-center text-[10px] font-medium tracking-wide text-neutral-400 sm:text-[11px]">
             {onlineInRoom
               ? onlineIsHost
                 ? `ONLINE GRID · ${onlinePlayers}/4 · CODE ${onlineRoomCode}`

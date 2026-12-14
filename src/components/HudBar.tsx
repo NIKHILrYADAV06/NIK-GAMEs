@@ -106,7 +106,7 @@ export function HudBar({
             onClick={onToggleKeyboard}
             aria-label={showTouchKeyboard ? "Hide touch keyboard" : "Show touch keyboard"}
             title="Toggle on-screen keyboard"
-            className={`flex h-8 w-8 cursor-pointer items-center justify-center rounded-xl border shadow-md backdrop-blur-md transition active:scale-95 sm:h-9 sm:w-9 ${
+            className={`tap-icon-sm flex h-8 w-8 cursor-pointer items-center justify-center rounded-xl border shadow-md backdrop-blur-md transition active:scale-95 sm:h-9 sm:w-9 ${
               showTouchKeyboard
                 ? "border-white bg-white text-black"
                 : "border-white/20 bg-black/82 text-white/80 hover:border-white hover:text-white"
@@ -120,7 +120,7 @@ export function HudBar({
             onClick={onToggleMute}
             aria-label={muted ? "Unmute sound" : "Mute sound"}
             title={muted ? "Unmute sound" : "Mute sound"}
-            className="flex h-8 w-8 cursor-pointer items-center justify-center rounded-xl border border-white/20 bg-black/82 text-white/85 shadow-md backdrop-blur-md transition hover:border-white hover:text-white active:scale-95 sm:h-9 sm:w-9"
+            className="tap-icon-sm flex h-8 w-8 cursor-pointer items-center justify-center rounded-xl border border-white/20 bg-black/82 text-white/85 shadow-md backdrop-blur-md transition hover:border-white hover:text-white active:scale-95 sm:h-9 sm:w-9"
           >
             {muted ? (
               <VolumeX className="h-3.5 w-3.5 opacity-60 sm:h-4 sm:w-4" />
@@ -134,7 +134,7 @@ export function HudBar({
             onClick={onPause}
             aria-label="Pause race"
             title="Pause (Esc)"
-            className="flex h-8 w-8 cursor-pointer items-center justify-center rounded-xl border border-white/20 bg-black/82 text-white shadow-md backdrop-blur-md transition hover:border-white hover:bg-white hover:text-black active:scale-95 sm:h-9 sm:w-9"
+            className="tap-icon-sm flex h-8 w-8 cursor-pointer items-center justify-center rounded-xl border border-white/20 bg-black/82 text-white shadow-md backdrop-blur-md transition hover:border-white hover:bg-white hover:text-black active:scale-95 sm:h-9 sm:w-9"
           >
             <Pause className="h-3.5 w-3.5 sm:h-4 sm:w-4" />
           </button>

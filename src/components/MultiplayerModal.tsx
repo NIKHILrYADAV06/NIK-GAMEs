@@ -170,7 +170,7 @@ export function MultiplayerModal({
               type="button"
               onClick={onClose}
               aria-label="Close online panel"
-              className="flex h-8 w-8 cursor-pointer items-center justify-center rounded-full border border-white/15 text-white/70 transition hover:border-white hover:bg-white hover:text-black active:scale-95"
+              className="tap-icon-sm flex h-8 w-8 cursor-pointer items-center justify-center rounded-full border border-white/15 text-white/70 transition hover:border-white hover:bg-white hover:text-black active:scale-95"
             >
               <X className="h-4 w-4" />
             </button>
@@ -327,7 +327,7 @@ export function MultiplayerModal({
                   inputMode="text"
                   autoCapitalize="characters"
                   aria-label="Room code"
-                  className="font-mono-race min-w-0 flex-1 rounded-xl border border-white/20 bg-black/60 px-3 py-2.5 text-sm font-bold tracking-[0.24em] text-white uppercase outline-none placeholder:text-white/25 focus:border-white"
+                  className="no-zoom font-mono-race min-w-0 flex-1 rounded-xl border border-white/20 bg-black/60 px-3 py-2.5 text-base font-bold tracking-[0.24em] text-white uppercase outline-none placeholder:text-white/25 focus:border-white sm:text-sm"
                 />
                 <button
                   type="submit"

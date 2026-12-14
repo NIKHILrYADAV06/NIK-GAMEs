@@ -35,7 +35,11 @@ function readRoomFromUrl(): string {
 
 function detectPreferTouchPad(): boolean {
   if (typeof window === "undefined") return false;
-  return window.matchMedia?.("(pointer: coarse)").matches || window.innerWidth < 820;
+  const coarsePointer = window.matchMedia?.("(pointer: coarse)").matches ?? false;
+  const hasTouch = typeof navigator !== "undefined" && (navigator.maxTouchPoints ?? 0) > 0;
+  // Touch-first devices get the on-screen pad; narrow windows do too, so the
+  // game stays playable on split-screen desktop layouts and small laptops.
+  return coarsePointer || (hasTouch && window.innerWidth < 1180) || window.innerWidth < 820;
 }
 
 function triggerHaptic(kind: "key" | "typo" | "word" | "nitro" | "overtake" | "finish"): void {
@@ -635,7 +639,10 @@ export function App() {
   return (
     <main className="relative flex h-[100dvh] w-screen flex-col overflow-hidden bg-black text-white">
       {/* Full-bleed live Grand Prix track canvas */}
-      <div ref={stageRef} className="relative min-h-[110px] flex-1 w-full overflow-hidden sm:min-h-[180px]">
+      <div
+        ref={stageRef}
+        className="stage-short relative min-h-[110px] flex-1 w-full overflow-hidden sm:min-h-[180px]"
+      >
         <canvas ref={canvasRef} className="block h-full w-full" />
 
         {hud && hud.phase === "start" && (
