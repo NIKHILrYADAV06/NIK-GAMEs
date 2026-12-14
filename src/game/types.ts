@@ -51,11 +51,20 @@ export interface CarSpec {
   livery: CarLivery;
 }
 
+export interface OnlineRacer {
+  id: string;
+  name: string;
+  carId: string;
+  lane: number; // 0 (top) to 3 (bottom)
+}
+
 export interface RacerState {
   id: string;
   name: string;
   lane: number; // 0 (top) to 3 (bottom)
   isPlayer: boolean;
+  remote: boolean; // driven by a human peer over the network
+  targetX: number; // last authoritative network position (meters)
   x: number; // meters traveled
   vx: number; // m/s forward velocity
   displayVx: number; // smoothed visual velocity
