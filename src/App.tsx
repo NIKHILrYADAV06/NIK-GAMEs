@@ -16,6 +16,7 @@ import { HomeMusic, USER_TRACK_CREDIT } from "./game/music";
 import { getCarById } from "./game/constants";
 import { TypingRaceEngine } from "./game/engine";
 import { RaceRenderer } from "./game/renderer";
+import { RaceRenderer3D } from "./game/renderer3d";
 import {
   clearGhostRuns,
   clearPlayerHighScores,
@@ -37,6 +38,7 @@ import type {
   HudSnapshot,
   OnlineRacer,
   TrackThemeId,
+  ViewMode,
   WordPackId,
 } from "./game/types";
 import { REMOTE_LANES, isValidRoomCode, normalizeRoomCode, randomClientId } from "./net/protocol";
@@ -103,6 +105,9 @@ export function App() {
   const [wordPack, setWordPack] = useState<WordPackId>(initialPrefs.wordPack);
   const [customText, setCustomText] = useState<string>(initialPrefs.customText);
   const [trackTheme, setTrackTheme] = useState<TrackThemeId>(initialPrefs.trackTheme);
+  const [viewMode, setViewMode] = useState<ViewMode>(initialPrefs.viewMode);
+  const [webglReady, setWebglReady] = useState(false);
+  const [webglFailed, setWebglFailed] = useState(false);
   const [ghostEnabled, setGhostEnabled] = useState<boolean>(initialPrefs.ghostEnabled);
   const [activeGhost, setActiveGhost] = useState<GhostRun | null>(() =>
     loadGhostRun(initialPrefs.mode, initialPrefs.difficulty)
@@ -130,9 +135,15 @@ export function App() {
 
   const stageRef = useRef<HTMLDivElement | null>(null);
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
+  const canvas3dRef = useRef<HTMLCanvasElement | null>(null);
+  const overlayRef = useRef<HTMLCanvasElement | null>(null);
   const canvasSizeRef = useRef({ width: 0, height: 0, dpr: 1 });
   const engineRef = useRef<TypingRaceEngine | null>(null);
   const rendererRef = useRef<RaceRenderer | null>(null);
+  const renderer3dRef = useRef<RaceRenderer3D | null>(null);
+  const viewModeRef = useRef<ViewMode>(viewMode);
+  const webglReadyRef = useRef(webglReady);
+  const webglFailedRef = useRef(webglFailed);
   const audioRef = useRef<RaceAudio | null>(null);
   const musicRef = useRef<HomeMusic | null>(null);
   const userToggledPadRef = useRef(false);
@@ -151,6 +162,7 @@ export function App() {
     wordPack,
     customText,
     trackTheme,
+    viewMode,
     ghostEnabled,
   });
   const clientIdRef = useRef(randomClientId());
@@ -162,6 +174,9 @@ export function App() {
   showOnlineRef.current = showOnline;
   showGarageRef.current = showGarage;
   showTrackConfigRef.current = showTrackConfig;
+  viewModeRef.current = viewMode;
+  webglReadyRef.current = webglReady;
+  webglFailedRef.current = webglFailed;
   prefsRef.current = {
     mode,
     difficulty,
@@ -171,6 +186,7 @@ export function App() {
     wordPack,
     customText,
     trackTheme,
+    viewMode,
     ghostEnabled,
   };
 
@@ -186,6 +202,7 @@ export function App() {
         wordPack: WordPackId;
         customText: string;
         trackTheme: TrackThemeId;
+        viewMode: ViewMode;
         ghostEnabled: boolean;
       }>
     ) => {
@@ -199,6 +216,7 @@ export function App() {
         wordPack: patch.wordPack ?? cur.wordPack,
         customText: patch.customText ?? cur.customText,
         trackTheme: patch.trackTheme ?? cur.trackTheme,
+        viewMode: patch.viewMode ?? cur.viewMode,
         ghostEnabled: patch.ghostEnabled ?? cur.ghostEnabled,
       });
     },
@@ -213,6 +231,41 @@ export function App() {
     audioRef.current = audio;
     musicRef.current = music;
     rendererRef.current = renderer;
+
+    let alive = true;
+    let renderer3d: RaceRenderer3D | null = null;
+    webglReadyRef.current = false;
+    webglFailedRef.current = false;
+    setWebglReady(false);
+    setWebglFailed(false);
+    const webglCanvas = canvas3dRef.current;
+    const overlayCanvas = overlayRef.current;
+    if (webglCanvas && overlayCanvas) {
+      try {
+        renderer3d = new RaceRenderer3D(webglCanvas, overlayCanvas, () => {
+          if (!alive) return;
+          webglFailedRef.current = true;
+          webglReadyRef.current = false;
+          setWebglFailed(true);
+          setWebglReady(false);
+        });
+        renderer3d.setViewMode(
+          initialPrefs.viewMode === "2d" ? "3d-chase" : initialPrefs.viewMode
+        );
+        renderer3dRef.current = renderer3d;
+        webglReadyRef.current = true;
+        setWebglReady(true);
+      } catch {
+        // Keep the original canvas renderer available on devices without WebGL.
+        webglFailedRef.current = true;
+        webglReadyRef.current = false;
+        setWebglFailed(true);
+        setWebglReady(false);
+      }
+    } else {
+      webglFailedRef.current = true;
+      setWebglFailed(true);
+    }
 
     const engine = new TypingRaceEngine(initialPrefs.mode, initialPrefs.difficulty, {
       onHudUpdate: (snapshot) => {
@@ -314,8 +367,18 @@ export function App() {
       audio.setEngine(player.displayVx, engine.phase === "racing", engine.nitroVisual > 0.25);
 
       const canvas = canvasRef.current;
+      const renderer3d = renderer3dRef.current;
       const { width, height, dpr } = canvasSizeRef.current;
-      if (canvas && width > 0 && height > 0) {
+      const use3d =
+        width > 0 &&
+        height > 0 &&
+        viewModeRef.current !== "2d" &&
+        webglReadyRef.current &&
+        !webglFailedRef.current &&
+        renderer3d !== null;
+      if (use3d && renderer3d) {
+        renderer3d.render(engine, width, height, dpr);
+      } else if (canvas && width > 0 && height > 0) {
         const ctx = canvas.getContext("2d");
         if (ctx) {
           ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
@@ -329,7 +392,11 @@ export function App() {
     rafId = window.requestAnimationFrame(frame);
 
     return () => {
+      alive = false;
       window.cancelAnimationFrame(rafId);
+      renderer3d?.dispose();
+      renderer3dRef.current = null;
+      webglReadyRef.current = false;
       session.leave();
       sessionRef.current = null;
       music.dispose();
@@ -518,6 +585,7 @@ export function App() {
         canvas.width = bufW;
         canvas.height = bufH;
       }
+      renderer3dRef.current?.setSize(width, height, dpr);
 
       if (!userToggledPadRef.current) {
         setShowTouchKeyboard(detectPreferTouchPad());
@@ -716,6 +784,16 @@ export function App() {
     [persistPrefs]
   );
 
+  const handleSelectViewMode = useCallback(
+    (nextViewMode: ViewMode) => {
+      audioRef.current?.unlock();
+      setViewMode(nextViewMode);
+      persistPrefs({ viewMode: nextViewMode });
+      if (nextViewMode !== "2d") renderer3dRef.current?.setViewMode(nextViewMode);
+    },
+    [persistPrefs]
+  );
+
   const handleToggleGhost = useCallback(() => {
     audioRef.current?.unlock();
     setGhostEnabled((prev) => {
@@ -888,6 +966,8 @@ export function App() {
     hud && (hud.phase === "racing" || hud.phase === "countdown")
       ? hud.activeWord.text[hud.charIndex] ?? null
       : null;
+  const effectiveViewMode: ViewMode =
+    viewMode === "2d" || !webglReady || webglFailed ? "2d" : viewMode;
 
   return (
     <main className="relative flex h-[100dvh] w-screen flex-col overflow-hidden bg-black text-white">
@@ -905,7 +985,18 @@ export function App() {
         ref={stageRef}
         className="stage-short relative min-h-[110px] flex-1 w-full overflow-hidden sm:min-h-[180px]"
       >
-        <canvas ref={canvasRef} className="block h-full w-full" />
+        <canvas
+          ref={canvas3dRef}
+          className={`absolute inset-0 block h-full w-full ${effectiveViewMode === "2d" ? "invisible" : "visible"}`}
+        />
+        <canvas
+          ref={overlayRef}
+          className={`pointer-events-none absolute inset-0 block h-full w-full ${effectiveViewMode === "2d" ? "invisible" : "visible"}`}
+        />
+        <canvas
+          ref={canvasRef}
+          className={`absolute inset-0 block h-full w-full ${effectiveViewMode === "2d" ? "visible" : "invisible"}`}
+        />
 
         {hud && hud.phase === "start" && (
           <StartOverlay
@@ -916,6 +1007,7 @@ export function App() {
             carId={carId}
             wordPack={wordPack}
             trackTheme={trackTheme}
+            viewMode={viewMode}
             ghostEnabled={ghostEnabled}
             muted={muted}
             networkOnline={networkOnline}
@@ -930,6 +1022,7 @@ export function App() {
             onDriverNameChange={handleDriverNameChange}
             onSelectMode={handleSelectMode}
             onSelectDifficulty={handleSelectDifficulty}
+            onSelectViewMode={handleSelectViewMode}
             onStart={handleStart}
             onOpenScores={() => {
               audioRef.current?.unlock();
@@ -985,11 +1078,13 @@ export function App() {
       {hud && hud.phase === "paused" && (
         <PauseOverlay
           muted={muted}
+          viewMode={viewMode}
           showTouchKeyboard={showTouchKeyboard}
           onResume={() => engineRef.current?.resume()}
           onRestart={handleRestart}
           onToggleMute={handleToggleMute}
           onToggleKeyboard={handleToggleKeyboard}
+          onSelectViewMode={handleSelectViewMode}
           onMenu={handleMenu}
         />
       )}
@@ -1035,11 +1130,13 @@ export function App() {
           wordPack={wordPack}
           customText={customText}
           trackTheme={trackTheme}
+          viewMode={viewMode}
           ghostEnabled={ghostEnabled}
           activeGhost={activeGhost}
           onSelectWordPack={handleSelectWordPack}
           onCustomTextChange={handleCustomTextChange}
           onSelectTrackTheme={handleSelectTrackTheme}
+          onSelectViewMode={handleSelectViewMode}
           onToggleGhost={handleToggleGhost}
           onClearGhosts={handleClearGhosts}
           onClose={() => setShowTrackConfig(false)}

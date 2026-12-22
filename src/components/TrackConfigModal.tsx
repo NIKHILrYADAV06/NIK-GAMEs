@@ -1,6 +1,6 @@
-import { BookOpen, Check, Ghost, Palette, SlidersHorizontal, Trash2, X } from "lucide-react";
-import { DIFFICULTIES, TRACK_THEMES, WORD_PACKS } from "../game/constants";
-import type { DifficultyId, GameMode, GhostRun, TrackThemeId, WordPackId } from "../game/types";
+import { BookOpen, Camera, Check, Ghost, Palette, SlidersHorizontal, Trash2, X } from "lucide-react";
+import { DIFFICULTIES, TRACK_THEMES, VIEW_MODES, WORD_PACKS } from "../game/constants";
+import type { DifficultyId, GameMode, GhostRun, TrackThemeId, ViewMode, WordPackId } from "../game/types";
 import { parseCustomWords } from "../game/words";
 
 interface TrackConfigModalProps {
@@ -9,11 +9,13 @@ interface TrackConfigModalProps {
   wordPack: WordPackId;
   customText: string;
   trackTheme: TrackThemeId;
+  viewMode: ViewMode;
   ghostEnabled: boolean;
   activeGhost: GhostRun | null;
   onSelectWordPack: (pack: WordPackId) => void;
   onCustomTextChange: (text: string) => void;
   onSelectTrackTheme: (theme: TrackThemeId) => void;
+  onSelectViewMode: (viewMode: ViewMode) => void;
   onToggleGhost: () => void;
   onClearGhosts: () => void;
   onClose: () => void;
@@ -25,11 +27,13 @@ export function TrackConfigModal({
   wordPack,
   customText,
   trackTheme,
+  viewMode,
   ghostEnabled,
   activeGhost,
   onSelectWordPack,
   onCustomTextChange,
   onSelectTrackTheme,
+  onSelectViewMode,
   onToggleGhost,
   onClearGhosts,
   onClose,
@@ -120,6 +124,48 @@ export function TrackConfigModal({
                     </span>
                     <span className="font-mono-race text-[8.5px] leading-tight text-neutral-400">
                       {theme.description}
+                    </span>
+                  </button>
+                );
+              })}
+            </div>
+          </div>
+
+          {/* Camera View */}
+          <div>
+            <div className="mb-1.5 flex items-center gap-1.5 text-white/70">
+              <Camera className="h-3.5 w-3.5" />
+              <span className="font-display text-[11px] font-bold tracking-[0.16em] uppercase">
+                Camera View
+              </span>
+            </div>
+            <div className="grid grid-cols-3 gap-2">
+              {VIEW_MODES.map((view) => {
+                const selected = viewMode === view.id;
+                return (
+                  <button
+                    key={view.id}
+                    type="button"
+                    onClick={() => onSelectViewMode(view.id)}
+                    aria-pressed={selected}
+                    className={`relative flex cursor-pointer flex-col items-start gap-1 rounded-2xl border p-2.5 text-left transition active:scale-[0.98] ${
+                      selected
+                        ? "border-white bg-white/12 shadow-[0_0_0_1px_rgba(255,255,255,0.6)_inset]"
+                        : "border-white/12 bg-white/4 hover:border-white/40 hover:bg-white/8"
+                    }`}
+                  >
+                    <div className="flex w-full items-center justify-between">
+                      <span className="font-display text-[11px] font-bold tracking-wider text-white uppercase">
+                        {view.shortLabel}
+                      </span>
+                      {selected && (
+                        <span className="flex h-4 w-4 items-center justify-center rounded-full bg-white text-black">
+                          <Check className="h-2.5 w-2.5" strokeWidth={3.5} />
+                        </span>
+                      )}
+                    </div>
+                    <span className="font-mono-race text-[8.5px] leading-tight text-neutral-400">
+                      {view.description}
                     </span>
                   </button>
                 );

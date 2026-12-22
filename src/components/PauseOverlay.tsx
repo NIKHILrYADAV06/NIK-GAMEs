@@ -1,22 +1,28 @@
-import { Home, Keyboard, Play, RotateCcw, Volume2, VolumeX } from "lucide-react";
+import { Camera, Home, Keyboard, Play, RotateCcw, Volume2, VolumeX } from "lucide-react";
+import { VIEW_MODES } from "../game/constants";
+import type { ViewMode } from "../game/types";
 
 interface PauseOverlayProps {
   muted: boolean;
+  viewMode: ViewMode;
   showTouchKeyboard: boolean;
   onResume: () => void;
   onRestart: () => void;
   onToggleMute: () => void;
   onToggleKeyboard: () => void;
+  onSelectViewMode: (viewMode: ViewMode) => void;
   onMenu: () => void;
 }
 
 export function PauseOverlay({
   muted,
+  viewMode,
   showTouchKeyboard,
   onResume,
   onRestart,
   onToggleMute,
   onToggleKeyboard,
+  onSelectViewMode,
   onMenu,
 }: PauseOverlayProps) {
   return (
@@ -75,6 +81,32 @@ export function PauseOverlay({
               />
               {showTouchKeyboard ? "Pad On" : "Pad Off"}
             </button>
+          </div>
+
+          <div className="border-t border-white/10 pt-3 text-left">
+            <div className="mb-2 flex items-center gap-1.5 text-neutral-400">
+              <Camera className="h-3.5 w-3.5" />
+              <span className="font-display text-[10px] font-bold tracking-[0.16em] uppercase">
+                Camera View
+              </span>
+            </div>
+            <div className="grid grid-cols-3 gap-1.5">
+              {VIEW_MODES.map((view) => (
+                <button
+                  key={view.id}
+                  type="button"
+                  onClick={() => onSelectViewMode(view.id)}
+                  aria-pressed={viewMode === view.id}
+                  className={`cursor-pointer rounded-lg border px-1 py-2 font-display text-[9px] font-bold tracking-wider uppercase transition ${
+                    viewMode === view.id
+                      ? "border-white bg-white text-black"
+                      : "border-white/15 bg-white/[0.04] text-neutral-300 hover:bg-white/[0.12]"
+                  }`}
+                >
+                  {view.shortLabel}
+                </button>
+              ))}
+            </div>
           </div>
 
           <button

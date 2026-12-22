@@ -1,5 +1,13 @@
 import { DEFAULT_CAR_ID, getCarById } from "./constants";
-import type { DifficultyId, GameMode, GhostRun, HighScoreEntry, TrackThemeId, WordPackId } from "./types";
+import type {
+  DifficultyId,
+  GameMode,
+  GhostRun,
+  HighScoreEntry,
+  TrackThemeId,
+  ViewMode,
+  WordPackId,
+} from "./types";
 
 const SCORES_KEY = "slipstream_highscores_v1";
 const PREFS_KEY = "slipstream_prefs_v1";
@@ -18,6 +26,7 @@ export interface PlayerPrefs {
   wordPack: WordPackId;
   customText: string;
   trackTheme: TrackThemeId;
+  viewMode: ViewMode;
   ghostEnabled: boolean;
 }
 
@@ -30,6 +39,7 @@ const DEFAULT_PREFS: PlayerPrefs = {
   wordPack: "standard",
   customText: DEFAULT_CUSTOM_TEXT,
   trackTheme: "sunset",
+  viewMode: "3d-chase",
   ghostEnabled: true,
 };
 
@@ -167,6 +177,10 @@ export function loadPrefs(): PlayerPrefs {
         parsed.trackTheme === "noir" || parsed.trackTheme === "neon"
           ? parsed.trackTheme
           : "sunset",
+      viewMode:
+        parsed.viewMode === "3d-side" || parsed.viewMode === "2d"
+          ? parsed.viewMode
+          : "3d-chase",
       ghostEnabled: parsed.ghostEnabled === undefined ? true : Boolean(parsed.ghostEnabled),
     };
   } catch {

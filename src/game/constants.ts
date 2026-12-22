@@ -1,4 +1,12 @@
-import type { CarLivery, CarSpec, DifficultyConfig, DifficultyId, TrackThemeId, WordPackId } from "./types";
+import type {
+  CarLivery,
+  CarSpec,
+  DifficultyConfig,
+  DifficultyId,
+  TrackThemeId,
+  ViewMode,
+  WordPackId,
+} from "./types";
 
 export const BLITZ_DURATION_SECONDS = 60;
 export const BLITZ_TURBO_TIME_BONUS = 1.5;
@@ -107,6 +115,17 @@ export const TRACK_THEMES: Array<{
     description: "Midnight cyber grid & headlights",
     swatches: ["#090D24", "#7C3AED", "#22D3EE"],
   },
+];
+
+export const VIEW_MODES: Array<{
+  id: ViewMode;
+  label: string;
+  shortLabel: string;
+  description: string;
+}> = [
+  { id: "3d-chase", label: "3D CHASE", shortLabel: "3D", description: "Behind-the-car arcade view" },
+  { id: "3d-side", label: "3D TV CAM", shortLabel: "3D TV", description: "Angled broadcast 4-lane view" },
+  { id: "2d", label: "2D CLASSIC", shortLabel: "2D", description: "Original flat side-scroll" },
 ];
 
 // Player garage: every entry is a fully drivable livery. Swap cars any time from

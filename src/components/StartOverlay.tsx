@@ -1,6 +1,6 @@
 import { ChevronRight, Loader2, Play, SlidersHorizontal, Trophy, Volume2, VolumeX, Wifi, WifiOff } from "lucide-react";
-import { DIFFICULTIES, DIFFICULTY_ORDER, TRACK_THEMES, WORD_PACKS, getCarById } from "../game/constants";
-import type { DifficultyId, GameMode, TrackThemeId, WordPackId } from "../game/types";
+import { DIFFICULTIES, DIFFICULTY_ORDER, TRACK_THEMES, VIEW_MODES, WORD_PACKS, getCarById } from "../game/constants";
+import type { DifficultyId, GameMode, TrackThemeId, ViewMode, WordPackId } from "../game/types";
 import type { SessionPhase } from "../net/session";
 import { CarPreview } from "./CarPreview";
 
@@ -12,6 +12,7 @@ interface StartOverlayProps {
   carId: string;
   wordPack: WordPackId;
   trackTheme: TrackThemeId;
+  viewMode: ViewMode;
   ghostEnabled: boolean;
   muted: boolean;
   networkOnline: boolean;
@@ -26,6 +27,7 @@ interface StartOverlayProps {
   onDriverNameChange: (name: string) => void;
   onSelectMode: (mode: GameMode) => void;
   onSelectDifficulty: (difficulty: DifficultyId) => void;
+  onSelectViewMode: (viewMode: ViewMode) => void;
   onStart: () => void;
   onOpenScores: () => void;
   onToggleMute: () => void;
@@ -83,6 +85,7 @@ export function StartOverlay({
   carId,
   wordPack,
   trackTheme,
+  viewMode,
   ghostEnabled,
   muted,
   networkOnline,
@@ -97,6 +100,7 @@ export function StartOverlay({
   onDriverNameChange,
   onSelectMode,
   onSelectDifficulty,
+  onSelectViewMode,
   onStart,
   onOpenScores,
   onToggleMute,
@@ -236,6 +240,13 @@ export function StartOverlay({
             value={difficulty}
             onChange={onSelectDifficulty}
             options={DIFFICULTY_ORDER.map((id) => ({ id, label: DIFFICULTIES[id].label }))}
+          />
+
+          <Segmented<ViewMode>
+            label="Camera view"
+            value={viewMode}
+            onChange={onSelectViewMode}
+            options={VIEW_MODES.map((view) => ({ id: view.id, label: view.shortLabel }))}
           />
 
           {/* Primary CTA */}
