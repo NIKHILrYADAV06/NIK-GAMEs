@@ -1,6 +1,6 @@
 import { ChevronRight, Loader2, Play, SlidersHorizontal, Trophy, Volume2, VolumeX, Wifi, WifiOff } from "lucide-react";
 import { DIFFICULTIES, DIFFICULTY_ORDER, TRACK_THEMES, WORD_PACKS, getCarById } from "../game/constants";
-import type { DifficultyId, GameMode, TrackThemeId, WordPackId } from "../game/types";
+import type { DifficultyId, GameMode, RenderMode, TrackThemeId, WordPackId } from "../game/types";
 import type { SessionPhase } from "../net/session";
 import { CarPreview } from "./CarPreview";
 
@@ -13,6 +13,7 @@ interface StartOverlayProps {
   wordPack: WordPackId;
   trackTheme: TrackThemeId;
   ghostEnabled: boolean;
+  renderMode: RenderMode;
   muted: boolean;
   networkOnline: boolean;
   onlinePhase: SessionPhase;
@@ -84,6 +85,7 @@ export function StartOverlay({
   wordPack,
   trackTheme,
   ghostEnabled,
+  renderMode,
   muted,
   networkOnline,
   onlinePhase,
@@ -280,8 +282,8 @@ export function StartOverlay({
               onClick={onOpenTrackConfig}
               className="cursor-pointer rounded px-1 py-0.5 transition hover:text-white/75"
             >
-              {activeTier.label} {mode === "gp" ? activeTier.tag : ""} · {activePackLabel} ·{" "}
-              {activeThemeLabel}
+              {activeTier.label} {mode === "gp" ? activeTier.tag : ""} · {renderMode.toUpperCase()} ·{" "}
+              {activePackLabel} · {activeThemeLabel}
               {ghostEnabled ? " · GHOST" : ""}
             </button>
             <span aria-hidden>·</span>

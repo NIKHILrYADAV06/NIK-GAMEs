@@ -1,6 +1,6 @@
-import { BookOpen, Check, Ghost, Palette, SlidersHorizontal, Trash2, X } from "lucide-react";
+import { BookOpen, Box, Check, Ghost, Palette, SlidersHorizontal, Trash2, X } from "lucide-react";
 import { DIFFICULTIES, TRACK_THEMES, WORD_PACKS } from "../game/constants";
-import type { DifficultyId, GameMode, GhostRun, TrackThemeId, WordPackId } from "../game/types";
+import type { DifficultyId, GameMode, GhostRun, RenderMode, TrackThemeId, WordPackId } from "../game/types";
 import { parseCustomWords } from "../game/words";
 
 interface TrackConfigModalProps {
@@ -10,10 +10,12 @@ interface TrackConfigModalProps {
   customText: string;
   trackTheme: TrackThemeId;
   ghostEnabled: boolean;
+  renderMode: RenderMode;
   activeGhost: GhostRun | null;
   onSelectWordPack: (pack: WordPackId) => void;
   onCustomTextChange: (text: string) => void;
   onSelectTrackTheme: (theme: TrackThemeId) => void;
+  onSelectRenderMode: (mode: RenderMode) => void;
   onToggleGhost: () => void;
   onClearGhosts: () => void;
   onClose: () => void;
@@ -26,10 +28,12 @@ export function TrackConfigModal({
   customText,
   trackTheme,
   ghostEnabled,
+  renderMode,
   activeGhost,
   onSelectWordPack,
   onCustomTextChange,
   onSelectTrackTheme,
+  onSelectRenderMode,
   onToggleGhost,
   onClearGhosts,
   onClose,
@@ -76,6 +80,42 @@ export function TrackConfigModal({
         </div>
 
         <div className="min-h-0 flex-1 space-y-4 overflow-y-auto px-4 py-3.5">
+          {/* Camera / Render Mode */}
+          <div>
+            <div className="mb-1.5 flex items-center gap-1.5 text-white/70">
+              <Box className="h-3.5 w-3.5" />
+              <span className="font-display text-[11px] font-bold tracking-[0.16em] uppercase">
+                Camera View
+              </span>
+            </div>
+            <div className="grid grid-cols-2 gap-2 rounded-2xl border border-white/15 bg-black/60 p-1.5">
+              <button
+                type="button"
+                onClick={() => onSelectRenderMode("3d")}
+                aria-pressed={renderMode === "3d"}
+                className={`font-display flex cursor-pointer items-center justify-center gap-1.5 rounded-xl py-2 text-xs font-bold tracking-wider uppercase transition ${
+                  renderMode === "3d"
+                    ? "bg-white text-black"
+                    : "text-neutral-400 hover:bg-white/8 hover:text-white"
+                }`}
+              >
+                3D CHASE CAM
+              </button>
+              <button
+                type="button"
+                onClick={() => onSelectRenderMode("2d")}
+                aria-pressed={renderMode === "2d"}
+                className={`font-display flex cursor-pointer items-center justify-center gap-1.5 rounded-xl py-2 text-xs font-bold tracking-wider uppercase transition ${
+                  renderMode === "2d"
+                    ? "bg-white text-black"
+                    : "text-neutral-400 hover:bg-white/8 hover:text-white"
+                }`}
+              >
+                2D CLASSIC
+              </button>
+            </div>
+          </div>
+
           {/* Track Theme */}
           <div>
             <div className="mb-1.5 flex items-center gap-1.5 text-white/70">

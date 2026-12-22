@@ -8,6 +8,8 @@ export type WordPackId = "standard" | "coding" | "hard" | "custom";
 
 export type TrackThemeId = "sunset" | "noir" | "neon";
 
+export type RenderMode = "3d" | "2d";
+
 export interface GhostSample {
   t: number;
   x: number;

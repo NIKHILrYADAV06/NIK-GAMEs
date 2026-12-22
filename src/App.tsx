@@ -16,6 +16,7 @@ import { HomeMusic, USER_TRACK_CREDIT } from "./game/music";
 import { getCarById } from "./game/constants";
 import { TypingRaceEngine } from "./game/engine";
 import { RaceRenderer } from "./game/renderer";
+import { RaceRenderer3D } from "./game/renderer3d";
 import {
   clearGhostRuns,
   clearPlayerHighScores,
@@ -36,6 +37,7 @@ import type {
   HighScoreEntry,
   HudSnapshot,
   OnlineRacer,
+  RenderMode,
   TrackThemeId,
   WordPackId,
 } from "./game/types";
@@ -104,6 +106,7 @@ export function App() {
   const [customText, setCustomText] = useState<string>(initialPrefs.customText);
   const [trackTheme, setTrackTheme] = useState<TrackThemeId>(initialPrefs.trackTheme);
   const [ghostEnabled, setGhostEnabled] = useState<boolean>(initialPrefs.ghostEnabled);
+  const [renderMode, setRenderMode] = useState<RenderMode>(initialPrefs.renderMode);
   const [activeGhost, setActiveGhost] = useState<GhostRun | null>(() =>
     loadGhostRun(initialPrefs.mode, initialPrefs.difficulty)
   );
@@ -129,10 +132,12 @@ export function App() {
   );
 
   const stageRef = useRef<HTMLDivElement | null>(null);
+  const glCanvasRef = useRef<HTMLCanvasElement | null>(null);
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
   const canvasSizeRef = useRef({ width: 0, height: 0, dpr: 1 });
   const engineRef = useRef<TypingRaceEngine | null>(null);
   const rendererRef = useRef<RaceRenderer | null>(null);
+  const renderer3dRef = useRef<RaceRenderer3D | null>(null);
   const audioRef = useRef<RaceAudio | null>(null);
   const musicRef = useRef<HomeMusic | null>(null);
   const userToggledPadRef = useRef(false);
@@ -142,6 +147,7 @@ export function App() {
   const showOnlineRef = useRef(showOnline);
   const showGarageRef = useRef(showGarage);
   const showTrackConfigRef = useRef(showTrackConfig);
+  const renderModeRef = useRef(renderMode);
   const prefsRef = useRef({
     mode,
     difficulty,
@@ -152,6 +158,7 @@ export function App() {
     customText,
     trackTheme,
     ghostEnabled,
+    renderMode,
   });
   const clientIdRef = useRef(randomClientId());
   const sessionRef = useRef<MultiplayerSession | null>(null);
@@ -162,6 +169,7 @@ export function App() {
   showOnlineRef.current = showOnline;
   showGarageRef.current = showGarage;
   showTrackConfigRef.current = showTrackConfig;
+  renderModeRef.current = renderMode;
   prefsRef.current = {
     mode,
     difficulty,
@@ -172,6 +180,7 @@ export function App() {
     customText,
     trackTheme,
     ghostEnabled,
+    renderMode,
   };
 
   // Persist user preferences cleanly
@@ -187,6 +196,7 @@ export function App() {
         customText: string;
         trackTheme: TrackThemeId;
         ghostEnabled: boolean;
+        renderMode: RenderMode;
       }>
     ) => {
       const cur = prefsRef.current;
@@ -200,6 +210,7 @@ export function App() {
         customText: patch.customText ?? cur.customText,
         trackTheme: patch.trackTheme ?? cur.trackTheme,
         ghostEnabled: patch.ghostEnabled ?? cur.ghostEnabled,
+        renderMode: patch.renderMode ?? cur.renderMode,
       });
     },
     []
@@ -210,9 +221,11 @@ export function App() {
     const audio = new RaceAudio(initialPrefs.muted);
     const music = new HomeMusic(initialPrefs.muted);
     const renderer = new RaceRenderer();
+    const renderer3d = glCanvasRef.current ? new RaceRenderer3D(glCanvasRef.current) : null;
     audioRef.current = audio;
     musicRef.current = music;
     rendererRef.current = renderer;
+    renderer3dRef.current = renderer3d;
 
     const engine = new TypingRaceEngine(initialPrefs.mode, initialPrefs.difficulty, {
       onHudUpdate: (snapshot) => {
@@ -319,7 +332,15 @@ export function App() {
         const ctx = canvas.getContext("2d");
         if (ctx) {
           ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
-          renderer.render(ctx, width, height, engine);
+          const use3d =
+            renderModeRef.current === "3d" &&
+            renderer3d !== null &&
+            renderer3d.isWebGLAvailable();
+          if (use3d) {
+            renderer3d.render(width, height, dpr, engine, ctx);
+          } else {
+            renderer.render(ctx, width, height, engine);
+          }
         }
       }
 
@@ -330,6 +351,8 @@ export function App() {
 
     return () => {
       window.cancelAnimationFrame(rafId);
+      renderer3d?.dispose();
+      renderer3dRef.current = null;
       session.leave();
       sessionRef.current = null;
       music.dispose();
@@ -716,6 +739,15 @@ export function App() {
     [persistPrefs]
   );
 
+  const handleSelectRenderMode = useCallback(
+    (nextRenderMode: RenderMode) => {
+      audioRef.current?.unlock();
+      setRenderMode(nextRenderMode);
+      persistPrefs({ renderMode: nextRenderMode });
+    },
+    [persistPrefs]
+  );
+
   const handleToggleGhost = useCallback(() => {
     audioRef.current?.unlock();
     setGhostEnabled((prev) => {
@@ -905,7 +937,13 @@ export function App() {
         ref={stageRef}
         className="stage-short relative min-h-[110px] flex-1 w-full overflow-hidden sm:min-h-[180px]"
       >
-        <canvas ref={canvasRef} className="block h-full w-full" />
+        <canvas
+          ref={glCanvasRef}
+          className={`absolute inset-0 block h-full w-full ${
+            renderMode === "3d" ? "opacity-100" : "pointer-events-none opacity-0"
+          }`}
+        />
+        <canvas ref={canvasRef} className="pointer-events-none absolute inset-0 block h-full w-full" />
 
         {hud && hud.phase === "start" && (
           <StartOverlay
@@ -917,6 +955,7 @@ export function App() {
             wordPack={wordPack}
             trackTheme={trackTheme}
             ghostEnabled={ghostEnabled}
+            renderMode={renderMode}
             muted={muted}
             networkOnline={networkOnline}
             onlinePhase={net?.phase ?? "idle"}
@@ -1036,10 +1075,12 @@ export function App() {
           customText={customText}
           trackTheme={trackTheme}
           ghostEnabled={ghostEnabled}
+          renderMode={renderMode}
           activeGhost={activeGhost}
           onSelectWordPack={handleSelectWordPack}
           onCustomTextChange={handleCustomTextChange}
           onSelectTrackTheme={handleSelectTrackTheme}
+          onSelectRenderMode={handleSelectRenderMode}
           onToggleGhost={handleToggleGhost}
           onClearGhosts={handleClearGhosts}
           onClose={() => setShowTrackConfig(false)}

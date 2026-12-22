@@ -19,7 +19,10 @@ A fast-paced, monochrome-styled arcade typing racer built with **React 19**, **T
   - Filling the Nitro gauge unlocks **OVERDRIVE ×2** (`Shift` / `Enter` on desktop, or the thumb Nitro bar on touch devices).
 - **Car Garage (6 Liveries)**
   - Choose between **PHANTOM**, **INFERNO**, **CHROME**, **VENOM**, **SOLARIS**, and **ULTRAVIOLET** with unique stripe and rear-wing aero styles, persisted locally and synced in online rooms.
+- **3D Chase Cam & 2D Classic Modes (`Three.js` + Canvas)**
+  - Default **3D Chase Cam** renders sculpted 3D GT cars (with rotating wheels, custom stripes, rear wings, exhaust afterburners, and floating driver badges), 3D milestone gantries, roadside lights/trees, 3D slipstream ribbons, 3D particles, and a wireframe `PB GHOST` car over WebGL (with automatic 2D fallback and a **3D / 2D** toggle inside **TUNE**).
 - **Track & Word Customization (`TUNE`)**
+  - **Camera View**: Switch between **3D CHASE CAM** and **2D CLASSIC**.
   - **Track Themes**: **RIVIERA** (golden-hour coast), **NOIR B&W** (high-contrast monochrome), and **NEON NIGHT** (cyber midnight).
   - **Word Packs**: **STANDARD**, **CODE / DEV**, **HARD VOCAB**, and **CUSTOM** (paste your own practice text).
   - **Personal Best Ghost Car**: Records your best solo run per mode and difficulty and renders a translucent `PB GHOST` car on your lane with live `+m` / `-m` deltas.
@@ -101,7 +104,8 @@ npm run preview
     │   ├── constants.ts           # Physics tuning, difficulties, cars & themes
     │   ├── engine.ts              # Core simulation, ghost recording & stats
     │   ├── music.ts               # Home-screen synth loop / optional MP3 player
-    │   ├── renderer.ts            # 60fps HTML5 Canvas track & car renderer
+    │   ├── renderer.ts            # 60fps HTML5 Canvas 2D track & car renderer
+    │   ├── renderer3d.ts          # 60fps Three.js WebGL 3D chase-cam renderer
     │   ├── storage.ts             # localStorage prefs, high scores & ghost runs
     │   ├── types.ts               # Shared TypeScript interfaces
     │   └── words.ts               # Standard, coding, hard & custom word decks
