@@ -1,6 +1,6 @@
-import { ChevronRight, Loader2, Play, Trophy, Volume2, VolumeX, Wifi, WifiOff } from "lucide-react";
-import { DIFFICULTIES, DIFFICULTY_ORDER, getCarById } from "../game/constants";
-import type { DifficultyId, GameMode } from "../game/types";
+import { ChevronRight, Loader2, Play, SlidersHorizontal, Trophy, Volume2, VolumeX, Wifi, WifiOff } from "lucide-react";
+import { DIFFICULTIES, DIFFICULTY_ORDER, TRACK_THEMES, WORD_PACKS, getCarById } from "../game/constants";
+import type { DifficultyId, GameMode, TrackThemeId, WordPackId } from "../game/types";
 import type { SessionPhase } from "../net/session";
 import { CarPreview } from "./CarPreview";
 
@@ -10,6 +10,9 @@ interface StartOverlayProps {
   bestScore: number;
   driverName: string;
   carId: string;
+  wordPack: WordPackId;
+  trackTheme: TrackThemeId;
+  ghostEnabled: boolean;
   muted: boolean;
   networkOnline: boolean;
   onlinePhase: SessionPhase;
@@ -19,6 +22,7 @@ interface StartOverlayProps {
   onlineRoomCode: string;
   onOpenOnline: () => void;
   onOpenGarage: () => void;
+  onOpenTrackConfig: () => void;
   onDriverNameChange: (name: string) => void;
   onSelectMode: (mode: GameMode) => void;
   onSelectDifficulty: (difficulty: DifficultyId) => void;
@@ -77,6 +81,9 @@ export function StartOverlay({
   bestScore,
   driverName,
   carId,
+  wordPack,
+  trackTheme,
+  ghostEnabled,
   muted,
   networkOnline,
   onlinePhase,
@@ -86,6 +93,7 @@ export function StartOverlay({
   onlineRoomCode,
   onOpenOnline,
   onOpenGarage,
+  onOpenTrackConfig,
   onDriverNameChange,
   onSelectMode,
   onSelectDifficulty,
@@ -95,6 +103,8 @@ export function StartOverlay({
 }: StartOverlayProps) {
   const activeTier = DIFFICULTIES[difficulty];
   const activeCar = getCarById(carId);
+  const activePackLabel = WORD_PACKS.find((p) => p.id === wordPack)?.label ?? "STANDARD";
+  const activeThemeLabel = TRACK_THEMES.find((t) => t.id === trackTheme)?.label ?? "RIVIERA";
   const waitingForHost = onlineInRoom && !onlineIsHost;
   const linking = onlinePhase === "connecting";
 
@@ -123,6 +133,16 @@ export function StartOverlay({
           </div>
 
           <div className="flex items-center gap-1.5">
+            <button
+              type="button"
+              onClick={onOpenTrackConfig}
+              aria-label="Open track theme, word packs, and ghost settings"
+              className="tap-pill flex cursor-pointer items-center gap-1.5 rounded-full border border-white/15 bg-black/55 px-2.5 py-1.5 text-[10px] font-bold tracking-[0.14em] text-white/75 uppercase backdrop-blur-md transition hover:border-white/50 hover:text-white active:scale-95"
+            >
+              <SlidersHorizontal className="h-3 w-3" />
+              <span className="font-display">TUNE</span>
+            </button>
+
             <button
               type="button"
               onClick={onOpenOnline}
@@ -155,14 +175,14 @@ export function StartOverlay({
 
         {/* ---- Hero ---- */}
         <div className="flex flex-col items-center text-center">
-          <span className="font-mono-race text-[9px] font-semibold tracking-[0.46em] text-white/35 uppercase sm:text-[10px]">
-
+          <span className="font-mono-race text-[9px] font-semibold tracking-[0.46em] text-white/45 uppercase sm:text-[10px]">
+            GRAND PRIX TYPING
           </span>
           <h1 className="short-type font-display mt-1 bg-gradient-to-b from-white via-white to-neutral-400 bg-clip-text pr-1 text-[clamp(2.75rem,12vw,4.75rem)] font-bold italic leading-[0.92] tracking-[-0.02em] text-transparent">
-
+            NIK RACE
           </h1>
-          <p className="hide-short mt-2 max-w-[19rem] text-[11px] leading-relaxed text-white/40">
-
+          <p className="hide-short mt-2 max-w-[19rem] text-[11px] leading-relaxed text-white/45">
+            Type to surge · Draft rivals · Shift for Nitro
           </p>
         </div>
 
@@ -243,21 +263,27 @@ export function StartOverlay({
             )}
           </button>
 
-          {/* One quiet line: your best, the tier you're on, and the network state */}
-          <div className="font-mono-race flex items-center justify-center gap-1.5 text-[9.5px] font-semibold tracking-[0.16em] text-white/30 uppercase">
+          {/* One quiet line: your best, pack/theme, and the network state */}
+          <div className="font-mono-race flex flex-wrap items-center justify-center gap-1.5 text-[9.5px] font-semibold tracking-[0.14em] text-white/35 uppercase">
             <button
               type="button"
               onClick={onOpenScores}
               aria-label="Open race records and best scores"
-              className="flex cursor-pointer items-center gap-1 rounded px-1 py-0.5 transition hover:text-white/70"
+              className="flex cursor-pointer items-center gap-1 rounded px-1 py-0.5 transition hover:text-white/75"
             >
               <Trophy className="h-2.5 w-2.5" />
               {bestScore > 0 ? `Best ${bestScore.toLocaleString()}` : "Records"}
             </button>
             <span aria-hidden>·</span>
-            <span>
-              {activeTier.label} {mode === "gp" ? activeTier.tag : ""}
-            </span>
+            <button
+              type="button"
+              onClick={onOpenTrackConfig}
+              className="cursor-pointer rounded px-1 py-0.5 transition hover:text-white/75"
+            >
+              {activeTier.label} {mode === "gp" ? activeTier.tag : ""} · {activePackLabel} ·{" "}
+              {activeThemeLabel}
+              {ghostEnabled ? " · GHOST" : ""}
+            </button>
             <span aria-hidden>·</span>
             <span className={onlineInRoom ? "text-emerald-300/80" : ""}>
               {onlineInRoom ? onlineRoomCode || "LIVE" : networkOnline ? "Online" : "Offline"}

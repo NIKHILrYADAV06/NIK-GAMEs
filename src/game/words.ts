@@ -1,5 +1,5 @@
 import { DIFFICULTIES } from "./constants";
-import type { DifficultyId, WordEntry } from "./types";
+import type { DifficultyId, WordEntry, WordPackId } from "./types";
 
 const LAUNCH_WORDS = [
   "dash", "rush", "bolt", "fast", "grip", "roar", "burn",
@@ -277,6 +277,215 @@ const TURBO_WORDS = [
 
 const SHORT_TURBO_WORDS = TURBO_WORDS.filter((w) => w.length <= 6);
 
+const CODING_SHORT = [
+  "api", "app", "arg", "bin", "bit", "bug", "cli", "cmd", "cpu", "css",
+  "dev", "div", "dns", "doc", "dom", "env", "eof", "err", "git", "gui",
+  "hex", "int", "ipc", "jsx", "key", "let", "lib", "log", "map", "mod",
+  "net", "npm", "obj", "ops", "orm", "pad", "pid", "pkg", "pod", "pop",
+  "put", "ram", "raw", "ref", "req", "res", "rpc", "run", "sdk", "set",
+  "sql", "src", "ssh", "ssl", "svg", "tab", "tag", "tcp", "tsx", "tty",
+  "udp", "uri", "url", "var", "vim", "vue", "web", "xml", "yml", "zip",
+];
+
+const CODING_MEDIUM = [
+  "array", "async", "await", "batch", "block", "branch", "build", "bytes",
+  "cache", "catch", "chunk", "class", "clone", "cloud", "codec", "const",
+  "debug", "defer", "delta", "deploy", "docker", "emit", "enum", "error",
+  "event", "false", "fetch", "fiber", "field", "files", "float", "frame",
+  "graph", "guard", "hash", "hooks", "index", "input", "layer", "linux",
+  "local", "logic", "macro", "match", "merge", "mixin", "modal", "model",
+  "mount", "mutex", "nodes", "oauth", "panic", "param", "parse", "patch",
+  "paths", "pipes", "pixel", "ports", "print", "props", "proxy", "query",
+  "queue", "react", "redis", "regex", "reply", "reset", "retry", "route",
+  "scala", "scope", "shell", "slice", "solid", "spawn", "stack", "stage",
+  "state", "store", "style", "super", "swift", "table", "throw", "token",
+  "trace", "trait", "tuple", "types", "union", "valid", "value", "watch",
+  "while", "yield",
+];
+
+const CODING_LONG = [
+  "abstract", "adapter", "algorithm", "allocate", "annotate", "artifact",
+  "assembly", "backbone", "backend", "boolean", "bundler", "callback",
+  "checkbox", "checksum", "closure", "cluster", "compile", "compiler",
+  "compute", "console", "context", "database", "debugger", "declare",
+  "default", "desktop", "devtools", "dispatch", "element", "emitter",
+  "endpoint", "entries", "execute", "exports", "factory", "favicon",
+  "feature", "firewall", "fixture", "flexbox", "fragment", "frontend",
+  "function", "gateway", "generic", "handler", "hashmap", "headers",
+  "hydrate", "imports", "indexed", "inherit", "install", "instance",
+  "integer", "iterate", "iterator", "jsonrpc", "keyboard", "latency",
+  "library", "linking", "listbox", "loading", "manifest", "mapping",
+  "markdown", "measure", "methods", "metrics", "migrate", "modules",
+  "monitor", "mutation", "network", "nodeenv", "objects", "offline",
+  "opacity", "operand", "options", "outline", "overflow", "package",
+  "padding", "payload", "persist", "pipeline", "pointer", "polling",
+  "postcss", "preload", "preview", "primary", "private", "process",
+  "profile", "promise", "protocol", "publish", "queries", "quantum",
+  "rebuild", "records", "reducer", "refactor", "refresh", "release",
+  "renderer", "replica", "request", "resolve", "response", "restart",
+  "routing", "runtime", "sandbox", "scaffold", "scanner", "schemas",
+  "scripts", "segment", "session", "setting", "shaders", "sidebar",
+  "signals", "sitemap", "snapshot", "sockets", "sorting", "spinner",
+  "storage", "streams", "strings", "structs", "styling", "subtree",
+  "summary", "surface", "symbols", "synapse", "systemd", "tailwind",
+  "targets", "terminal", "testing", "texture", "threads", "throttle",
+  "timeout", "tooling", "tooltip", "tracker", "traffic", "trigger",
+  "tsconfig", "typedef", "unicode", "unknown", "updates", "upgrade",
+  "utility", "validate", "version", "viewport", "virtual", "visible",
+  "webpack", "website", "websocket", "widgets", "workers", "wrapper",
+];
+
+const HARD_SHORT = [
+  "abyss", "acme", "adze", "apex", "aqua", "arch", "army", "atom", "avid",
+  "axis", "axle", "azur", "balk", "bard", "bask", "bevy", "bias", "bleak",
+  "blip", "bloc", "blur", "boon", "brag", "bred", "brig", "brow", "bulk",
+  "buoy", "burp", "buzz", "byte", "calk", "calm", "cape", "cast", "chasm",
+  "clef", "clog", "clot", "coax", "coif", "cork", "coup", "cozy", "cram",
+  "crib", "crow", "crux", "crypt", "cube", "cuff", "curb", "cyst", "daft",
+  "dank", "daze", "deft", "dewy", "dirge", "dour", "drab", "dreg", "dusk",
+  "dyad", "eddy", "envy", "epic", "etch", "even", "exam", "exit", "expo",
+  "fact", "fawn", "feud", "fiat", "fizz", "flax", "flay", "flea", "flex",
+  "flip", "flux", "foal", "foil", "foul", "fray", "fume", "funk", "fury",
+  "fuse", "fuzz", "gait", "gale", "gawk", "gaze", "gear", "germ", "gild",
+  "gist", "glib", "glob", "glum", "gnat", "gnaw", "goad", "golf", "gong",
+  "gore", "gory", "gout", "gown", "grab", "grad", "gram", "gray", "grew",
+  "grid", "grim", "grin", "grit", "grog", "grub", "gulf", "gull", "gulp",
+  "gush", "gust", "gypsy", "gyro", "hack", "hail", "hale", "half", "hall",
+  "halo", "halt", "hand", "hang", "hard", "hare", "hark", "harm", "harp",
+  "hash", "haste", "haul", "have", "hawk", "haze", "hazy", "head", "heal",
+  "heap", "hear", "heat", "heed", "heel", "heft", "heir", "held", "helm",
+  "help", "hemp", "herb", "herd", "hero", "hewn", "hick", "hide", "high",
+  "hike", "hill", "hilt", "hind", "hint", "hire", "hiss", "hive", "hoax",
+  "hock", "hold", "hole", "holy", "home", "hone", "honk", "hood", "hoof",
+  "hook", "hoop", "hoot", "hope", "horn", "hose", "host", "hour", "howl",
+  "huff", "huge", "hulk", "hull", "hump", "hunk", "hunt", "hurl", "hurt",
+  "hush", "husk", "hymn", "hype", "ibex", "icon", "idea", "idle", "idly",
+  "idol", "iffy", "inch", "info", "inks", "inky", "into", "ions", "iris",
+  "iron", "isle", "itch", "item", "jade", "jail", "jamb", "jape", "jaws",
+  "jazz", "jean", "jeer", "jell", "jerk", "jest", "jibe", "jilt", "jinx",
+  "jive", "jobs", "jock", "join", "joke", "jolt", "jowl", "joys", "judo",
+  "jugs", "jump", "june", "junk", "jury", "just", "jute", "kale", "keel",
+  "keen", "keep", "kelp", "keno", "kept", "kerb", "keys", "khan", "kick",
+  "kids", "kill", "kiln", "kilt", "kind", "king", "kink", "kiss", "kite",
+  "kith", "kits", "kiwi", "knee", "knew", "knit", "knob", "knot", "know",
+  "koan", "kohl", "kudo", "labs", "lace", "lack", "lacy", "lade", "lady",
+  "lair", "lake", "lamb", "lame", "lamp", "land", "lane", "lank", "laps",
+  "lard", "lark", "lash", "lass", "last", "late", "lath", "laud", "lava",
+  "lawn", "laws", "lays", "lazy", "lead", "leaf", "leak", "lean", "leap",
+  "leek", "leer", "left", "legs", "lend", "lens", "lent", "less", "lest",
+  "levy", "lewd", "liar", "lick", "lids", "lied", "lien", "lies", "life",
+  "lift", "like", "lilt", "lily", "limb", "lime", "limn", "limo", "limp",
+  "line", "link", "lint", "lion", "lips", "lisp", "list", "lite", "live",
+  "load", "loaf", "loam", "loan", "lobe", "lobs", "loch", "lock", "loco",
+  "lode", "loft", "loge", "logo", "loin", "lone", "long", "look", "loom",
+  "loon", "loop", "loot", "lope", "lord", "lore", "lorn", "lose", "loss",
+  "lost", "loth", "lots", "loud", "lout", "love", "lows", "luau", "lube",
+  "luck", "luff", "luge", "lugs", "lull", "lump", "lune", "lung", "lure",
+  "lurk", "lush", "lust", "lute", "luxe", "lynx", "lyre", "mace", "mach",
+  "made", "mage", "magi", "maid", "mail", "maim", "main", "make", "male",
+  "mall", "malt", "mama", "mane", "many", "maps", "mare", "mark", "marl",
+  "mars", "mart", "mash", "mask", "mass", "mast", "mate", "math", "mats",
+  "maul", "maze", "mead", "meal", "mean", "meat", "meek", "meet", "meld",
+  "melt", "memo", "mend", "menu", "meow", "mere", "mesa", "mesh", "mess",
+  "meta", "mete", "mewl", "mica", "mice", "midi", "mien", "miff", "mike",
+  "mild", "mile", "milk", "mill", "mime", "mind", "mine", "mini", "mink",
+  "mint", "minx", "mire", "mirk", "miss", "mist", "mite", "mitt", "moan",
+  "moat", "mobs", "mock", "mode", "mods", "mold", "mole", "moll", "molt",
+  "monk", "mono", "mood", "moon", "moor", "moot", "mope", "mops", "more",
+  "morn", "moss", "most", "mote", "moth", "move", "mown", "much", "muck",
+  "muds", "muff", "mugs", "mule", "mull", "mumm", "murk", "muse", "mush",
+  "musk", "must", "mute", "mutt", "myna", "myth", "onyx", "oxide", "pylon",
+  "quark", "quash", "quill", "quirk", "quorum", "sphinx", "syntax", "vortex",
+  "waltz", "zephyr", "zinc", "zircon",
+];
+
+const HARD_MEDIUM = [
+  "abrupt", "abyss", "acumen", "aegis", "affix", "agape", "alibi", "alloy",
+  "aloft", "amaze", "amber", "ambush", "amends", "amethyst", "amuck", "anarch",
+  "anew", "angst", "anklet", "annex", "antic", "anvil", "aorta", "apathy",
+  "apnea", "apron", "aptly", "arbor", "ardor", "arena", "argot", "aroma",
+  "array", "arrow", "arson", "ashen", "askew", "aspen", "assay", "asset",
+  "atone", "attic", "audio", "augur", "aural", "avail", "avert", "avian",
+  "avoid", "await", "awake", "award", "aware", "awash", "awful", "awoke",
+  "axial", "axiom", "azure", "bacon", "badge", "badly", "bagel", "baggy",
+  "baker", "balmy", "banal", "banjo", "barge", "baron", "basal", "basic",
+  "basil", "basin", "basis", "baste", "batch", "bathe", "baton", "batty",
+  "bawdy", "bayou", "beach", "beady", "beard", "beast", "beech", "beefy",
+  "befit", "began", "begat", "beget", "begin", "begun", "being", "belch",
+  "belie", "belle", "belly", "below", "bench", "beret", "berry", "berth",
+  "beset", "betel", "bevel", "bezel", "bible", "bicep", "biddy", "bigot",
+  "bilge", "billy", "binge", "bingo", "biome", "birch", "birth", "bison",
+  "bitty", "black", "blade", "blame", "bland", "blank", "blare", "blast",
+  "blaze", "bleak", "bleat", "bleed", "bleep", "blend", "bless", "blimp",
+  "blind", "blink", "bliss", "blitz", "bloat", "block", "bloke", "blond",
+  "blood", "bloom", "blown", "bluer", "bluff", "blunt", "blurb", "blurt",
+  "blush", "board", "boast", "bobby", "boney", "bongo", "bonus", "booby",
+  "boost", "booth", "booty", "booze", "boozy", "borax", "borne", "bosom",
+  "bossy", "botch", "bough", "boule", "bound", "bowel", "boxer", "brace",
+  "braid", "brain", "brake", "brand", "brash", "brass", "brave", "bravo",
+  "brawl", "brawn", "bread", "break", "breed", "briar", "bribe", "brick",
+  "bride", "brief", "brine", "bring", "brink", "briny", "brisk", "broad",
+  "broil", "broke", "brood", "brook", "broom", "broth", "brown", "brunt",
+  "brush", "brute", "buddy", "budge", "buggy", "bugle", "build", "built",
+  "bulge", "bulky", "bully", "bunch", "bunny", "burly", "burnt", "burst",
+  "bused", "bushy", "butch", "butte", "buxom", "buyer", "bylaw", "cabal",
+  "cabby", "cabin", "cable", "cacao", "cache", "cacti", "caddy", "cadet",
+  "cagey", "cairn", "camel", "cameo", "canal", "candy", "canny", "canoe",
+  "canon", "caper", "caput", "carat", "cargo", "carol", "carry", "carve",
+  "caste", "catch", "cater", "catty", "caulk", "cause", "cavil", "cease",
+  "cedar", "cello", "chafe", "chaff", "chain", "chair", "chalk", "champ",
+  "chant", "chaos", "chard", "charm", "chart", "chase", "chasm", "cheap",
+  "cheat", "check", "cheek", "cheer", "chess", "chest", "chick", "chide",
+  "chief", "child", "chili", "chill", "chime", "china", "chirp", "chock",
+  "choir", "choke", "chord", "chore", "chose", "chuck", "chump", "chunk",
+  "churn", "chute", "cider", "cigar", "cinch", "circa", "civic", "civil",
+  "clack", "claim", "clamp", "clang", "clank", "clash", "clasp", "class",
+  "clean", "clear", "cleat", "cleft", "clerk", "click", "cliff", "climb",
+  "cling", "clink", "cloak", "clock", "clone", "close", "cloth", "cloud",
+  "clout", "clove", "clown", "cluck", "clued", "clump", "clung", "coach",
+  "coast", "cobra", "cocoa", "colon", "color", "comet", "comfy", "comic",
+  "comma", "conch", "condo", "conic", "copse", "coral", "corer", "corny",
+  "couch", "cough", "could", "count", "coupe", "court", "coven", "cover",
+  "covet", "covey", "cower", "coyly", "crack", "craft", "cramp", "crane",
+  "crank", "crash", "crass", "crate", "crave", "crawl", "craze", "crazy",
+  "creak", "cream", "credo", "creed", "creek", "creep", "creme", "crepe",
+  "crept", "cress", "crest", "crick", "cried", "crier", "crime", "crimp",
+  "crisp", "croak", "crock", "crone", "crony", "crook", "cross", "croup",
+  "crowd", "crown", "crude", "cruel", "crumb", "crump", "crush", "crust",
+  "crypt", "cubic", "cumin", "curio", "curly", "curry", "curse", "curve",
+  "curvy", "cutie", "cyber", "cycle", "cynic", "fjord", "glyph", "lymph",
+  "nymph", "pique", "proxy", "quail", "quake", "qualm", "quark", "quart",
+  "quash", "quasi", "queen", "queer", "quell", "query", "quest", "queue",
+  "quick", "quiet", "quill", "quilt", "quirk", "quite", "quota", "quote",
+  "quoth", "rhythm", "sphinx", "syntax", "zephyr", "zesty", "zircon",
+];
+
+const HARD_LONG = [
+  "alchemy", "ambiguity", "anarchy", "anomaly", "aperture", "apocalypse",
+  "archipelago", "asymmetry", "axiom", "azimuth", "bizarre", "blizzard",
+  "cacophony", "catalyst", "chrysalis", "cognizant", "conundrum",
+  "crescendo", "cryptic", "cyclonic", "dazzling", "dichotomy", "dystopia",
+  "eccentric", "echelon", "enigma", "ephemeral", "equinox", "esoteric",
+  "euphoria", "exquisite", "fibonacci", "flamboyant", "frequency",
+  "galvanize", "glyph", "gossamer", "halcyon", "hyperbola", "hypnosis",
+  "ichor", "ignis", "illusion", "impervious", "incognito", "inertia",
+  "infinitum", "intrepid", "iridescent", "juxtapose", "kaleidoscope",
+  "kinetic", "labyrinth", "luminary", "maelstrom", "magnanimous", "mnemonic",
+  "monolith", "myriad", "nebulous", "nocturnal", "oblivion", "obsidian",
+  "odyssey", "omniscient", "onomatopoeia", "oscillate", "oxymoron",
+  "panacea", "paradigm", "paradox", "pendulum", "penumbra", "periphery",
+  "perpetual", "phantom", "phenomenon", "phosphor", "pinnacle", "polymath",
+  "pragmatic", "precarious", "prodigy", "prophecy", "proximity", "quadratic",
+  "quadrant", "quagmire", "quandary", "quantum", "quicksilver", "quintessence",
+  "quixotic", "rhapsody", "ricochet", "serendipity", "silhouette", "soliloquy",
+  "somnambulist", "spectrum", "spherical", "staccato", "stratosphere",
+  "symphony", "synchronicity", "synthesis", "talisman", "tapestry",
+  "telemetry", "tempest", "threshold", "trajectory", "translucent",
+  "turbulence", "ubiquitous", "umbrage", "unanimous", "velocity", "verbatim",
+  "vermilion", "vertigo", "vortex", "wavelength", "whimsical", "whirlwind",
+  "xylophone", "zealotry", "zenithal", "zephyr",
+];
+
 const cleanList = (list: string[]): string[] => {
   const seen = new Set<string>();
   const out: string[] = [];
@@ -297,7 +506,23 @@ const POOLS = {
   long: cleanList(LONG_WORDS),
   turbo: cleanList(TURBO_WORDS),
   shortTurbo: cleanList(SHORT_TURBO_WORDS),
+  codingShort: cleanList(CODING_SHORT),
+  codingMedium: cleanList(CODING_MEDIUM),
+  codingLong: cleanList(CODING_LONG),
+  hardShort: cleanList(HARD_SHORT),
+  hardMedium: cleanList(HARD_MEDIUM),
+  hardLong: cleanList(HARD_LONG),
 };
+
+export function parseCustomWords(raw: string): string[] {
+  const tokens = raw
+    .toLowerCase()
+    .replace(/[^a-z\s]/g, " ")
+    .split(/\s+/)
+    .map((w) => w.trim())
+    .filter((w) => w.length >= 2 && w.length <= 14);
+  return tokens;
+}
 
 function shuffleCopy(items: string[]): string[] {
   const arr = items.slice();
@@ -310,27 +535,45 @@ function shuffleCopy(items: string[]): string[] {
   return arr;
 }
 
+type PoolKey = keyof typeof POOLS;
+
 export class WordDeck {
   private difficulty: DifficultyId;
+  private pack: WordPackId = "standard";
+  private customWords: string[] = [];
+  private customCursor = 0;
   private nextId = 1;
   private drawnCount = 0;
   private recent: string[] = [];
-  private bags: Record<keyof typeof POOLS, string[]> = {
+  private bags: Record<PoolKey, string[]> = {
     launch: [],
     short: [],
     medium: [],
     long: [],
     turbo: [],
     shortTurbo: [],
+    codingShort: [],
+    codingMedium: [],
+    codingLong: [],
+    hardShort: [],
+    hardMedium: [],
+    hardLong: [],
   };
 
-  constructor(difficulty: DifficultyId) {
+  constructor(difficulty: DifficultyId, pack: WordPackId = "standard", customText = "") {
     this.difficulty = difficulty;
-    this.reset(difficulty);
+    this.pack = pack;
+    this.customWords = parseCustomWords(customText);
+    this.reset(difficulty, pack, customText);
   }
 
-  reset(difficulty: DifficultyId): void {
+  reset(difficulty: DifficultyId, pack: WordPackId = this.pack, customText?: string): void {
     this.difficulty = difficulty;
+    this.pack = pack;
+    if (customText !== undefined) {
+      this.customWords = parseCustomWords(customText);
+    }
+    this.customCursor = 0;
     this.drawnCount = 0;
     this.recent = [];
     this.bags = {
@@ -340,10 +583,16 @@ export class WordDeck {
       long: shuffleCopy(POOLS.long),
       turbo: shuffleCopy(POOLS.turbo),
       shortTurbo: shuffleCopy(POOLS.shortTurbo),
+      codingShort: shuffleCopy(POOLS.codingShort),
+      codingMedium: shuffleCopy(POOLS.codingMedium),
+      codingLong: shuffleCopy(POOLS.codingLong),
+      hardShort: shuffleCopy(POOLS.hardShort),
+      hardMedium: shuffleCopy(POOLS.hardMedium),
+      hardLong: shuffleCopy(POOLS.hardLong),
     };
   }
 
-  private drawFrom(pool: keyof typeof POOLS): string {
+  private drawFrom(pool: PoolKey): string {
     for (let attempt = 0; attempt < 12; attempt++) {
       if (this.bags[pool].length === 0) {
         this.bags[pool] = shuffleCopy(POOLS[pool]);
@@ -362,11 +611,25 @@ export class WordDeck {
     this.drawnCount += 1;
     const cfg = DIFFICULTIES[this.difficulty];
 
-    // Snappy launch word for exhilarating off-the-line sprint
-    if (this.drawnCount === 1) {
+    // Custom text streams in exact order so players can practice real paragraphs
+    if (this.pack === "custom" && this.customWords.length > 0) {
+      const word = this.customWords[this.customCursor % this.customWords.length];
+      this.customCursor += 1;
+      const isTurbo = this.drawnCount > 1 && this.drawnCount % cfg.turboEvery === 0;
       return {
         id: this.nextId++,
-        text: this.drawFrom("launch"),
+        text: word,
+        isTurbo,
+      };
+    }
+
+    // Snappy launch word for exhilarating off-the-line sprint
+    if (this.drawnCount === 1) {
+      const launchPool: PoolKey =
+        this.pack === "coding" ? "codingShort" : this.pack === "hard" ? "hardShort" : "launch";
+      return {
+        id: this.nextId++,
+        text: this.drawFrom(launchPool),
         isTurbo: false,
       };
     }
@@ -381,13 +644,20 @@ export class WordDeck {
     }
 
     const r = Math.random();
-    let pool: "short" | "medium" | "long" = "medium";
+    let tier: "short" | "medium" | "long" = "medium";
     if (r < cfg.wordMix.short) {
-      pool = "short";
+      tier = "short";
     } else if (r < cfg.wordMix.short + cfg.wordMix.medium) {
-      pool = "medium";
+      tier = "medium";
     } else {
-      pool = "long";
+      tier = "long";
+    }
+
+    let pool: PoolKey = tier;
+    if (this.pack === "coding") {
+      pool = tier === "short" ? "codingShort" : tier === "medium" ? "codingMedium" : "codingLong";
+    } else if (this.pack === "hard") {
+      pool = tier === "short" ? "hardShort" : tier === "medium" ? "hardMedium" : "hardLong";
     }
 
     return {

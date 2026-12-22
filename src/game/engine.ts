@@ -37,12 +37,17 @@ import type {
   GameAudioEvent,
   GameMode,
   GamePhase,
+  GhostRun,
+  GhostSample,
   HudSnapshot,
   OnlineRacer,
   Particle,
   RacerState,
   SkidMark,
+  TrackThemeId,
+  WeakKeyStat,
   WordEntry,
+  WordPackId,
 } from "./types";
 import type { RacerNetState } from "../net/protocol";
 import { WordDeck } from "./words";
@@ -83,6 +88,12 @@ export class TypingRaceEngine {
   draftTarget: RacerState | null = null;
   draftIntensity = 0; // smooth 0..1
   playerLivery: CarLivery;
+  trackTheme: TrackThemeId = "sunset";
+  wordPack: WordPackId = "standard";
+  customText = "";
+  ghostEnabled = true;
+  ghostRun: GhostRun | null = null;
+  ghostX: number | null = null;
   /** Human peers currently linked into this race (empty for solo play). */
   onlineRacers: OnlineRacer[] = [];
 
@@ -91,6 +102,9 @@ export class TypingRaceEngine {
   private charIndex = 0;
   private currentWordHadMistake = false;
   private lastCompleted: CompletedWordEcho | null = null;
+  private mistakeKeys: Record<string, number> = {};
+  private ghostSamples: GhostSample[] = [];
+  private ghostSampleAccum = 0;
 
   private countdownTimer = 0;
   private countdownStep = 3;
@@ -149,10 +163,47 @@ export class TypingRaceEngine {
     this.mode = mode;
     this.difficulty = difficulty;
     if (this.phase === "start") {
-      this.deck.reset(difficulty);
+      this.deck.reset(difficulty, this.wordPack, this.customText);
       this.refillWords();
       this.emitHud();
     }
+  }
+
+  setWordPack(pack: WordPackId, customText: string): void {
+    this.wordPack = pack;
+    this.customText = customText;
+    if (this.phase === "start") {
+      this.deck.reset(this.difficulty, pack, customText);
+      this.refillWords();
+      this.emitHud();
+    }
+  }
+
+  setTrackTheme(theme: TrackThemeId): void {
+    this.trackTheme = theme;
+  }
+
+  setGhostConfig(enabled: boolean, ghost: GhostRun | null): void {
+    this.ghostEnabled = enabled;
+    this.ghostRun = ghost;
+    if (this.phase !== "racing") {
+      this.ghostX = null;
+    }
+  }
+
+  getRecordedGhost(): GhostRun | null {
+    if (this.onlineRacers.length > 0 || this.ghostSamples.length < 2) return null;
+    const player = this.getPlayer();
+    return {
+      mode: this.mode,
+      difficulty: this.difficulty,
+      wpm: Math.round(this.smoothedWpm),
+      score: this.score,
+      timeSeconds: Number(this.elapsedTime.toFixed(2)),
+      distanceMeters: Math.max(0, Math.round(player.x)),
+      samples: this.ghostSamples.slice(),
+      createdAt: Date.now(),
+    };
   }
 
   getPlayer(): RacerState {
@@ -292,8 +343,9 @@ export class TypingRaceEngine {
     this.particles = [];
     this.skidMarks = [];
     this.callouts = [];
-    this.deck.reset(this.difficulty);
+    this.deck.reset(this.difficulty, this.wordPack, this.customText);
     this.refillWords();
+    this.ghostX = null;
     this.cameraX = this.getPlayer().x;
     this.cameraLead = 12;
     this.cameraZoomPulse = 0;
@@ -334,8 +386,13 @@ export class TypingRaceEngine {
     this.callouts = [];
     this.aheadOfIds.clear();
 
-    this.deck.reset(this.difficulty);
+    this.deck.reset(this.difficulty, this.wordPack, this.customText);
     this.refillWords();
+
+    this.mistakeKeys = {};
+    this.ghostSamples = [{ t: 0, x: 0 }];
+    this.ghostSampleAccum = 0;
+    this.ghostX = null;
 
     this.countdownStep = 3;
     this.countdownTimer = COUNTDOWN_BEAT_SECONDS;
@@ -514,6 +571,9 @@ export class TypingRaceEngine {
 
     // Typo handling: crisp instant recoil without locking player into Backspace
     this.mistakes += 1;
+    if (expected) {
+      this.mistakeKeys[expected] = (this.mistakeKeys[expected] ?? 0) + 1;
+    }
     this.streak = 0;
     this.multiplier = 1;
     this.currentWordHadMistake = true;
@@ -854,6 +914,21 @@ export class TypingRaceEngine {
     const prevPlayerX = player.x;
     player.x += player.vx * dt;
     player.displayVx += (player.vx - player.displayVx) * Math.min(1, dt * 9);
+
+    // Record solo ghost timeline & update active PB ghost position
+    this.ghostSampleAccum += dt;
+    if (this.ghostSampleAccum >= 0.25) {
+      this.ghostSampleAccum = 0;
+      this.ghostSamples.push({
+        t: Number(this.elapsedTime.toFixed(2)),
+        x: Number(player.x.toFixed(2)),
+      });
+    }
+    if (this.ghostEnabled && this.ghostRun && this.onlineRacers.length === 0) {
+      this.ghostX = this.sampleGhostX(this.elapsedTime, this.ghostRun.samples);
+    } else {
+      this.ghostX = null;
+    }
     player.bobPhase += dt * (8 + player.displayVx * 0.55);
     player.pitch *= Math.exp(-8.5 * dt);
     const targetExhaust = this.nitroActive
@@ -1079,6 +1154,10 @@ export class TypingRaceEngine {
     this.nitroActive = false;
     player.finished = true;
     player.finishTime = this.elapsedTime;
+    this.ghostSamples.push({
+      t: Number(this.elapsedTime.toFixed(2)),
+      x: Number(player.x.toFixed(2)),
+    });
     this.finishBannerFlash = 1.0;
 
     if (this.elapsedTime > 0 && this.correctChars > 0) {
@@ -1399,6 +1478,33 @@ export class TypingRaceEngine {
     return idx >= 0 ? idx + 1 : 1;
   }
 
+  private sampleGhostX(t: number, samples: GhostSample[]): number | null {
+    if (samples.length === 0) return null;
+    if (t <= samples[0].t) return samples[0].x;
+    const last = samples[samples.length - 1];
+    if (t >= last.t) return last.x;
+
+    let lo = 0;
+    let hi = samples.length - 1;
+    while (lo + 1 < hi) {
+      const mid = (lo + hi) >> 1;
+      if (samples[mid].t <= t) lo = mid;
+      else hi = mid;
+    }
+    const a = samples[lo];
+    const b = samples[hi];
+    const span = Math.max(0.001, b.t - a.t);
+    const frac = (t - a.t) / span;
+    return a.x + (b.x - a.x) * frac;
+  }
+
+  private getTopWeakKeys(): WeakKeyStat[] {
+    return Object.entries(this.mistakeKeys)
+      .map(([key, count]) => ({ key: key.toUpperCase(), count }))
+      .sort((a, b) => b.count - a.count || a.key.localeCompare(b.key))
+      .slice(0, 4);
+  }
+
   buildSnapshot(): HudSnapshot {
     const player = this.getPlayer();
     const cfg = DIFFICULTIES[this.difficulty];
@@ -1406,6 +1512,10 @@ export class TypingRaceEngine {
     const accuracy = totalTyped > 0 ? Math.round((this.correctChars / totalTyped) * 100) : 100;
     const sorted = this.getSortedStandings();
     const placement = sorted.findIndex((r) => r.isPlayer) + 1;
+    const ghostDeltaMeters =
+      this.ghostX !== null && (this.phase === "racing" || this.phase === "finished")
+        ? Math.round(player.x - this.ghostX)
+        : null;
 
     return {
       phase: this.phase,
@@ -1448,6 +1558,12 @@ export class TypingRaceEngine {
       timeRemaining: this.timeRemaining,
       finishBonus: this.finishBonus,
       accuracyBonus: this.accuracyBonus,
+      ghostDeltaMeters,
+      ghostWpm:
+        this.ghostEnabled && this.ghostRun && this.onlineRacers.length === 0
+          ? this.ghostRun.wpm
+          : null,
+      weakKeys: this.getTopWeakKeys(),
       typoSeq: this.typoSeq,
       wordSeq: this.wordSeq,
       comboSeq: this.comboSeq,

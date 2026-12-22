@@ -9,6 +9,7 @@ import { PauseOverlay } from "./components/PauseOverlay";
 import { ResultsOverlay } from "./components/ResultsOverlay";
 import { StartOverlay } from "./components/StartOverlay";
 import { TouchKeyboard } from "./components/TouchKeyboard";
+import { TrackConfigModal } from "./components/TrackConfigModal";
 import { TypingDeck } from "./components/TypingDeck";
 import { RaceAudio } from "./game/audio";
 import { HomeMusic, USER_TRACK_CREDIT } from "./game/music";
@@ -16,16 +17,28 @@ import { getCarById } from "./game/constants";
 import { TypingRaceEngine } from "./game/engine";
 import { RaceRenderer } from "./game/renderer";
 import {
+  clearGhostRuns,
   clearPlayerHighScores,
   getBestScoreFor,
+  loadGhostRun,
   loadHighScores,
   loadPrefs,
   renameHighScore,
   sanitizeDriverName,
+  saveGhostIfBetter,
   saveHighScore,
   savePrefs,
 } from "./game/storage";
-import type { DifficultyId, GameMode, HighScoreEntry, HudSnapshot, OnlineRacer } from "./game/types";
+import type {
+  DifficultyId,
+  GameMode,
+  GhostRun,
+  HighScoreEntry,
+  HudSnapshot,
+  OnlineRacer,
+  TrackThemeId,
+  WordPackId,
+} from "./game/types";
 import { REMOTE_LANES, isValidRoomCode, normalizeRoomCode, randomClientId } from "./net/protocol";
 import { MultiplayerSession, type SessionSnapshot } from "./net/session";
 import type { TransportKind } from "./net/transport";
@@ -87,6 +100,13 @@ export function App() {
   const [difficulty, setDifficulty] = useState<DifficultyId>(initialPrefs.difficulty);
   const [driverName, setDriverName] = useState<string>(initialPrefs.name);
   const [carId, setCarId] = useState<string>(initialPrefs.carId);
+  const [wordPack, setWordPack] = useState<WordPackId>(initialPrefs.wordPack);
+  const [customText, setCustomText] = useState<string>(initialPrefs.customText);
+  const [trackTheme, setTrackTheme] = useState<TrackThemeId>(initialPrefs.trackTheme);
+  const [ghostEnabled, setGhostEnabled] = useState<boolean>(initialPrefs.ghostEnabled);
+  const [activeGhost, setActiveGhost] = useState<GhostRun | null>(() =>
+    loadGhostRun(initialPrefs.mode, initialPrefs.difficulty)
+  );
   const [muted, setMuted] = useState<boolean>(initialPrefs.muted);
   const [highScores, setHighScores] = useState<HighScoreEntry[]>(() => loadHighScores());
   const [showScores, setShowScores] = useState(false);
@@ -99,6 +119,7 @@ export function App() {
   const [net, setNet] = useState<SessionSnapshot | null>(null);
   const [showOnline, setShowOnline] = useState(false);
   const [showGarage, setShowGarage] = useState(false);
+  const [showTrackConfig, setShowTrackConfig] = useState(false);
   const [booting, setBooting] = useState(true);
   const [bootProgress, setBootProgress] = useState(0);
   const [bootLeaving, setBootLeaving] = useState(false);
@@ -120,7 +141,18 @@ export function App() {
   const showScoresRef = useRef(showScores);
   const showOnlineRef = useRef(showOnline);
   const showGarageRef = useRef(showGarage);
-  const prefsRef = useRef({ mode, difficulty, driverName, muted, carId });
+  const showTrackConfigRef = useRef(showTrackConfig);
+  const prefsRef = useRef({
+    mode,
+    difficulty,
+    driverName,
+    muted,
+    carId,
+    wordPack,
+    customText,
+    trackTheme,
+    ghostEnabled,
+  });
   const clientIdRef = useRef(randomClientId());
   const sessionRef = useRef<MultiplayerSession | null>(null);
   const netRef = useRef<SessionSnapshot | null>(null);
@@ -129,7 +161,18 @@ export function App() {
   showScoresRef.current = showScores;
   showOnlineRef.current = showOnline;
   showGarageRef.current = showGarage;
-  prefsRef.current = { mode, difficulty, driverName, muted, carId };
+  showTrackConfigRef.current = showTrackConfig;
+  prefsRef.current = {
+    mode,
+    difficulty,
+    driverName,
+    muted,
+    carId,
+    wordPack,
+    customText,
+    trackTheme,
+    ghostEnabled,
+  };
 
   // Persist user preferences cleanly
   const persistPrefs = useCallback(
@@ -140,6 +183,10 @@ export function App() {
         name: string;
         muted: boolean;
         carId: string;
+        wordPack: WordPackId;
+        customText: string;
+        trackTheme: TrackThemeId;
+        ghostEnabled: boolean;
       }>
     ) => {
       const cur = prefsRef.current;
@@ -149,6 +196,10 @@ export function App() {
         name: patch.name ?? cur.driverName,
         muted: patch.muted ?? cur.muted,
         carId: patch.carId ?? cur.carId,
+        wordPack: patch.wordPack ?? cur.wordPack,
+        customText: patch.customText ?? cur.customText,
+        trackTheme: patch.trackTheme ?? cur.trackTheme,
+        ghostEnabled: patch.ghostEnabled ?? cur.ghostEnabled,
       });
     },
     []
@@ -199,9 +250,22 @@ export function App() {
           setLastSavedId(null);
           setIsNewRecord(false);
         }
+
+        const recorded = engineRef.current?.getRecordedGhost();
+        if (recorded) {
+          const ghostRes = saveGhostIfBetter(recorded);
+          setActiveGhost(ghostRes.ghost);
+          engineRef.current?.setGhostConfig(prefsRef.current.ghostEnabled, ghostRes.ghost);
+        }
       },
     });
     engine.setPlayerCar(initialPrefs.carId);
+    engine.setWordPack(initialPrefs.wordPack, initialPrefs.customText);
+    engine.setTrackTheme(initialPrefs.trackTheme);
+    engine.setGhostConfig(
+      initialPrefs.ghostEnabled,
+      loadGhostRun(initialPrefs.mode, initialPrefs.difficulty)
+    );
     engineRef.current = engine;
 
     const session = new MultiplayerSession(
@@ -495,6 +559,7 @@ export function App() {
   const handleStart = useCallback(() => {
     audioRef.current?.unlock();
     setShowGarage(false);
+    setShowTrackConfig(false);
     setShowScores(false);
     setIsNewRecord(false);
     setLastSavedId(null);
@@ -516,6 +581,7 @@ export function App() {
   const handleRestart = useCallback(() => {
     audioRef.current?.unlock();
     setShowGarage(false);
+    setShowTrackConfig(false);
     setShowScores(false);
     setIsNewRecord(false);
     setLastSavedId(null);
@@ -549,6 +615,11 @@ export function App() {
   const handleOpenGarage = useCallback(() => {
     audioRef.current?.unlock();
     setShowGarage(true);
+  }, []);
+
+  const handleOpenTrackConfig = useCallback(() => {
+    audioRef.current?.unlock();
+    setShowTrackConfig(true);
   }, []);
 
   const handleCreateRoom = useCallback((kind: TransportKind) => {
@@ -595,6 +666,9 @@ export function App() {
       audioRef.current?.unlock();
       setMode(nextMode);
       persistPrefs({ mode: nextMode });
+      const nextGhost = loadGhostRun(nextMode, prefsRef.current.difficulty);
+      setActiveGhost(nextGhost);
+      engineRef.current?.setGhostConfig(prefsRef.current.ghostEnabled, nextGhost);
       engineRef.current?.setConfig(nextMode, prefsRef.current.difficulty);
     },
     [persistPrefs]
@@ -605,10 +679,59 @@ export function App() {
       audioRef.current?.unlock();
       setDifficulty(nextDifficulty);
       persistPrefs({ difficulty: nextDifficulty });
+      const nextGhost = loadGhostRun(prefsRef.current.mode, nextDifficulty);
+      setActiveGhost(nextGhost);
+      engineRef.current?.setGhostConfig(prefsRef.current.ghostEnabled, nextGhost);
       engineRef.current?.setConfig(prefsRef.current.mode, nextDifficulty);
     },
     [persistPrefs]
   );
+
+  const handleSelectWordPack = useCallback(
+    (nextPack: WordPackId) => {
+      audioRef.current?.unlock();
+      setWordPack(nextPack);
+      persistPrefs({ wordPack: nextPack });
+      engineRef.current?.setWordPack(nextPack, prefsRef.current.customText);
+    },
+    [persistPrefs]
+  );
+
+  const handleCustomTextChange = useCallback(
+    (nextText: string) => {
+      setCustomText(nextText);
+      persistPrefs({ customText: nextText });
+      engineRef.current?.setWordPack(prefsRef.current.wordPack, nextText);
+    },
+    [persistPrefs]
+  );
+
+  const handleSelectTrackTheme = useCallback(
+    (nextTheme: TrackThemeId) => {
+      audioRef.current?.unlock();
+      setTrackTheme(nextTheme);
+      persistPrefs({ trackTheme: nextTheme });
+      engineRef.current?.setTrackTheme(nextTheme);
+    },
+    [persistPrefs]
+  );
+
+  const handleToggleGhost = useCallback(() => {
+    audioRef.current?.unlock();
+    setGhostEnabled((prev) => {
+      const next = !prev;
+      persistPrefs({ ghostEnabled: next });
+      const ghost = loadGhostRun(prefsRef.current.mode, prefsRef.current.difficulty);
+      engineRef.current?.setGhostConfig(next, ghost);
+      return next;
+    });
+  }, [persistPrefs]);
+
+  const handleClearGhosts = useCallback(() => {
+    clearGhostRuns();
+    setActiveGhost(null);
+    engineRef.current?.setGhostConfig(prefsRef.current.ghostEnabled, null);
+  }, []);
 
   const handleSelectCar = useCallback(
     (nextCarId: string) => {
@@ -673,13 +796,16 @@ export function App() {
       const isEditingInput =
         target?.tagName === "INPUT" || target?.tagName === "TEXTAREA" || target?.isContentEditable;
       if (isEditingInput) return;
-      if (showOnlineRef.current || showGarageRef.current) return;
 
       const engine = engineRef.current;
       if (!engine) return;
 
       if (e.key === "Escape") {
         e.preventDefault();
+        if (showTrackConfigRef.current) {
+          setShowTrackConfig(false);
+          return;
+        }
         if (showGarageRef.current) {
           setShowGarage(false);
           return;
@@ -697,6 +823,8 @@ export function App() {
         }
         return;
       }
+
+      if (showOnlineRef.current || showGarageRef.current || showTrackConfigRef.current) return;
 
       if (showScoresRef.current) return;
 
@@ -786,6 +914,9 @@ export function App() {
             bestScore={bestScore}
             driverName={driverName}
             carId={carId}
+            wordPack={wordPack}
+            trackTheme={trackTheme}
+            ghostEnabled={ghostEnabled}
             muted={muted}
             networkOnline={networkOnline}
             onlinePhase={net?.phase ?? "idle"}
@@ -795,6 +926,7 @@ export function App() {
             onlineRoomCode={net?.roomCode ?? ""}
             onOpenOnline={handleOpenOnline}
             onOpenGarage={handleOpenGarage}
+            onOpenTrackConfig={handleOpenTrackConfig}
             onDriverNameChange={handleDriverNameChange}
             onSelectMode={handleSelectMode}
             onSelectDifficulty={handleSelectDifficulty}
@@ -892,6 +1024,25 @@ export function App() {
           carId={carId}
           onSelectCar={handleSelectCar}
           onClose={() => setShowGarage(false)}
+        />
+      )}
+
+      {/* Track Theme, Word Pack & Ghost Settings */}
+      {showTrackConfig && (
+        <TrackConfigModal
+          mode={mode}
+          difficulty={difficulty}
+          wordPack={wordPack}
+          customText={customText}
+          trackTheme={trackTheme}
+          ghostEnabled={ghostEnabled}
+          activeGhost={activeGhost}
+          onSelectWordPack={handleSelectWordPack}
+          onCustomTextChange={handleCustomTextChange}
+          onSelectTrackTheme={handleSelectTrackTheme}
+          onToggleGhost={handleToggleGhost}
+          onClearGhosts={handleClearGhosts}
+          onClose={() => setShowTrackConfig(false)}
         />
       )}
 

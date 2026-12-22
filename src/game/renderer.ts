@@ -1,6 +1,110 @@
 import { DIFFICULTIES, PLAYER_LANE } from "./constants";
 import type { TypingRaceEngine } from "./engine";
-import type { Particle, RacerState } from "./types";
+import type { Particle, RacerState, TrackThemeId } from "./types";
+
+interface ThemePalette {
+  sky: [string, string, string, string, string];
+  sunHaloInner: string;
+  sunHaloMid: string;
+  sunStops: [string, string, string];
+  sunBand: string;
+  cloud: string;
+  ridgeFar: string;
+  ridgeNear: string;
+  bay: [string, string, string];
+  bayShimmer: string;
+  apronTop: string;
+  apronBottom: string;
+  railHighlight: string;
+  lampCore: string;
+  lampMid: string;
+  roadSheenTop: string;
+  roadSheenMid: string;
+  laneGlowRgb: string;
+  kerbA: string;
+  kerbB: string;
+  lowerApronTop: string;
+  lowerApronBottom: string;
+  pegColor: string;
+}
+
+const THEME_PALETTES: Record<TrackThemeId, ThemePalette> = {
+  sunset: {
+    sky: ["#151933", "#35224B", "#9B3D4E", "#E86A42", "#FFC677"],
+    sunHaloInner: "rgba(255, 224, 150, 0.56)",
+    sunHaloMid: "rgba(255, 134, 71, 0.22)",
+    sunStops: ["#FFF6D1", "#FFB85C", "#F25C43"],
+    sunBand: "rgba(180, 62, 68, 0.42)",
+    cloud: "255, 210, 168",
+    ridgeFar: "#3B2649",
+    ridgeNear: "#261C38",
+    bay: ["#512D4E", "#8E4250", "#C96A50"],
+    bayShimmer: "rgba(255, 224, 152, 0.55)",
+    apronTop: "#3A3238",
+    apronBottom: "#2B2830",
+    railHighlight: "rgba(255, 214, 153, 0.48)",
+    lampCore: "rgba(255, 232, 168, 0.92)",
+    lampMid: "rgba(255, 176, 86, 0.28)",
+    roadSheenTop: "rgba(255, 158, 100, 0.11)",
+    roadSheenMid: "rgba(255, 140, 90, 0.02)",
+    laneGlowRgb: "255, 130, 67",
+    kerbA: "#E63946",
+    kerbB: "#F7F3E8",
+    lowerApronTop: "#242834",
+    lowerApronBottom: "#12151C",
+    pegColor: "rgba(255, 190, 11, 0.35)",
+  },
+  noir: {
+    sky: ["#030303", "#0D0D0D", "#1E1E1E", "#383838", "#6B6B6B"],
+    sunHaloInner: "rgba(255, 255, 255, 0.42)",
+    sunHaloMid: "rgba(210, 210, 210, 0.14)",
+    sunStops: ["#FFFFFF", "#D4D4D4", "#737373"],
+    sunBand: "rgba(18, 18, 18, 0.48)",
+    cloud: "225, 225, 225",
+    ridgeFar: "#1A1A1A",
+    ridgeNear: "#0E0E0E",
+    bay: ["#161616", "#2B2B2B", "#484848"],
+    bayShimmer: "rgba(255, 255, 255, 0.48)",
+    apronTop: "#1C1C1C",
+    apronBottom: "#101010",
+    railHighlight: "rgba(255, 255, 255, 0.45)",
+    lampCore: "rgba(255, 255, 255, 0.95)",
+    lampMid: "rgba(220, 220, 220, 0.28)",
+    roadSheenTop: "rgba(255, 255, 255, 0.08)",
+    roadSheenMid: "rgba(255, 255, 255, 0.015)",
+    laneGlowRgb: "255, 255, 255",
+    kerbA: "#111111",
+    kerbB: "#F5F5F5",
+    lowerApronTop: "#141414",
+    lowerApronBottom: "#000000",
+    pegColor: "rgba(255, 255, 255, 0.35)",
+  },
+  neon: {
+    sky: ["#060818", "#16113A", "#3B155F", "#0E7490", "#22D3EE"],
+    sunHaloInner: "rgba(34, 211, 238, 0.52)",
+    sunHaloMid: "rgba(168, 85, 247, 0.25)",
+    sunStops: ["#ECFEFF", "#67E8F9", "#A855F7"],
+    sunBand: "rgba(15, 23, 42, 0.52)",
+    cloud: "165, 243, 252",
+    ridgeFar: "#1E1B4B",
+    ridgeNear: "#110F2E",
+    bay: ["#1E1B4B", "#4C1D95", "#0891B2"],
+    bayShimmer: "rgba(103, 232, 249, 0.58)",
+    apronTop: "#1B1A33",
+    apronBottom: "#111224",
+    railHighlight: "rgba(34, 211, 238, 0.52)",
+    lampCore: "rgba(165, 243, 252, 0.95)",
+    lampMid: "rgba(56, 189, 248, 0.3)",
+    roadSheenTop: "rgba(34, 211, 238, 0.11)",
+    roadSheenMid: "rgba(168, 85, 247, 0.03)",
+    laneGlowRgb: "34, 211, 238",
+    kerbA: "#0891B2",
+    kerbB: "#ECFEFF",
+    lowerApronTop: "#11152B",
+    lowerApronBottom: "#070914",
+    pegColor: "rgba(34, 211, 238, 0.42)",
+  },
+};
 
 // Stable racing numbers for the CPU grid, chosen by lane so a rival keeps its
 // identity for the whole race (and season).
@@ -149,6 +253,7 @@ export class RaceRenderer {
     if (width <= 0 || height <= 0) return;
 
     const m = this.computeMetrics(width, height, engine);
+    const palette = THEME_PALETTES[engine.trackTheme] ?? THEME_PALETTES.sunset;
     const scrollX = engine.cameraX;
     const player = engine.getPlayer();
 
@@ -162,17 +267,22 @@ export class RaceRenderer {
       ctx.translate(-width / 2, -height / 2);
     }
 
-    this.drawSkyAndSun(ctx, m, engine);
-    this.drawClouds(ctx, m, scrollX, engine.worldTime);
-    this.drawMountainsAndBay(ctx, m, scrollX, engine.worldTime);
-    this.drawTracksideFurniture(ctx, m, scrollX, engine.worldTime);
-    this.drawRoadSurface(ctx, m, scrollX, engine);
+    this.drawSkyAndSun(ctx, m, engine, palette);
+    this.drawClouds(ctx, m, scrollX, engine.worldTime, palette);
+    this.drawMountainsAndBay(ctx, m, scrollX, engine.worldTime, palette);
+    this.drawTracksideFurniture(ctx, m, scrollX, engine.worldTime, palette);
+    this.drawRoadSurface(ctx, m, scrollX, engine, palette);
     this.drawStartAndMilestones(ctx, m, engine, "ground");
     this.drawSkidMarks(ctx, m, engine);
     this.drawSlipstreamRibbon(ctx, m, engine, player);
 
     // Draw ground-level particles (rings, smoke)
     this.drawParticlesByLayer(ctx, m, engine, "under");
+
+    // Draw Personal Best ghost car behind live cars on the player's lane
+    if (engine.phase === "racing" && engine.ghostX !== null) {
+      this.drawGhostCar(ctx, m, engine, engine.ghostX);
+    }
 
     // Draw GT cars ordered cleanly top lane to bottom lane for natural slight perspective overlap
     const ordered = engine.racers.slice().sort((a, b) => a.lane - b.lane);
@@ -187,7 +297,7 @@ export class RaceRenderer {
     this.drawStartAndMilestones(ctx, m, engine, "overhead");
 
     // Lower trackside shoulder
-    this.drawLowerApron(ctx, m, scrollX);
+    this.drawLowerApron(ctx, m, scrollX, palette);
 
     // Rising world-space telemetry popups
     this.drawCallouts(ctx, m, engine);
@@ -203,15 +313,16 @@ export class RaceRenderer {
   private drawSkyAndSun(
     ctx: CanvasRenderingContext2D,
     m: TrackMetrics,
-    engine: TypingRaceEngine
+    engine: TypingRaceEngine,
+    palette: ThemePalette
   ): void {
     const skyH = m.skyBottom + 4;
     const grad = ctx.createLinearGradient(0, 0, 0, skyH);
-    grad.addColorStop(0, "#151933");
-    grad.addColorStop(0.32, "#35224B");
-    grad.addColorStop(0.62, "#9B3D4E");
-    grad.addColorStop(0.86, "#E86A42");
-    grad.addColorStop(1, "#FFC677");
+    grad.addColorStop(0, palette.sky[0]);
+    grad.addColorStop(0.32, palette.sky[1]);
+    grad.addColorStop(0.62, palette.sky[2]);
+    grad.addColorStop(0.86, palette.sky[3]);
+    grad.addColorStop(1, palette.sky[4]);
     ctx.fillStyle = grad;
     ctx.fillRect(0, 0, m.width, skyH);
 
@@ -225,15 +336,15 @@ export class RaceRenderer {
       ctx.fillRect(0, 0, m.width, skyH);
     }
 
-    // Warm sunset sun resting near the Riviera horizon
+    // Sun / moon disc resting near the horizon
     const sunX = m.width * (m.compact ? 0.72 : 0.74);
     const sunRadius = Math.max(28, Math.min(68, m.skyBottom * 0.34));
     const sunY = m.skyBottom * 0.74;
 
     const halo = ctx.createRadialGradient(sunX, sunY, sunRadius * 0.2, sunX, sunY, sunRadius * 3.4);
-    halo.addColorStop(0, "rgba(255, 224, 150, 0.56)");
-    halo.addColorStop(0.4, "rgba(255, 134, 71, 0.22)");
-    halo.addColorStop(1, "rgba(255, 100, 60, 0)");
+    halo.addColorStop(0, palette.sunHaloInner);
+    halo.addColorStop(0.4, palette.sunHaloMid);
+    halo.addColorStop(1, "rgba(0, 0, 0, 0)");
     ctx.fillStyle = halo;
     ctx.beginPath();
     ctx.arc(sunX, sunY, sunRadius * 3.4, 0, Math.PI * 2);
@@ -245,14 +356,14 @@ export class RaceRenderer {
     ctx.clip();
 
     const sunGrad = ctx.createLinearGradient(0, sunY - sunRadius, 0, sunY + sunRadius);
-    sunGrad.addColorStop(0, "#FFF6D1");
-    sunGrad.addColorStop(0.55, "#FFB85C");
-    sunGrad.addColorStop(1, "#F25C43");
+    sunGrad.addColorStop(0, palette.sunStops[0]);
+    sunGrad.addColorStop(0.55, palette.sunStops[1]);
+    sunGrad.addColorStop(1, palette.sunStops[2]);
     ctx.fillStyle = sunGrad;
     ctx.fillRect(sunX - sunRadius, sunY - sunRadius, sunRadius * 2, sunRadius * 2);
 
-    // Crisp sunset haze bands slicing across lower half of sun disc
-    ctx.fillStyle = "rgba(180, 62, 68, 0.42)";
+    // Crisp horizon haze bands slicing across lower half of disc
+    ctx.fillStyle = palette.sunBand;
     const bandOffsets = [0.22, 0.41, 0.57, 0.71, 0.83];
     bandOffsets.forEach((ratio, idx) => {
       const by = sunY + sunRadius * ratio;
@@ -266,7 +377,8 @@ export class RaceRenderer {
     ctx: CanvasRenderingContext2D,
     m: TrackMetrics,
     scrollX: number,
-    worldTime: number
+    worldTime: number,
+    palette: ThemePalette
   ): void {
     const span = m.width + 360;
     const drift = scrollX * 0.35 + worldTime * 5.5;
@@ -280,7 +392,7 @@ export class RaceRenderer {
     for (const c of clouds) {
       const x = (((c.ox - drift) % span) + span) % span - 200;
       const y = m.skyBottom * c.y;
-      ctx.fillStyle = `rgba(255, 210, 168, ${c.a})`;
+      ctx.fillStyle = `rgba(${palette.cloud}, ${c.a})`;
       this.roundRect(ctx, x, y, c.w, c.h, c.h / 2);
       ctx.fill();
       this.roundRect(ctx, x + c.w * 0.18, y - c.h * 0.55, c.w * 0.54, c.h * 0.85, c.h / 2);
@@ -292,12 +404,13 @@ export class RaceRenderer {
     ctx: CanvasRenderingContext2D,
     m: TrackMetrics,
     scrollX: number,
-    worldTime: number
+    worldTime: number,
+    palette: ThemePalette
   ): void {
     const horizonY = m.skyBottom - Math.max(14, m.skyBottom * 0.16);
 
-    // Distant indigo coastal ridge
-    ctx.fillStyle = "#3B2649";
+    // Distant ridge
+    ctx.fillStyle = palette.ridgeFar;
     ctx.beginPath();
     ctx.moveTo(0, horizonY + 2);
     const farStep = 56;
@@ -316,8 +429,8 @@ export class RaceRenderer {
     ctx.closePath();
     ctx.fill();
 
-    // Closer dusky headland silhouettes
-    ctx.fillStyle = "#261C38";
+    // Closer headland silhouettes
+    ctx.fillStyle = palette.ridgeNear;
     ctx.beginPath();
     ctx.moveTo(0, horizonY + 2);
     const midStep = 42;
@@ -336,19 +449,19 @@ export class RaceRenderer {
     ctx.closePath();
     ctx.fill();
 
-    // Riviera bay sunset water strip between ridge and circuit apron
+    // Bay water strip between ridge and circuit apron
     const bayH = Math.max(8, m.skyBottom - horizonY - 12);
     if (bayH > 4) {
       const bayGrad = ctx.createLinearGradient(0, horizonY, 0, horizonY + bayH);
-      bayGrad.addColorStop(0, "#512D4E");
-      bayGrad.addColorStop(0.55, "#8E4250");
-      bayGrad.addColorStop(1, "#C96A50");
+      bayGrad.addColorStop(0, palette.bay[0]);
+      bayGrad.addColorStop(0.55, palette.bay[1]);
+      bayGrad.addColorStop(1, palette.bay[2]);
       ctx.fillStyle = bayGrad;
       ctx.fillRect(0, horizonY, m.width, bayH);
 
-      // Shimmering sun reflection stripes dancing on water
+      // Shimmering reflection stripes dancing on water
       const sunX = m.width * (m.compact ? 0.72 : 0.74);
-      ctx.fillStyle = "rgba(255, 224, 152, 0.55)";
+      ctx.fillStyle = palette.bayShimmer;
       for (let i = 0; i < 6; i++) {
         const t = i / 6;
         const ry = horizonY + 2 + t * (bayH - 4);
@@ -361,8 +474,8 @@ export class RaceRenderer {
     // Trackside gravel runoff strip behind upper guardrail
     const apronY = m.skyBottom - 13;
     const apronGrad = ctx.createLinearGradient(0, apronY, 0, m.skyBottom);
-    apronGrad.addColorStop(0, "#3A3238");
-    apronGrad.addColorStop(1, "#2B2830");
+    apronGrad.addColorStop(0, palette.apronTop);
+    apronGrad.addColorStop(1, palette.apronBottom);
     ctx.fillStyle = apronGrad;
     ctx.fillRect(0, apronY, m.width, 14);
   }
@@ -371,7 +484,8 @@ export class RaceRenderer {
     ctx: CanvasRenderingContext2D,
     m: TrackMetrics,
     scrollX: number,
-    worldTime: number
+    worldTime: number,
+    palette: ThemePalette
   ): void {
     const baseY = m.skyBottom - 9;
 
@@ -387,16 +501,16 @@ export class RaceRenderer {
       ctx.lineTo(sx + 6, baseY - towerH);
       ctx.stroke();
 
-      // Floodlight bar & warm dusk flare dots
+      // Floodlight bar & flare dots
       ctx.fillStyle = "#1E192E";
       ctx.fillRect(sx - 5, baseY - towerH - 3, 22, 5);
-      ctx.fillStyle = "rgba(255, 232, 182, 0.85)";
+      ctx.fillStyle = palette.lampCore;
       ctx.fillRect(sx - 2, baseY - towerH - 2, 4, 3);
       ctx.fillRect(sx + 4, baseY - towerH - 2, 4, 3);
       ctx.fillRect(sx + 10, baseY - towerH - 2, 4, 3);
     }
 
-    // Near palms & slender sunset circuit lamp posts (world-locked for bold speed feel)
+    // Near palms & slender circuit lamp posts (world-locked for bold speed feel)
     const propEveryMeters = 26;
     const minWorld = scrollX - m.playerScreenX / m.pxPerMeter - 12;
     const maxWorld = minWorld + m.width / m.pxPerMeter + 26;
@@ -411,13 +525,13 @@ export class RaceRenderer {
       if (Math.abs(idx) % 2 === 0) {
         this.drawPalmSilhouette(ctx, sx, baseY + 1, m, idx, worldTime);
       } else {
-        this.drawTrackLamp(ctx, sx, baseY + 1, m);
+        this.drawTrackLamp(ctx, sx, baseY + 1, m, palette);
       }
     }
 
     // Subtle metallic circuit signage boards mounted along rail
     const boardEveryMeters = 38;
-    const labels = ["APEX", "REV", "GT", "SPRINT", "RIVIERA"];
+    const labels = ["APEX", "REV", "GT", "SPRINT", "NIK RACE"];
     const bFirst = Math.floor(minWorld / boardEveryMeters);
     const bLast = Math.ceil(maxWorld / boardEveryMeters);
     for (let idx = bFirst; idx <= bLast; idx++) {
@@ -429,9 +543,9 @@ export class RaceRenderer {
       const bh = 15;
       const by = m.skyBottom - bh - 3;
 
-      ctx.fillStyle = "#191E2A";
+      ctx.fillStyle = "#161821";
       ctx.fillRect(sx - bw / 2, by, bw, bh);
-      ctx.fillStyle = Math.abs(idx) % 2 === 0 ? "#E63946" : "#FFBE0B";
+      ctx.fillStyle = Math.abs(idx) % 2 === 0 ? palette.kerbA : palette.kerbB;
       ctx.fillRect(sx - bw / 2, by, 4, bh);
       ctx.strokeStyle = "rgba(247, 243, 232, 0.25)";
       ctx.lineWidth = 1;
@@ -448,7 +562,7 @@ export class RaceRenderer {
     const railY = m.skyBottom - 6;
     ctx.fillStyle = "#484E5C";
     ctx.fillRect(0, railY, m.width, 4);
-    ctx.fillStyle = "rgba(255, 214, 153, 0.48)";
+    ctx.fillStyle = palette.railHighlight;
     ctx.fillRect(0, railY, m.width, 1.3);
 
     // Repeating guardrail upright posts
@@ -506,7 +620,8 @@ export class RaceRenderer {
     ctx: CanvasRenderingContext2D,
     x: number,
     baseY: number,
-    m: TrackMetrics
+    m: TrackMetrics,
+    palette: ThemePalette
   ): void {
     const h = Math.max(36, Math.min(68, m.skyBottom * 0.42));
     ctx.save();
@@ -518,11 +633,11 @@ export class RaceRenderer {
     ctx.lineTo(x + 12, baseY - h - 4);
     ctx.stroke();
 
-    // Warm sodium bulb glow
+    // Bulb glow
     const glow = ctx.createRadialGradient(x + 12, baseY - h - 3, 1, x + 12, baseY - h - 3, 18);
-    glow.addColorStop(0, "rgba(255, 232, 168, 0.92)");
-    glow.addColorStop(0.4, "rgba(255, 176, 86, 0.28)");
-    glow.addColorStop(1, "rgba(255, 160, 64, 0)");
+    glow.addColorStop(0, palette.lampCore);
+    glow.addColorStop(0.4, palette.lampMid);
+    glow.addColorStop(1, "rgba(0, 0, 0, 0)");
     ctx.fillStyle = glow;
     ctx.beginPath();
     ctx.arc(x + 12, baseY - h - 3, 18, 0, Math.PI * 2);
@@ -534,7 +649,8 @@ export class RaceRenderer {
     ctx: CanvasRenderingContext2D,
     m: TrackMetrics,
     scrollX: number,
-    engine: TypingRaceEngine
+    engine: TypingRaceEngine,
+    palette: ThemePalette
   ): void {
     // Textured scrolling dark graphite asphalt
     const pattern = this.ensureAsphaltPattern(ctx);
@@ -545,10 +661,10 @@ export class RaceRenderer {
     ctx.fillRect(-128, 0, m.width + 256, m.roadHeight);
     ctx.restore();
 
-    // Subtle sunset reflection sheen across tarmac from upper horizon toward foreground
+    // Subtle horizon reflection sheen across tarmac
     const sheen = ctx.createLinearGradient(0, m.roadTop, 0, m.roadBottom);
-    sheen.addColorStop(0, "rgba(255, 158, 100, 0.11)");
-    sheen.addColorStop(0.28, "rgba(255, 140, 90, 0.02)");
+    sheen.addColorStop(0, palette.roadSheenTop);
+    sheen.addColorStop(0.28, palette.roadSheenMid);
     sheen.addColorStop(0.78, "rgba(10, 12, 18, 0.08)");
     sheen.addColorStop(1, "rgba(8, 10, 16, 0.26)");
     ctx.fillStyle = sheen;
@@ -564,10 +680,10 @@ export class RaceRenderer {
       ctx.fillRect(0, cy + tireSpread - trackBand / 2, m.width, trackBand);
     }
 
-    // Subtle sunlit lane highlight guiding the eye effortlessly onto the player's lane
+    // Subtle lane highlight guiding the eye effortlessly onto the player's lane
     const pTop = m.roadTop + PLAYER_LANE * m.laneHeight;
     const laneGlow = ctx.createLinearGradient(0, pTop, 0, pTop + m.laneHeight);
-    const activeGlow = engine.nitroVisual > 0.15 ? "56, 189, 248" : "255, 130, 67";
+    const activeGlow = engine.nitroVisual > 0.15 ? "56, 189, 248" : palette.laneGlowRgb;
     const peakAlpha = engine.nitroVisual > 0.15 ? 0.16 : 0.09;
     laneGlow.addColorStop(0, `rgba(${activeGlow}, 0.02)`);
     laneGlow.addColorStop(0.5, `rgba(${activeGlow}, ${peakAlpha})`);
@@ -575,7 +691,7 @@ export class RaceRenderer {
     ctx.fillStyle = laneGlow;
     ctx.fillRect(0, pTop, m.width, m.laneHeight);
 
-    // Subtle amber side edge lines along asphalt borders
+    // Side edge lines along asphalt borders
     ctx.fillStyle = "rgba(247, 243, 232, 0.65)";
     ctx.fillRect(0, m.roadTop, m.width, 2);
     ctx.fillRect(0, m.roadBottom - 2, m.width, 2);
@@ -587,8 +703,6 @@ export class RaceRenderer {
     const period = dashLen + gapLen;
     const shift = (((scrollX * m.pxPerMeter) % period) + period) % period;
 
-    // Two separators only — the centre boundary is left clean, so the road reads
-    // as two paired lanes instead of a four-rung ladder (one line fewer to parse).
     ctx.fillStyle = "rgba(247, 243, 232, 0.4)";
     for (const div of [1, 3]) {
       const y = m.roadTop + div * m.laneHeight - 1.5;
@@ -597,9 +711,9 @@ export class RaceRenderer {
       }
     }
 
-    // Serrated crimson & ivory Grand Prix apex kerbs bordering top and bottom of tarmac
-    this.drawKerb(ctx, 0, m.skyBottom, m.width, m.kerbHeight, scrollX, m.pxPerMeter);
-    this.drawKerb(ctx, 0, m.roadBottom, m.width, m.kerbHeight, scrollX, m.pxPerMeter);
+    // Serrated Grand Prix apex kerbs bordering top and bottom of tarmac
+    this.drawKerb(ctx, 0, m.skyBottom, m.width, m.kerbHeight, scrollX, m.pxPerMeter, palette);
+    this.drawKerb(ctx, 0, m.roadBottom, m.width, m.kerbHeight, scrollX, m.pxPerMeter, palette);
   }
 
   private drawKerb(
@@ -609,7 +723,8 @@ export class RaceRenderer {
     width: number,
     height: number,
     scrollX: number,
-    pxPerMeter: number
+    pxPerMeter: number,
+    palette: ThemePalette
   ): void {
     const segW = Math.max(16, pxPerMeter * 1.65);
     const totalShift = scrollX * pxPerMeter;
@@ -623,7 +738,7 @@ export class RaceRenderer {
 
     for (let i = first; i < first + count; i++) {
       const sx = i * segW - totalShift;
-      ctx.fillStyle = Math.abs(i) % 2 === 0 ? "#E63946" : "#F7F3E8";
+      ctx.fillStyle = Math.abs(i) % 2 === 0 ? palette.kerbA : palette.kerbB;
       ctx.beginPath();
       ctx.moveTo(sx, y);
       ctx.lineTo(sx + segW + 1, y);
@@ -839,6 +954,53 @@ export class RaceRenderer {
       ctx.stroke();
     }
     ctx.setLineDash([]);
+    ctx.restore();
+  }
+
+  private drawGhostCar(
+    ctx: CanvasRenderingContext2D,
+    m: TrackMetrics,
+    engine: TypingRaceEngine,
+    ghostX: number
+  ): void {
+    const sx = this.worldToScreenX(ghostX, engine, m);
+    if (sx < -140 || sx > m.width + 140) return;
+
+    const sy = this.laneToScreenY(PLAYER_LANE + 0.5, m);
+    const s = m.carScale;
+
+    ctx.save();
+    ctx.translate(sx, sy);
+    ctx.globalAlpha = 0.34;
+
+    // Translucent holographic chassis silhouette
+    ctx.beginPath();
+    ctx.moveTo(-38 * s, -12.5 * s);
+    ctx.lineTo(-35 * s, -15.6 * s);
+    ctx.lineTo(15 * s, -15.4 * s);
+    ctx.quadraticCurveTo(33 * s, -14.8 * s, 40.5 * s, -9.2 * s);
+    ctx.quadraticCurveTo(44 * s, 0, 40.5 * s, 9.2 * s);
+    ctx.quadraticCurveTo(33 * s, 14.8 * s, 15 * s, 15.4 * s);
+    ctx.lineTo(-35 * s, 15.6 * s);
+    ctx.lineTo(-38 * s, 12.5 * s);
+    ctx.closePath();
+
+    ctx.fillStyle = "rgba(255, 255, 255, 0.22)";
+    ctx.fill();
+    ctx.setLineDash([5 * s, 3 * s]);
+    ctx.strokeStyle = "#FFFFFF";
+    ctx.lineWidth = 1.5 * s;
+    ctx.stroke();
+    ctx.setLineDash([]);
+
+    // PB badge above ghost
+    ctx.globalAlpha = 0.72;
+    ctx.fillStyle = "#FFFFFF";
+    ctx.font = `italic 700 ${Math.round(8.5 * Math.max(0.85, s))}px "Chakra Petch", sans-serif`;
+    ctx.textAlign = "center";
+    ctx.textBaseline = "middle";
+    ctx.fillText("PB GHOST", 0, -24 * s);
+
     ctx.restore();
   }
 
@@ -1225,20 +1387,25 @@ export class RaceRenderer {
     ctx.restore();
   }
 
-  private drawLowerApron(ctx: CanvasRenderingContext2D, m: TrackMetrics, scrollX: number): void {
+  private drawLowerApron(
+    ctx: CanvasRenderingContext2D,
+    m: TrackMetrics,
+    scrollX: number,
+    palette: ThemePalette
+  ): void {
     const y = m.roadBottom + m.kerbHeight;
     const h = m.height - y;
     if (h <= 0) return;
     const grad = ctx.createLinearGradient(0, y, 0, m.height);
-    grad.addColorStop(0, "#242834");
-    grad.addColorStop(1, "#12151C");
+    grad.addColorStop(0, palette.lowerApronTop);
+    grad.addColorStop(1, palette.lowerApronBottom);
     ctx.fillStyle = grad;
     ctx.fillRect(0, y, m.width, h);
 
     // Subtle passing reflective roadside pegs
     const step = Math.max(36, m.pxPerMeter * 4.5);
     const shift = (((scrollX * m.pxPerMeter) % step) + step) % step;
-    ctx.fillStyle = "rgba(255, 190, 11, 0.35)";
+    ctx.fillStyle = palette.pegColor;
     for (let sx = -shift; sx < m.width + step; sx += step) {
       ctx.fillRect(sx, y + Math.min(5, h * 0.35), 8, 2);
     }

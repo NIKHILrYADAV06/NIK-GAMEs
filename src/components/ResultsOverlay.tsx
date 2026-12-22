@@ -165,6 +165,42 @@ export function ResultsOverlay({
             </span>
           </div>
 
+          {/* Weak-key diagnostics & PB Ghost comparison */}
+          <div className="mt-2.5 flex flex-wrap items-center justify-between gap-2 rounded-xl border border-white/12 bg-black/70 px-3 py-2 text-[10px]">
+            <div className="flex items-center gap-1.5">
+              <span className="font-display font-bold tracking-wider text-neutral-500 uppercase">
+                KEYS
+              </span>
+              {hud.weakKeys.length === 0 ? (
+                <span className="font-mono-race font-semibold text-white/85">
+                  FLAWLESS · 0 TYPOS
+                </span>
+              ) : (
+                <div className="flex items-center gap-1">
+                  {hud.weakKeys.map((wk) => (
+                    <span
+                      key={wk.key}
+                      className="font-mono-race rounded border border-white/20 bg-white/10 px-1.5 py-0.5 font-bold text-white"
+                    >
+                      {wk.key}×{wk.count}
+                    </span>
+                  ))}
+                </div>
+              )}
+            </div>
+
+            {hud.ghostDeltaMeters !== null && (
+              <span className="font-mono-race font-bold text-neutral-300">
+                VS PB:{" "}
+                <strong className="text-white">
+                  {hud.ghostDeltaMeters >= 0
+                    ? `+${hud.ghostDeltaMeters}m`
+                    : `${hud.ghostDeltaMeters}m`}
+                </strong>
+              </span>
+            )}
+          </div>
+
           {/* Inline saved driver tag input */}
           <label className="mt-3 flex items-center justify-between gap-3 rounded-xl border border-white/18 bg-black px-3 py-2 focus-within:border-white">
             <span className="font-display text-[11px] font-bold tracking-[0.14em] text-neutral-400 uppercase">

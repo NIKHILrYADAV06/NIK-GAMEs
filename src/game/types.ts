@@ -4,6 +4,31 @@ export type GameMode = "gp" | "blitz";
 
 export type DifficultyId = "street" | "gt" | "apex";
 
+export type WordPackId = "standard" | "coding" | "hard" | "custom";
+
+export type TrackThemeId = "sunset" | "noir" | "neon";
+
+export interface GhostSample {
+  t: number;
+  x: number;
+}
+
+export interface GhostRun {
+  mode: GameMode;
+  difficulty: DifficultyId;
+  wpm: number;
+  score: number;
+  timeSeconds: number;
+  distanceMeters: number;
+  samples: GhostSample[];
+  createdAt: number;
+}
+
+export interface WeakKeyStat {
+  key: string;
+  count: number;
+}
+
 export interface DifficultyConfig {
   id: DifficultyId;
   label: string;
@@ -183,6 +208,9 @@ export interface HudSnapshot {
   timeRemaining: number; // Blitz mode seconds left
   finishBonus: number;
   accuracyBonus: number;
+  ghostDeltaMeters: number | null;
+  ghostWpm: number | null;
+  weakKeys: WeakKeyStat[];
   typoSeq: number;
   wordSeq: number;
   comboSeq: number;

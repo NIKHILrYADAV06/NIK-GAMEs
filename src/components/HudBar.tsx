@@ -125,6 +125,19 @@ export function HudBar({
             </span>
             <span className="text-[10px] font-bold tracking-wider text-neutral-400">ACC</span>
           </div>
+
+          {hud.ghostDeltaMeters !== null && (
+            <div className="hidden items-baseline gap-1 px-2.5 md:flex">
+              <span
+                className={`font-mono-race text-xs font-extrabold ${
+                  hud.ghostDeltaMeters >= 0 ? "text-white" : "text-neutral-400"
+                }`}
+              >
+                {hud.ghostDeltaMeters >= 0 ? `+${hud.ghostDeltaMeters}m` : `${hud.ghostDeltaMeters}m`}
+              </span>
+              <span className="text-[9px] font-bold tracking-wider text-neutral-500">PB</span>
+            </div>
+          )}
         </div>
 
         {/* Right: one action. Keyboard toggle only where a pad exists, pause always. */}

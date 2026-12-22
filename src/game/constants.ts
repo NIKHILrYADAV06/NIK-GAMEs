@@ -1,4 +1,4 @@
-import type { CarLivery, CarSpec, DifficultyConfig, DifficultyId } from "./types";
+import type { CarLivery, CarSpec, DifficultyConfig, DifficultyId, TrackThemeId, WordPackId } from "./types";
 
 export const BLITZ_DURATION_SECONDS = 60;
 export const BLITZ_TURBO_TIME_BONUS = 1.5;
@@ -71,6 +71,43 @@ export const DIFFICULTIES: Record<DifficultyId, DifficultyConfig> = {
 };
 
 export const DIFFICULTY_ORDER: DifficultyId[] = ["street", "gt", "apex"];
+
+export const WORD_PACKS: Array<{
+  id: WordPackId;
+  label: string;
+  description: string;
+}> = [
+  { id: "standard", label: "STANDARD", description: "Balanced English & racing words" },
+  { id: "coding", label: "CODE / DEV", description: "Programming keywords & dev terms" },
+  { id: "hard", label: "HARD VOCAB", description: "Complex letters & rhythm shifts" },
+  { id: "custom", label: "CUSTOM", description: "Paste your own practice text" },
+];
+
+export const TRACK_THEMES: Array<{
+  id: TrackThemeId;
+  label: string;
+  description: string;
+  swatches: [string, string, string];
+}> = [
+  {
+    id: "sunset",
+    label: "RIVIERA",
+    description: "Golden-hour coastal sprint",
+    swatches: ["#35224B", "#E86A42", "#FFC677"],
+  },
+  {
+    id: "noir",
+    label: "NOIR B&W",
+    description: "High-contrast monochrome circuit",
+    swatches: ["#050505", "#262626", "#FFFFFF"],
+  },
+  {
+    id: "neon",
+    label: "NEON NIGHT",
+    description: "Midnight cyber grid & headlights",
+    swatches: ["#090D24", "#7C3AED", "#22D3EE"],
+  },
+];
 
 // Player garage: every entry is a fully drivable livery. Swap cars any time from
 // the start screen — the pick is persisted with the rest of the driver prefs.

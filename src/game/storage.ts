@@ -1,9 +1,13 @@
 import { DEFAULT_CAR_ID, getCarById } from "./constants";
-import type { DifficultyId, GameMode, HighScoreEntry } from "./types";
+import type { DifficultyId, GameMode, GhostRun, HighScoreEntry, TrackThemeId, WordPackId } from "./types";
 
 const SCORES_KEY = "slipstream_highscores_v1";
 const PREFS_KEY = "slipstream_prefs_v1";
+const GHOSTS_KEY = "slipstream_ghosts_v1";
 const MAX_SAVED_SCORES = 40;
+
+export const DEFAULT_CUSTOM_TEXT =
+  "type fast stay smooth keep your eyes ahead and hit every apex cleanly";
 
 export interface PlayerPrefs {
   name: string;
@@ -11,6 +15,10 @@ export interface PlayerPrefs {
   mode: GameMode;
   difficulty: DifficultyId;
   carId: string;
+  wordPack: WordPackId;
+  customText: string;
+  trackTheme: TrackThemeId;
+  ghostEnabled: boolean;
 }
 
 const DEFAULT_PREFS: PlayerPrefs = {
@@ -19,6 +27,10 @@ const DEFAULT_PREFS: PlayerPrefs = {
   mode: "gp",
   difficulty: "gt",
   carId: DEFAULT_CAR_ID,
+  wordPack: "standard",
+  customText: DEFAULT_CUSTOM_TEXT,
+  trackTheme: "sunset",
+  ghostEnabled: true,
 };
 
 const SEEDED_RECORDS: HighScoreEntry[] = [
@@ -141,6 +153,21 @@ export function loadPrefs(): PlayerPrefs {
           ? parsed.difficulty
           : "gt",
       carId: getCarById(parsed.carId).id,
+      wordPack:
+        parsed.wordPack === "coding" ||
+          parsed.wordPack === "hard" ||
+          parsed.wordPack === "custom"
+          ? parsed.wordPack
+          : "standard",
+      customText:
+        typeof parsed.customText === "string" && parsed.customText.trim().length > 0
+          ? parsed.customText.slice(0, 800)
+          : DEFAULT_CUSTOM_TEXT,
+      trackTheme:
+        parsed.trackTheme === "noir" || parsed.trackTheme === "neon"
+          ? parsed.trackTheme
+          : "sunset",
+      ghostEnabled: parsed.ghostEnabled === undefined ? true : Boolean(parsed.ghostEnabled),
     };
   } catch {
     return { ...DEFAULT_PREFS };
@@ -232,4 +259,54 @@ export function getBestScoreFor(
   return entries
     .filter((e) => e.mode === mode && e.difficulty === difficulty)
     .reduce((max, e) => Math.max(max, e.score), 0);
+}
+
+function ghostSlotKey(mode: GameMode, difficulty: DifficultyId): string {
+  return `${mode}:${difficulty}`;
+}
+
+function loadGhostMap(): Record<string, GhostRun> {
+  const raw = safeGet(GHOSTS_KEY);
+  if (!raw) return {};
+  try {
+    const parsed = JSON.parse(raw) as Record<string, GhostRun>;
+    return parsed && typeof parsed === "object" ? parsed : {};
+  } catch {
+    return {};
+  }
+}
+
+export function loadGhostRun(mode: GameMode, difficulty: DifficultyId): GhostRun | null {
+  const map = loadGhostMap();
+  const entry = map[ghostSlotKey(mode, difficulty)];
+  if (!entry || !Array.isArray(entry.samples) || entry.samples.length < 2) return null;
+  return entry;
+}
+
+export function saveGhostIfBetter(run: GhostRun): { saved: boolean; ghost: GhostRun } {
+  const map = loadGhostMap();
+  const key = ghostSlotKey(run.mode, run.difficulty);
+  const existing = map[key];
+  const isBetter =
+    !existing ||
+    (run.mode === "gp"
+      ? run.timeSeconds > 0 && run.timeSeconds < existing.timeSeconds
+      : run.distanceMeters > existing.distanceMeters ||
+        (run.distanceMeters === existing.distanceMeters && run.score > existing.score));
+
+  if (!isBetter) {
+    return { saved: false, ghost: existing };
+  }
+
+  map[key] = run;
+  safeSet(GHOSTS_KEY, JSON.stringify(map));
+  return { saved: true, ghost: run };
+}
+
+export function clearGhostRuns(): void {
+  try {
+    window.localStorage.removeItem(GHOSTS_KEY);
+  } catch {
+    // ignore
+  }
 }
