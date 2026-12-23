@@ -710,6 +710,14 @@ export class RaceRenderer3D {
   private createCarMesh(racer: RacerState): Car3DParts {
     const root = new THREE.Group();
     const chassis = new THREE.Group();
+    // Wing packages also define a subtle body silhouette: the swan-neck build
+    // is longer and slimmer, while the ducktail car is compact and planted.
+    const modelScale: [number, number, number] = racer.livery.wingStyle === "swan"
+      ? [0.96, 1, 1.06]
+      : racer.livery.wingStyle === "ducktail"
+        ? [1.035, 1, 0.95]
+        : [1, 1, 1];
+    chassis.scale.set(...modelScale);
     root.add(chassis);
 
     const bodyMat = new THREE.MeshStandardMaterial({

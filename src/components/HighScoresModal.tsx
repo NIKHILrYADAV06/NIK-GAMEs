@@ -35,6 +35,9 @@ export function HighScoresModal({
 
   return (
     <div
+      role="dialog"
+      aria-modal="true"
+      aria-label="Local race records"
       className="fixed inset-0 z-50 flex items-center justify-center bg-black/82 px-2.5 py-3 backdrop-blur-md sm:px-4 sm:py-4"
       onClick={onClose}
     >
