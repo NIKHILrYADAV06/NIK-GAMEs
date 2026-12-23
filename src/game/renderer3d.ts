@@ -14,6 +14,50 @@ const RIDGE_SPACING = 26;
 const RIDGE_COUNT = 14;
 const MAX_PARTICLE_MESHES = 240;
 
+/** A rounded, station-lofted GT shell. The dense cross-sections keep the body
+ * silhouette clean in motion without the hard-edged stacked-box look. */
+function createSculptedBodyGeometry(): THREE.BufferGeometry {
+  const stations: Array<[number, number, number, number]> = [
+    [-2.18, 0.18, 0.37, 0.13],
+    [-1.94, 0.54, 0.39, 0.20],
+    [-1.56, 0.78, 0.4, 0.23],
+    [-1.05, 0.88, 0.41, 0.24],
+    [-0.35, 0.93, 0.42, 0.25],
+    [0.42, 0.95, 0.41, 0.24],
+    [1.08, 0.9, 0.4, 0.22],
+    [1.62, 0.8, 0.39, 0.20],
+    [1.98, 0.62, 0.38, 0.17],
+    [2.16, 0.28, 0.36, 0.12],
+  ];
+  const sides = 24;
+  const positions: number[] = [];
+  const indices: number[] = [];
+  for (const [z, width, centerY, halfHeight] of stations) {
+    for (let side = 0; side < sides; side += 1) {
+      const angle = (side / sides) * Math.PI * 2;
+      positions.push(
+        Math.cos(angle) * width,
+        centerY + Math.sin(angle) * halfHeight,
+        z
+      );
+    }
+  }
+  for (let row = 0; row < stations.length - 1; row += 1) {
+    for (let side = 0; side < sides; side += 1) {
+      const a = row * sides + side;
+      const b = row * sides + (side + 1) % sides;
+      const c = (row + 1) * sides + side;
+      const d = (row + 1) * sides + (side + 1) % sides;
+      indices.push(a, b, c, b, d, c);
+    }
+  }
+  const geometry = new THREE.BufferGeometry();
+  geometry.setAttribute("position", new THREE.Float32BufferAttribute(positions, 3));
+  geometry.setIndex(indices);
+  geometry.computeVertexNormals();
+  return geometry;
+}
+
 interface Theme3DConfig {
   fogColor: number;
   fogDensity: number;
@@ -758,25 +802,33 @@ export class RaceRenderer3D {
     splitter.position.set(0, 0.18, 0);
     chassis.add(splitter);
 
-    // Main sculpted GT body
-    const mainBody = new THREE.Mesh(new THREE.BoxGeometry(1.82, 0.44, 4.15), bodyMat);
-    mainBody.position.set(0, 0.42, 0.04);
+    // One smooth continuous shell: low nose, broad shoulders and tapered tail.
+    const mainBody = new THREE.Mesh(createSculptedBodyGeometry(), bodyMat);
+    mainBody.castShadow = true;
+    mainBody.receiveShadow = true;
     chassis.add(mainBody);
 
-    // Sloped nose hood
-    const nose = new THREE.Mesh(new THREE.BoxGeometry(1.66, 0.28, 1.35), bodyMat);
-    nose.position.set(0, 0.44, -1.52);
-    nose.rotation.x = 0.12;
-    chassis.add(nose);
-
-    // Aerodynamic cabin canopy
-    const canopy = new THREE.Mesh(new THREE.BoxGeometry(1.28, 0.38, 1.75), glassMat);
-    canopy.position.set(0, 0.78, 0.18);
+    // Rounded glasshouse and body-colour roof cap give the car a lower GT profile.
+    const canopy = new THREE.Mesh(new THREE.SphereGeometry(1, 28, 18), glassMat);
+    canopy.scale.set(0.66, 0.29, 0.94);
+    canopy.position.set(0, 0.68, 0.1);
     chassis.add(canopy);
 
-    const roofCap = new THREE.Mesh(new THREE.BoxGeometry(1.14, 0.08, 1.15), bodyMat);
-    roofCap.position.set(0, 0.98, 0.22);
+    const roofCap = new THREE.Mesh(new THREE.SphereGeometry(1, 24, 12), bodyMat);
+    roofCap.scale.set(0.48, 0.07, 0.47);
+    roofCap.position.set(0, 0.91, 0.12);
     chassis.add(roofCap);
+
+    // Hood vent and crisp side skirts add small readable aero details.
+    const ventMat = new THREE.MeshStandardMaterial({ color: 0x111722, roughness: 0.62, metalness: 0.25 });
+    for (const side of [-1, 1]) {
+      const vent = new THREE.Mesh(new THREE.BoxGeometry(0.12, 0.018, 0.42), ventMat);
+      vent.position.set(side * 0.55, 0.63, -1.12);
+      chassis.add(vent);
+      const skirt = new THREE.Mesh(new THREE.BoxGeometry(0.09, 0.12, 2.45), shadeMat);
+      skirt.position.set(side * 0.87, 0.25, 0.12);
+      chassis.add(skirt);
+    }
 
     // Racing stripes (4 variants toggled by stripeStyle)
     const stripeGeoThin = new THREE.BoxGeometry(0.16, 0.02, 4.05);
@@ -833,12 +885,19 @@ export class RaceRenderer3D {
     wingDuck.add(duckTrim);
     chassis.add(wingDuck);
 
-    // 4 wheels with rims
+    // 4 smooth performance tires with multi-spoke alloy wheels.
     const wheels: THREE.Mesh[] = [];
-    const wheelGeo = new THREE.CylinderGeometry(0.32, 0.32, 0.28, 12);
+    const wheelGeo = new THREE.CylinderGeometry(0.32, 0.32, 0.28, 24, 1);
     wheelGeo.rotateZ(Math.PI / 2);
-    const rimGeo = new THREE.CylinderGeometry(0.18, 0.18, 0.3, 8);
+    const rimGeo = new THREE.CylinderGeometry(0.205, 0.205, 0.3, 20, 1);
     rimGeo.rotateZ(Math.PI / 2);
+    const rotorGeo = new THREE.CylinderGeometry(0.15, 0.15, 0.305, 20, 1);
+    rotorGeo.rotateZ(Math.PI / 2);
+    const rotorMat = new THREE.MeshStandardMaterial({ color: 0x4b5563, metalness: 0.72, roughness: 0.45 });
+    const spokeMat = new THREE.MeshStandardMaterial({ color: 0xe2e8f0, metalness: 0.82, roughness: 0.23 });
+    const spokeGeo = new THREE.BoxGeometry(0.045, 0.27, 0.035);
+    const rimRingGeo = new THREE.TorusGeometry(0.17, 0.018, 6, 24);
+    rimRingGeo.rotateY(Math.PI / 2);
     const wheelOffsets: Array<[number, number, number]> = [
       [-0.92, 0.32, -1.28],
       [0.92, 0.32, -1.28],
@@ -848,18 +907,27 @@ export class RaceRenderer3D {
     for (const [wx, wy, wz] of wheelOffsets) {
       const wheel = new THREE.Mesh(wheelGeo, tireMat);
       wheel.position.set(wx, wy, wz);
+      const rotor = new THREE.Mesh(rotorGeo, rotorMat);
+      wheel.add(rotor);
       const rim = new THREE.Mesh(rimGeo, rimMat);
       wheel.add(rim);
+      const ring = new THREE.Mesh(rimRingGeo, spokeMat);
+      wheel.add(ring);
+      for (let spokeIndex = 0; spokeIndex < 5; spokeIndex += 1) {
+        const spoke = new THREE.Mesh(spokeGeo, spokeMat);
+        spoke.rotation.x = (spokeIndex / 5) * Math.PI * 2;
+        wheel.add(spoke);
+      }
       wheels.push(wheel);
       chassis.add(wheel);
     }
 
-    // Headlight lenses + crimson tail lamps
+    // Low-profile LED headlight blades + crimson tail lamps.
     const headMat = new THREE.MeshBasicMaterial({ color: 0xfffdf2 });
-    const headGeo = new THREE.BoxGeometry(0.34, 0.11, 0.1);
-    for (const hx of [-0.62, 0.62]) {
+    const headGeo = new THREE.BoxGeometry(0.4, 0.065, 0.08);
+    for (const hx of [-0.55, 0.55]) {
       const hl = new THREE.Mesh(headGeo, headMat);
-      hl.position.set(hx, 0.36, -2.14);
+      hl.position.set(hx, 0.43, -2.0);
       chassis.add(hl);
     }
 
@@ -1198,6 +1266,20 @@ export class RaceRenderer3D {
     for (const [id, parts] of this.carMap.entries()) {
       if (!activeIds.has(id)) {
         this.scene.remove(parts.root);
+        parts.root.traverse((object) => {
+          if (object instanceof THREE.Mesh) object.geometry.dispose();
+          if (object instanceof THREE.Sprite) {
+            const material = object.material;
+            if (material.map) material.map.dispose();
+            material.dispose();
+          } else if (object instanceof THREE.Mesh) {
+            const materials = Array.isArray(object.material) ? object.material : [object.material];
+            for (const material of materials) {
+              if (material.map) material.map.dispose();
+              material.dispose();
+            }
+          }
+        });
         this.carMap.delete(id);
       }
     }

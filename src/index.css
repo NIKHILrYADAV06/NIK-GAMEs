@@ -334,3 +334,167 @@
     animation: none !important;
   }
 }
+
+/* Global finish: quiet cockpit surfaces, deliberate focus states and tidy
+ * scrollbars make the existing screens and every modal feel like one system. */
+:root {
+  color-scheme: dark;
+  --ui-ink: #f5f7fb;
+  --ui-muted: rgba(226, 232, 240, 0.54);
+  --ui-line: rgba(255, 255, 255, 0.11);
+  --ui-panel: rgba(9, 12, 18, 0.92);
+}
+
+::selection {
+  background: rgba(103, 232, 249, 0.3);
+  color: #fff;
+}
+
+:focus-visible {
+  outline: 2px solid rgba(165, 243, 252, 0.95);
+  outline-offset: 3px;
+}
+
+* {
+  scrollbar-color: rgba(255, 255, 255, 0.22) transparent;
+  scrollbar-width: thin;
+}
+
+::-webkit-scrollbar {
+  width: 7px;
+  height: 7px;
+}
+
+::-webkit-scrollbar-thumb {
+  border: 2px solid transparent;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.24);
+  background-clip: padding-box;
+}
+
+.garage-backdrop {
+  background:
+    radial-gradient(ellipse at 50% 45%, rgba(27, 38, 56, 0.46), transparent 58%),
+    rgba(1, 3, 7, 0.84);
+  backdrop-filter: blur(18px) saturate(125%);
+  animation: garage-backdrop-in 220ms ease-out both;
+}
+
+.garage-shell {
+  background:
+    radial-gradient(ellipse at 15% -10%, rgba(110, 130, 160, 0.1), transparent 45%),
+    linear-gradient(145deg, rgba(19, 24, 33, 0.98), rgba(7, 9, 14, 0.985) 58%);
+  isolation: isolate;
+}
+
+.garage-grain {
+  z-index: 0;
+  opacity: 0.13;
+  background-image: radial-gradient(rgba(255, 255, 255, 0.24) 0.55px, transparent 0.55px);
+  background-size: 5px 5px;
+  mask-image: linear-gradient(120deg, #000, transparent 65%);
+}
+
+.garage-mark {
+  background: linear-gradient(145deg, rgba(255,255,255,0.13), rgba(255,255,255,0.025));
+  box-shadow: inset 0 1px rgba(255,255,255,0.08), 0 8px 26px rgba(0,0,0,0.28);
+}
+
+.garage-hero {
+  background:
+    linear-gradient(155deg, rgba(255,255,255,0.035), transparent 45%),
+    radial-gradient(ellipse at 50% 70%, color-mix(in srgb, var(--car-glow) 19%, transparent), transparent 55%),
+    linear-gradient(155deg, #121925, #090c12 70%);
+}
+
+.garage-sweep {
+  opacity: 0.45;
+  background: linear-gradient(112deg, transparent 18%, rgba(255,255,255,0.035) 48%, transparent 72%);
+  transform: translateX(-32%);
+  animation: garage-sweep 8s ease-in-out infinite alternate;
+}
+
+.garage-live,
+.garage-spec-chip {
+  background: rgba(0, 0, 0, 0.24);
+  color: rgba(255,255,255,0.62);
+}
+
+.garage-orbit {
+  transform: rotate(-8deg);
+  box-shadow: 0 0 30px color-mix(in srgb, var(--car-glow) 9%, transparent);
+}
+
+.garage-orbit-inner {
+  transform: rotate(9deg);
+}
+
+.garage-spotlight {
+  background: radial-gradient(ellipse, color-mix(in srgb, var(--car-glow) 38%, transparent), transparent 70%);
+  opacity: 0.72;
+}
+
+.garage-car-card {
+  transform: translateZ(0);
+  box-shadow: inset 0 1px rgba(255,255,255,0.025);
+}
+
+.garage-car-card:hover,
+.garage-car-card-selected {
+  transform: translateY(-1px);
+}
+
+.garage-car-card-selected {
+  box-shadow: inset 0 0 0 1px rgba(255,255,255,0.08), 0 9px 26px rgba(0,0,0,0.2);
+}
+
+.garage-card-glow {
+  background: radial-gradient(ellipse at 50% 60%, color-mix(in srgb, var(--car-glow) 16%, transparent), transparent 68%);
+}
+
+@keyframes garage-backdrop-in {
+  from { opacity: 0; }
+  to { opacity: 1; }
+}
+
+@keyframes garage-sweep {
+  from { transform: translateX(-38%); }
+  to { transform: translateX(38%); }
+}
+
+@media (max-height: 560px) {
+  .garage-backdrop { align-items: flex-start; }
+  .garage-shell { max-height: 98dvh; }
+  .garage-car-list { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after {
+    scroll-behavior: auto !important;
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+  }
+}
+
+/* Bring the existing settings, score and multiplayer sheets into the same
+ * restrained glass-and-machined-metal language as the refreshed garage. */
+div[role="dialog"]:not(.garage-backdrop) {
+  background:
+    radial-gradient(ellipse at 50% 30%, rgba(31, 43, 62, 0.42), transparent 62%),
+    rgba(1, 3, 7, 0.84);
+  backdrop-filter: blur(18px) saturate(120%);
+}
+
+div[role="dialog"]:not(.garage-backdrop) > div {
+  border-color: rgba(255, 255, 255, 0.13);
+  background:
+    radial-gradient(ellipse at 10% -15%, rgba(150, 170, 195, 0.09), transparent 48%),
+    linear-gradient(145deg, rgba(19, 24, 33, 0.98), rgba(7, 9, 14, 0.985) 62%);
+  box-shadow: 0 30px 100px rgba(0, 0, 0, 0.78), inset 0 1px rgba(255,255,255,0.035);
+}
+
+button:not(:disabled) {
+  -webkit-tap-highlight-color: transparent;
+  transition-timing-function: cubic-bezier(0.2, 0.75, 0.25, 1);
+}
