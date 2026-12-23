@@ -569,6 +569,50 @@ export function App() {
     return () => document.removeEventListener("visibilitychange", onVisibility);
   }, []);
 
+  // Give every full-screen sheet a predictable keyboard and screen-reader path:
+  // move focus in, keep Tab inside, and restore focus to the opener when closed.
+  useEffect(() => {
+    const previousFocus = document.activeElement instanceof HTMLElement ? document.activeElement : null;
+    const modal = document.querySelector<HTMLElement>('[role="dialog"][aria-modal="true"]');
+    if (!modal) return;
+
+    const getFocusable = () =>
+      Array.from(
+        modal.querySelectorAll<HTMLElement>(
+          'a[href], button:not(:disabled), input:not(:disabled), textarea:not(:disabled), select:not(:disabled), [tabindex]:not([tabindex="-1"])'
+        )
+      ).filter((element) => element.getAttribute("aria-hidden") !== "true" && element.getClientRects().length > 0);
+
+    const focusFrame = window.requestAnimationFrame(() => {
+      (getFocusable()[0] ?? modal).focus({ preventScroll: true });
+    });
+    const trapFocus = (event: KeyboardEvent) => {
+      if (event.key !== "Tab") return;
+      const focusable = getFocusable();
+      if (focusable.length === 0) {
+        event.preventDefault();
+        modal.focus();
+        return;
+      }
+      const first = focusable[0];
+      const last = focusable[focusable.length - 1];
+      if (event.shiftKey && (document.activeElement === first || !modal.contains(document.activeElement))) {
+        event.preventDefault();
+        last.focus();
+      } else if (!event.shiftKey && (document.activeElement === last || !modal.contains(document.activeElement))) {
+        event.preventDefault();
+        first.focus();
+      }
+    };
+
+    document.addEventListener("keydown", trapFocus);
+    return () => {
+      window.cancelAnimationFrame(focusFrame);
+      document.removeEventListener("keydown", trapFocus);
+      if (previousFocus?.isConnected) previousFocus.focus({ preventScroll: true });
+    };
+  }, [showGarage, showOnline, showScores, showTrackConfig, hud?.phase]);
+
   const flashKey = useCallback((ch: string) => {
     setPressedKey(ch);
     if (pressedTimerRef.current !== null) {
@@ -827,7 +871,10 @@ export function App() {
       const target = e.target as HTMLElement | null;
       const isEditingInput =
         target?.tagName === "INPUT" || target?.tagName === "TEXTAREA" || target?.isContentEditable;
-      if (isEditingInput) return;
+      if (isEditingInput && e.key !== "Escape") return;
+      // Let native controls handle Enter/Space (and ordinary button shortcuts)
+      // instead of treating those keys as race input or a global start command.
+      if (e.key !== "Escape" && target?.closest("button, a, select, [role='button'], [role='switch']")) return;
 
       const engine = engineRef.current;
       if (!engine) return;
@@ -852,6 +899,8 @@ export function App() {
         }
         if (engine.phase === "racing" || engine.phase === "countdown" || engine.phase === "paused") {
           engine.togglePause();
+        } else if (engine.phase === "finished") {
+          handleMenu();
         }
         return;
       }
@@ -907,7 +956,7 @@ export function App() {
 
     window.addEventListener("keydown", onKeyDown, { passive: false });
     return () => window.removeEventListener("keydown", onKeyDown);
-  }, [flashKey, handleRestart, handleStart]);
+  }, [flashKey, handleMenu, handleRestart, handleStart]);
 
   const bestScore = useMemo(
     () => getBestScoreFor(highScores, mode, difficulty),

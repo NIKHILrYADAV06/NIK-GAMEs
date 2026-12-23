@@ -119,7 +119,7 @@ export function StartOverlay({
         : "OFFLINE";
 
   return (
-    <div className="pad-short edge-safe absolute inset-0 z-20 overflow-y-auto pt-safe pb-safe">
+    <div className="home-screen pad-short edge-safe absolute inset-0 z-20 overflow-y-auto pt-safe pb-safe">
       {/* Two soft scrims only — enough contrast for the type, still the track behind */}
       <div className="pointer-events-none fixed inset-x-0 top-0 h-32 bg-gradient-to-b from-black/85 via-black/35 to-transparent sm:h-40" />
       <div className="pointer-events-none fixed inset-x-0 bottom-0 h-72 bg-gradient-to-t from-black/95 via-black/70 to-transparent sm:h-80" />

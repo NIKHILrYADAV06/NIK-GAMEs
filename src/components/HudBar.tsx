@@ -60,7 +60,7 @@ export function HudBar({
   })();
 
   return (
-    <header className="pointer-events-none absolute inset-x-0 top-0 z-20 flex flex-col gap-1.5 edge-safe-hud pt-safe">
+    <header aria-label="Race telemetry" className="race-hud pointer-events-none absolute inset-x-0 top-0 z-20 flex flex-col gap-1.5 edge-safe-hud pt-safe">
       <div className="mx-auto flex w-full max-w-6xl items-center justify-between gap-1 sm:gap-2">
         {/* Left: Race Position (GP) or Remaining Clock (Blitz) */}
         <div className="pointer-events-auto flex min-w-0 shrink items-center gap-1.5 overflow-hidden">

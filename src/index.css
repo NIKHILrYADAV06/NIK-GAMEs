@@ -334,3 +334,47 @@
     animation: none !important;
   }
 }
+/* Race-facing surfaces share a subtle illuminated edge instead of flat black
+ * panels. State colours are still supplied by the components themselves. */
+.home-screen::before {
+  position: fixed;
+  z-index: 0;
+  inset: 12% 8% auto;
+  height: min(46vh, 360px);
+  pointer-events: none;
+  content: "";
+  background: radial-gradient(ellipse, rgba(100, 116, 139, 0.11), transparent 68%);
+  filter: blur(26px);
+}
+
+.home-screen > div:not([class*="fixed"]) {
+  isolation: isolate;
+}
+
+.race-hud > div:first-child > div,
+.race-hud > div:last-child > div {
+  box-shadow: inset 0 1px rgba(255,255,255,0.075), 0 9px 30px rgba(0,0,0,0.28);
+}
+
+.typing-cockpit {
+  background-image: linear-gradient(180deg, rgba(255,255,255,0.035), transparent 36%);
+  box-shadow: inset 0 1px rgba(255,255,255,0.06);
+}
+
+.touch-race-keyboard {
+  background-image: linear-gradient(180deg, rgba(255,255,255,0.035), transparent 55%);
+  box-shadow: inset 0 1px rgba(255,255,255,0.05);
+}
+
+.touch-race-keyboard button[title="Next character"] {
+  animation: key-target-pulse 1.8s ease-in-out infinite;
+}
+
+@keyframes key-target-pulse {
+  0%, 100% { box-shadow: 0 3px 0 #000, 0 0 7px rgba(255,255,255,0.12); }
+  50% { box-shadow: 0 3px 0 #000, 0 0 15px rgba(255,255,255,0.35); }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .touch-race-keyboard button[title="Next character"] { animation: none; }
+}

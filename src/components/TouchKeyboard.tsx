@@ -60,8 +60,9 @@ export function TouchKeyboard({
 
   return (
     <div
+      role="group"
       aria-label="Touch racing keyboard"
-      className="relative z-20 shrink-0 select-none border-t border-white/12 bg-[#050505] px-1 pt-1.5 pb-safe sm:px-3 sm:pt-2"
+      className="touch-race-keyboard relative z-20 shrink-0 select-none border-t border-white/12 bg-[#050505] px-1 pt-1.5 pb-safe sm:px-3 sm:pt-2"
     >
       <div className="mx-auto flex w-full max-w-[680px] flex-col gap-1 sm:gap-1.5">
         {ROWS.map((row, rowIdx) => (
@@ -80,10 +81,19 @@ export function TouchKeyboard({
                 <button
                   key={ch}
                   type="button"
+                  aria-label={isNext ? `${ch.toUpperCase()}, next character` : ch.toUpperCase()}
+                  title={isNext ? "Next character" : undefined}
                   onPointerDown={(e) => handleKeyDown(ch, e)}
                   onPointerUp={handleKeyUp}
                   onPointerCancel={handleKeyUp}
                   onPointerLeave={handleKeyUp}
+                  onKeyDown={(e) => {
+                    if ((e.key === "Enter" || e.key === " ") && !e.repeat) {
+                      e.preventDefault();
+                      e.stopPropagation();
+                      onKey(ch);
+                    }
+                  }}
                   className={`touch-key font-mono-race flex h-[clamp(34px,5.6dvh,50px)] flex-1 cursor-pointer items-center justify-center rounded-lg border text-[clamp(14px,3.9vw,19px)] font-bold uppercase ${
                     isHeld
                       ? "translate-y-[2px] scale-[0.96] border-white bg-white text-black shadow-none"
@@ -107,6 +117,13 @@ export function TouchKeyboard({
             onPointerDown={(e) => {
               e.preventDefault();
               if (nitroReady) onNitro();
+            }}
+            onKeyDown={(e) => {
+              if ((e.key === "Enter" || e.key === " ") && !e.repeat) {
+                e.preventDefault();
+                e.stopPropagation();
+                if (nitroReady) onNitro();
+              }
             }}
             className={`touch-key relative flex h-[clamp(34px,5.2dvh,44px)] w-full items-center justify-center gap-2 overflow-hidden rounded-xl border transition ${
               nitroActive

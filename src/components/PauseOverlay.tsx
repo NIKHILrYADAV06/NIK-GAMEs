@@ -20,7 +20,7 @@ export function PauseOverlay({
   onMenu,
 }: PauseOverlayProps) {
   return (
-    <div className="fixed inset-0 z-40 flex items-center justify-center bg-black/80 px-4 backdrop-blur-md">
+    <div role="dialog" aria-modal="true" aria-label="Race paused" className="fixed inset-0 z-40 flex items-center justify-center bg-black/80 px-4 backdrop-blur-md">
       <div className="animate-modal-rise flex max-h-[92dvh] w-full max-w-xs flex-col overflow-hidden rounded-3xl border border-white/25 bg-[#0A0A0A] shadow-[0_24px_60px_rgba(0,0,0,0.85)]">
         <div className="checkered-strip h-2 w-full opacity-90" />
         <div className="flex flex-col gap-3 overflow-y-auto p-5 text-center sm:p-6">

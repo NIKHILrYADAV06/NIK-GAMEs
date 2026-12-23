@@ -31,7 +31,7 @@ export function TypingDeck({ hud, compactForTouch, onActivateNitro }: TypingDeck
   return (
     <section
       aria-label="Typing cockpit"
-      className={`relative z-20 shrink-0 select-none border-t transition-colors duration-200 ${
+      className={`typing-cockpit relative z-20 shrink-0 select-none border-t transition-colors duration-200 ${
         hud.nitroActive
           ? "border-white bg-[#0A0A0A] shadow-[0_-8px_32px_rgba(255,255,255,0.16)]"
           : nitroReady
