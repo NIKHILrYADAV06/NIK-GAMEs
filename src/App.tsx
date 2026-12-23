@@ -13,24 +13,36 @@ import { TrackConfigModal } from "./components/TrackConfigModal";
 import { TypingDeck } from "./components/TypingDeck";
 import { RaceAudio } from "./game/audio";
 import { HomeMusic, USER_TRACK_CREDIT } from "./game/music";
-import { getCarById } from "./game/constants";
+import { TYPING_PLACEMENT_COINS, getCarById } from "./game/constants";
+import { DriveGame, type DriveRaceResult } from "./drive/DriveGame";
 import { TypingRaceEngine } from "./game/engine";
 import { RaceRenderer } from "./game/renderer";
 import { RaceRenderer3D } from "./game/renderer3d";
 import {
+  applyCustomization,
+  awardCoins,
+  buyCar,
+  claimDailyReward,
   clearGhostRuns,
   clearPlayerHighScores,
+  dailyRewardAvailable,
   getBestScoreFor,
+  loadCustomization,
+  loadDriveRecords,
   loadGhostRun,
   loadHighScores,
   loadPrefs,
+  loadWallet,
   renameHighScore,
   sanitizeDriverName,
+  saveCustomization,
+  saveDriveResult,
   saveGhostIfBetter,
   saveHighScore,
   savePrefs,
 } from "./game/storage";
 import type {
+  CarCustomization,
   DifficultyId,
   GameMode,
   GhostRun,
@@ -129,6 +141,19 @@ export function App() {
   const [musicCredit, setMusicCredit] = useState<string | null>(null);
   const [networkOnline, setNetworkOnline] = useState<boolean>(() =>
     typeof navigator === "undefined" ? true : navigator.onLine !== false
+  );
+  const [wallet, setWallet] = useState(() => loadWallet());
+  const [customization, setCustomization] = useState<CarCustomization>(() => loadCustomization());
+  const [driveRecords, setDriveRecords] = useState(() => loadDriveRecords());
+  const [driveOpen, setDriveOpen] = useState(false);
+  const [driveTrackId, setDriveTrackId] = useState("riviera");
+  const [lastCoins, setLastCoins] = useState(0);
+  const [scoresInitialTab, setScoresInitialTab] = useState<"gp" | "blitz" | "drive" | undefined>(undefined);
+  const driveOpenRef = useRef(false);
+  driveOpenRef.current = driveOpen;
+  const effectiveLivery = useMemo(
+    () => applyCustomization(getCarById(carId).livery, customization),
+    [carId, customization]
   );
 
   const stageRef = useRef<HTMLDivElement | null>(null);
@@ -240,6 +265,16 @@ export function App() {
         }
       },
       onRaceFinish: (snapshot) => {
+        // Coin rewards: score drip + podium purse + perfect-word bonuses.
+        let coinsEarned = 0;
+        if (snapshot.score > 0) {
+          coinsEarned =
+            Math.round(snapshot.score * 0.04) +
+            (snapshot.mode === "gp" ? (TYPING_PLACEMENT_COINS[snapshot.placement] ?? 45) : 40) +
+            snapshot.perfectWords * 2;
+          setWallet(awardCoins(coinsEarned, { win: snapshot.mode === "gp" && snapshot.placement === 1 }));
+        }
+        setLastCoins(coinsEarned);
         if (snapshot.score > 0) {
           const result = saveHighScore(
             {
@@ -273,6 +308,9 @@ export function App() {
       },
     });
     engine.setPlayerCar(initialPrefs.carId);
+    engine.setPlayerLivery(
+      applyCustomization(getCarById(initialPrefs.carId).livery, loadCustomization())
+    );
     engine.setWordPack(initialPrefs.wordPack, initialPrefs.customText);
     engine.setTrackTheme(initialPrefs.trackTheme);
     engine.setGhostConfig(
@@ -321,6 +359,10 @@ export function App() {
       const dt = (now - lastTime) / 1000;
       lastTime = now;
 
+      if (driveOpenRef.current) {
+        rafId = window.requestAnimationFrame(frame);
+        return;
+      }
       engine.step(dt);
 
       const player = engine.getPlayer();
@@ -417,9 +459,9 @@ export function App() {
   useEffect(() => {
     const music = musicRef.current;
     if (!music) return;
-    if (!booting && hud?.phase === "start") music.start();
+    if (!booting && hud?.phase === "start" && !driveOpen) music.start();
     else music.stop();
-  }, [booting, hud?.phase]);
+  }, [booting, hud?.phase, driveOpen]);
 
   // Stream the real NCS track when the project ships it, otherwise the synth bed plays
   useEffect(() => {
@@ -815,10 +857,43 @@ export function App() {
       const car = getCarById(nextCarId);
       setCarId(car.id);
       persistPrefs({ carId: car.id });
-      engineRef.current?.setPlayerCar(car.id);
+      engineRef.current?.setPlayerLivery(
+        applyCustomization(car.livery, loadCustomization())
+      );
     },
     [persistPrefs]
   );
+
+  const handleBuyCar = useCallback(
+    (nextCarId: string) => {
+      const { wallet: nextWallet, ok } = buyCar(nextCarId);
+      setWallet(nextWallet);
+      if (ok) handleSelectCar(nextCarId);
+    },
+    [handleSelectCar]
+  );
+
+  const handleCustomizationChange = useCallback((next: CarCustomization) => {
+    setCustomization(next);
+    saveCustomization(next);
+    engineRef.current?.setPlayerLivery(
+      applyCustomization(getCarById(prefsRef.current.carId).livery, next)
+    );
+  }, []);
+
+  const handleClaimDaily = useCallback(() => {
+    const { wallet: nextWallet, amount } = claimDailyReward();
+    setWallet(nextWallet);
+    if (amount > 0) setLastCoins(amount);
+    audioRef.current?.unlock();
+  }, []);
+
+  const handleDriveRaceComplete = useCallback((res: DriveRaceResult) => {
+    setWallet(awardCoins(res.coinsEarned, { win: res.placement === 1 }));
+    const { records, isBest } = saveDriveResult(res.trackId, res.timeSeconds, res.placement);
+    setDriveRecords(records);
+    return { isBest };
+  }, []);
 
   const handleToggleMute = useCallback(() => {
     audioRef.current?.unlock();
@@ -878,6 +953,7 @@ export function App() {
 
       const engine = engineRef.current;
       if (!engine) return;
+      if (driveOpenRef.current) return; // Drive GP owns the keyboard
 
       if (e.key === "Escape") {
         e.preventDefault();
@@ -1021,9 +1097,18 @@ export function App() {
             onStart={handleStart}
             onOpenScores={() => {
               audioRef.current?.unlock();
+              setScoresInitialTab(undefined);
               setShowScores(true);
             }}
             onToggleMute={handleToggleMute}
+            coins={wallet.coins}
+            dailyAvailable={dailyRewardAvailable(wallet)}
+            onClaimDaily={handleClaimDaily}
+            onOpenDrive={() => {
+              audioRef.current?.unlock();
+              setDriveOpen(true);
+            }}
+            previewLivery={effectiveLivery}
           />
         )}
 
@@ -1087,6 +1172,7 @@ export function App() {
         <ResultsOverlay
           hud={hud}
           isNewRecord={isNewRecord}
+          coinsEarned={lastCoins}
           driverName={driverName}
           onDriverNameChange={handleDriverNameChange}
           onRestart={handleRestart}
@@ -1100,6 +1186,9 @@ export function App() {
         <HighScoresModal
           entries={highScores}
           initialMode={mode}
+          initialTab={scoresInitialTab}
+          driveRecords={driveRecords}
+          driverName={driverName}
           highlightId={lastSavedId}
           onClear={handleClearScores}
           onClose={() => setShowScores(false)}
@@ -1110,7 +1199,12 @@ export function App() {
       {showGarage && (
         <GarageModal
           carId={carId}
+          coins={wallet.coins}
+          ownedCars={wallet.ownedCars}
+          customization={customization}
           onSelectCar={handleSelectCar}
+          onBuyCar={handleBuyCar}
+          onCustomizationChange={handleCustomizationChange}
           onClose={() => setShowGarage(false)}
         />
       )}
@@ -1133,6 +1227,30 @@ export function App() {
           onToggleGhost={handleToggleGhost}
           onClearGhosts={handleClearGhosts}
           onClose={() => setShowTrackConfig(false)}
+        />
+      )}
+
+      {/* Drive GP — steering mode (full-screen, own 3D renderer) */}
+      {driveOpen && (
+        <DriveGame
+          driverName={driverName}
+          carId={carId}
+          livery={effectiveLivery}
+          rimHex={customization.rim}
+          ownedCars={wallet.ownedCars}
+          coins={wallet.coins}
+          muted={muted}
+          trackId={driveTrackId}
+          onTrackChange={setDriveTrackId}
+          onToggleMute={handleToggleMute}
+          onSelectCar={handleSelectCar}
+          onOpenGarage={() => setShowGarage(true)}
+          onOpenRecords={() => {
+            setScoresInitialTab("drive");
+            setShowScores(true);
+          }}
+          onExit={() => setDriveOpen(false)}
+          onRaceComplete={handleDriveRaceComplete}
         />
       )}
 

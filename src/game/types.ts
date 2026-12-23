@@ -229,6 +229,42 @@ export interface HudSnapshot {
   }>;
 }
 
+/** Per-car performance & economy meta (top speed in m/s comes from constants). */
+export interface CarMeta {
+  price: number;
+  topSpeedMps: number;
+  handling: number; // 0..100 display stat
+  nitro: number; // 0..100 display stat
+  classLabel: string;
+}
+
+/** Player paint-shop choices applied on top of the selected car's livery. */
+export interface CarCustomization {
+  paint: string | null; // hex body colour override
+  stripeStyle: StripeStyle | null;
+  wingStyle: WingStyle | null;
+  rim: string | null; // hex rim finish (drive mode)
+  glow: string | null; // hex underglow override
+}
+
+/** Coin wallet + garage ownership persisted on this device. */
+export interface Wallet {
+  coins: number;
+  ownedCars: string[];
+  races: number;
+  wins: number;
+  lastDailyClaim: string; // yyyy-mm-dd local, "" if never claimed
+}
+
+/** Best drive-mode finish per track. */
+export interface DriveRecord {
+  trackId: string;
+  bestTimeSeconds: number | null;
+  races: number;
+  wins: number;
+  updatedAt: number;
+}
+
 export type GameAudioEvent =
   | { type: "countdown"; step: number }
   | { type: "go" }
