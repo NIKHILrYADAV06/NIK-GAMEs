@@ -1109,6 +1109,8 @@ export function App() {
               setDriveOpen(true);
             }}
             previewLivery={effectiveLivery}
+            driveTrackId={driveTrackId}
+            onSelectDriveTrack={setDriveTrackId}
           />
         )}
 
