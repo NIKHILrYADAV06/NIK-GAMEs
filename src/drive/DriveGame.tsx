@@ -3,7 +3,7 @@ import * as THREE from "three";
 import { RoomEnvironment } from "three/examples/jsm/environments/RoomEnvironment.js";
 import {
   ChevronLeft, ChevronRight, Coins, Crown, Flag, Gauge, Home, Pause, Play,
-  RotateCcw, Timer, Trophy, Users, Volume2, VolumeX, Wifi, Wrench, X, Zap,
+  RotateCcw, RotateCw, Timer, Trophy, Users, Volume2, VolumeX, Wifi, Wrench, X, Zap,
 } from "lucide-react";
 import { CAR_CATALOG, DRIVE_PLACEMENT_COINS, getCarById, getCarMeta } from "../game/constants";
 import type { CarLivery } from "../game/types";
@@ -92,6 +92,33 @@ export function DriveGame(props: DriveGameProps) {
   } = props;
   const trackId = props.trackId;
   const trackDef = getTrackById(trackId);
+
+  // Landscape guidance for the 3D chase view on portrait phones.
+  const [isPortrait, setIsPortrait] = useState(false);
+  const [rotateDismissed, setRotateDismissed] = useState(false);
+  useEffect(() => {
+    const mq = window.matchMedia("(orientation: portrait)");
+    const update = () => setIsPortrait(mq.matches);
+    update();
+    mq.addEventListener?.("change", update);
+    return () => mq.removeEventListener?.("change", update);
+  }, []);
+  const tryLockLandscape = useCallback(async () => {
+    try {
+      const el = document.documentElement as HTMLElement & {
+        requestFullscreen?: () => Promise<void>;
+      };
+      if (!document.fullscreenElement && el.requestFullscreen) {
+        await el.requestFullscreen();
+      }
+      const orientation = window.screen.orientation as ScreenOrientation & {
+        lock?: (o: string) => Promise<void>;
+      };
+      await orientation.lock?.("landscape");
+    } catch {
+      // iOS / unsupported browsers: the prompt simply remains as guidance.
+    }
+  }, []);
 
   const [screen, setScreen] = useState<"lobby" | "racing" | "paused" | "results">("lobby");
   const [hud, setHud] = useState<HudState | null>(null);
@@ -1071,8 +1098,10 @@ export function DriveGame(props: DriveGameProps) {
         camLookRef.current.lerp(new THREE.Vector3(poseP.x, 0.9, poseP.z), Math.min(1, dt * 3));
         cam.fov += (52 - cam.fov) * Math.min(1, dt * 3);
       } else {
-        const dist = 9.5 + speedFactor * 2.6 + nitroBoost * 1.2;
-        const height = 3.4 + speedFactor * 0.9;
+        // Portrait phones get a pulled-back, wider chase view so the road ahead stays readable.
+        const portraitPull = cam.aspect > 0 && cam.aspect < 1 ? 1.32 : 1;
+        const dist = (9.5 + speedFactor * 2.6 + nitroBoost * 1.2) * portraitPull;
+        const height = (3.4 + speedFactor * 0.9) * (portraitPull > 1 ? 1.18 : 1);
         const desired = new THREE.Vector3(
           poseP.x - poseP.tx * dist + poseP.nx * p.lat * -0.22,
           height,
@@ -1086,7 +1115,7 @@ export function DriveGame(props: DriveGameProps) {
           poseP.z + poseP.tz * 13
         );
         camLookRef.current.lerp(lookTarget, 1 - Math.exp(-dt * 9));
-        const targetFov = 62 + speedFactor * 7 + nitroBoost * 12;
+        const targetFov = 62 + speedFactor * 7 + nitroBoost * 12 + (portraitPull > 1 ? 7 : 0);
         cam.fov += (targetFov - cam.fov) * Math.min(1, dt * 5);
       }
       shakeRef.current *= Math.exp(-5 * dt);
@@ -1358,6 +1387,20 @@ export function DriveGame(props: DriveGameProps) {
             </div>
           </div>
 
+          {/* Landscape nudge (portrait phones only, dismissible) */}
+          {isPortrait && isTouchUi && !rotateDismissed && screen === "racing" && (
+            <div className="absolute top-16 left-1/2 z-20 -translate-x-1/2 sm:top-20">
+              <div className="flex items-center gap-1 rounded-full border border-sky-300/50 bg-black/65 py-1 pr-1 pl-3 backdrop-blur-md">
+                <button type="button" onClick={() => void tryLockLandscape()} className="font-display flex cursor-pointer items-center gap-1.5 text-[9px] font-bold tracking-[0.14em] text-sky-100 uppercase">
+                  <RotateCw className="h-3 w-3" /> Rotate for landscape 3D
+                </button>
+                <button type="button" onClick={() => setRotateDismissed(true)} aria-label="Dismiss rotation hint" className="flex h-6 w-6 cursor-pointer items-center justify-center rounded-full text-white/60 transition hover:text-white active:scale-95">
+                  <X className="h-3 w-3" />
+                </button>
+              </div>
+            </div>
+          )}
+
           {/* Centre message */}
           {hud.message && (
             <div key={hud.message + hud.raceTime} className="pointer-events-none absolute top-[26%] left-1/2 z-20 -translate-x-1/2">
@@ -1468,6 +1511,17 @@ export function DriveGame(props: DriveGameProps) {
           <div className="relative px-3 pb-safe edge-safe-hud sm:px-4" style={{ paddingBottom: "max(0.75rem, env(safe-area-inset-bottom))" }}>
             <div className="mx-auto w-full max-w-2xl">
               <p className="font-mono-race text-center text-[9px] font-semibold tracking-[0.44em] text-white/45 uppercase">Steering GP · Third-person chase cam</p>
+              {isPortrait && isTouchUi && !rotateDismissed && (
+                <div className="mt-2 flex justify-center">
+                  <button
+                    type="button"
+                    onClick={() => void tryLockLandscape()}
+                    className="font-display flex cursor-pointer items-center gap-1.5 rounded-full border border-sky-300/50 bg-sky-400/20 px-3 py-1.5 text-[10px] font-bold tracking-[0.14em] text-sky-100 uppercase backdrop-blur-md transition hover:bg-sky-300 hover:text-black active:scale-95"
+                  >
+                    <RotateCw className="h-3.5 w-3.5" /> Rotate device — best in landscape 3D
+                  </button>
+                </div>
+              )}
               <h2 className="font-display mt-1 text-center text-3xl font-bold italic tracking-tight sm:text-4xl">
                 DRIVE <span className="bg-gradient-to-b from-white to-neutral-500 bg-clip-text text-transparent">GP</span>
               </h2>
