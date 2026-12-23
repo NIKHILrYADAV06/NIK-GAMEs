@@ -1,0 +1,1752 @@
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import * as THREE from "three";
+import { RoomEnvironment } from "three/examples/jsm/environments/RoomEnvironment.js";
+import {
+  ChevronLeft, ChevronRight, Coins, Crown, Flag, Gauge, Home, Pause, Play,
+  RotateCcw, Timer, Trophy, Users, Volume2, VolumeX, Wifi, Wrench, X, Zap,
+} from "lucide-react";
+import { CAR_CATALOG, DRIVE_PLACEMENT_COINS, getCarById, getCarMeta } from "../game/constants";
+import type { CarLivery } from "../game/types";
+import { CarPreview } from "../components/CarPreview";
+import { cn } from "../utils/cn";
+import { DriveAudio } from "./audio";
+import { buildDriveCar, type DriveCarBuild } from "./carFactory";
+import { DriveNet, randomDriveRoomCode, type DriveNetStatus, type DrivePeerState } from "./net";
+import { DriveSim, type DriveInput, type SimRacer } from "./sim";
+import { DRIVE_TRACKS, TrackCurve, getTrackById, type DriveTrackDef } from "./tracks";
+
+export interface DriveRaceResult {
+  trackId: string;
+  placement: number;
+  timeSeconds: number;
+  overtakes: number;
+  nearMisses: number;
+  coinsEarned: number;
+  breakdown: { base: number; trackBonus: number; overtakeBonus: number; nearMissBonus: number };
+}
+
+interface DriveGameProps {
+  driverName: string;
+  carId: string;
+  livery: CarLivery;
+  rimHex: string | null;
+  ownedCars: string[];
+  coins: number;
+  muted: boolean;
+  trackId: string;
+  onTrackChange: (trackId: string) => void;
+  onToggleMute: () => void;
+  onSelectCar: (carId: string) => void;
+  onOpenGarage: () => void;
+  onOpenRecords: () => void;
+  onExit: () => void;
+  onRaceComplete: (result: DriveRaceResult) => { isBest: boolean };
+}
+
+const AI_GRID = [
+  { name: "NIKHIL", carId: "venom", variant: 1, topDelta: 0.6 },
+  { name: "MANAV", carId: "ultraviolet", variant: 0, topDelta: 1.9 },
+  { name: "ANAND", carId: "chrome", variant: 2, topDelta: -0.6 },
+  { name: "ARJUN", carId: "inferno", variant: 2, topDelta: 1.2 },
+  { name: "ZARA", carId: "solaris", variant: 1, topDelta: -1.6 },
+];
+
+function mulberry32(seed: number) {
+  return () => {
+    seed |= 0;
+    seed = (seed + 0x6d2b79f5) | 0;
+    let t = Math.imul(seed ^ (seed >>> 15), 1 | seed);
+    t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
+    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+  };
+}
+
+function fmtTime(sec: number): string {
+  if (!isFinite(sec) || sec <= 0) return "—";
+  const m = Math.floor(sec / 60);
+  const s = sec - m * 60;
+  return m > 0 ? `${m}:${s.toFixed(1).padStart(4, "0")}` : `${s.toFixed(1)}s`;
+}
+
+interface HudState {
+  speedKmh: number;
+  speedNorm: number;
+  lap: number;
+  placement: number;
+  totalRacers: number;
+  nitro: number;
+  nitroActive: boolean;
+  drafting: boolean;
+  offroad: boolean;
+  raceTime: number;
+  countdownStep: number;
+  standings: Array<{ id: string; name: string; isPlayer: boolean; gap: string; color: string }>;
+  dots: Array<{ id: string; mx: number; my: number; isPlayer: boolean }>;
+  message: string | null;
+}
+
+export function DriveGame(props: DriveGameProps) {
+  const {
+    driverName, carId, livery, rimHex, ownedCars, coins, muted,
+    onToggleMute, onSelectCar, onOpenGarage, onOpenRecords, onExit, onRaceComplete,
+  } = props;
+  const trackId = props.trackId;
+  const trackDef = getTrackById(trackId);
+
+  const [screen, setScreen] = useState<"lobby" | "racing" | "paused" | "results">("lobby");
+  const [hud, setHud] = useState<HudState | null>(null);
+  const [netStatus, setNetStatus] = useState<DriveNetStatus>("idle");
+  const [netMessage, setNetMessage] = useState("");
+  const [roomCode, setRoomCode] = useState("");
+  const [joinCode, setJoinCode] = useState("");
+  const [isHost, setIsHost] = useState(false);
+  const [peerNames, setPeerNames] = useState<string[]>([]);
+  const [autoThrottle, setAutoThrottle] = useState(true);
+  const [webglOk, setWebglOk] = useState(true);
+  const [result, setResult] = useState<(DriveRaceResult & { isBest: boolean }) | null>(null);
+  const [isTouchUi] = useState(
+    () =>
+      typeof window !== "undefined" &&
+      (window.matchMedia?.("(pointer: coarse)").matches || "ontouchstart" in window || window.innerWidth < 900)
+  );
+
+  const containerRef = useRef<HTMLDivElement | null>(null);
+  const canvasRef = useRef<HTMLCanvasElement | null>(null);
+  const rendererRef = useRef<THREE.WebGLRenderer | null>(null);
+  const sceneRef = useRef<THREE.Scene | null>(null);
+  const cameraRef = useRef<THREE.PerspectiveCamera | null>(null);
+  const carsGroupRef = useRef<THREE.Group | null>(null);
+  const carMeshes = useRef(new Map<string, DriveCarBuild>());
+  const carSigs = useRef(new Map<string, string>());
+  const simRef = useRef<DriveSim | null>(null);
+  const curveRef = useRef<TrackCurve | null>(null);
+  const audioRef = useRef<DriveAudio | null>(null);
+  const netRef = useRef<DriveNet | null>(null);
+  const peersRef = useRef<DrivePeerState[]>([]);
+  const clientIdRef = useRef(`drv-${Math.random().toString(16).slice(2, 10)}`);
+  const screenRef = useRef(screen);
+  const pausedRef = useRef(false);
+  const awardedRef = useRef(false);
+  const pendingStartAtRef = useRef<number | null>(null);
+  const messageRef = useRef<{ text: string; until: number } | null>(null);
+  const shakeRef = useRef(0);
+  const camPosRef = useRef(new THREE.Vector3(0, 6, 14));
+  const camLookRef = useRef(new THREE.Vector3());
+  const prevSpeeds = useRef(new Map<string, number>());
+
+  const inputRef = useRef({
+    left: false, right: false, gas: false, brake: false, nitro: false,
+    steerSmooth: 0,
+  });
+  const keysRef = useRef(new Set<string>());
+
+  screenRef.current = screen;
+
+  const trackLengths = useMemo(() => {
+    const map = new Map<string, number>();
+    for (const t of DRIVE_TRACKS) map.set(t.id, new TrackCurve(t).length);
+    return map;
+  }, []);
+
+  const minimapPath = useMemo(() => {
+    const curve = new TrackCurve(getTrackById(trackId));
+    return curve.mapPoints.map(([x, y], i) => `${i === 0 ? "M" : "L"}${(x * 100).toFixed(1)},${(y * 100).toFixed(1)}`).join(" ");
+  }, [trackId]);
+
+  // Latest-props ref so the long-lived render loop always sees fresh values.
+  const livePropsRef = useRef({ livery, carId });
+  livePropsRef.current = { livery, carId };
+
+  /* ------------------------------------------------------------------ */
+  /* Sim + mesh management                                               */
+  /* ------------------------------------------------------------------ */
+
+  const buildSim = useCallback(
+    (def: DriveTrackDef) => {
+      const meta = getCarMeta(carId);
+      const racers = [
+        { id: "player", name: driverName || "DRIVER", isPlayer: true, topSpeed: meta.topSpeedMps, handling: meta.handling, nitroStat: meta.nitro },
+        ...AI_GRID.map((ai, i) => ({
+          id: `ai-${i}`,
+          name: ai.name,
+          isPlayer: false,
+          topSpeed: Math.min(50, Math.max(42, meta.topSpeedMps + ai.topDelta)),
+          handling: 68 + ((i * 7) % 20),
+          nitroStat: 66 + ((i * 11) % 22),
+        })),
+      ];
+      const sim = new DriveSim(def, racers);
+      simRef.current = sim;
+      curveRef.current = sim.curve;
+      return sim;
+    },
+    [carId, driverName]
+  );
+
+  const ensureCarMesh = useCallback(
+    (racer: SimRacer, slot: number) => {
+      const sceneCars = carsGroupRef.current;
+      if (!sceneCars) return null;
+      let name = racer.name;
+      let carLivery: CarLivery;
+      let variant: number;
+      let rim: string | null = null;
+      let isPlayer = racer.isPlayer;
+      if (racer.isPlayer) {
+        carLivery = livery;
+        variant = Math.max(0, CAR_CATALOG.findIndex((c) => c.id === carId));
+        rim = rimHex;
+      } else if (racer.remote) {
+        const peer = peersRef.current[slot - 1];
+        const pid = peer?.carId ?? "phantom";
+        carLivery = getCarById(pid).livery;
+        variant = Math.max(0, CAR_CATALOG.findIndex((c) => c.id === pid));
+        name = peer?.name ?? racer.name;
+      } else {
+        const ai = AI_GRID[slot - 1] ?? AI_GRID[0];
+        carLivery = getCarById(ai.carId).livery;
+        variant = ai.variant;
+        name = ai.name;
+      }
+      const sig = `${name}|${carLivery.body}|${carLivery.stripeStyle}|${carLivery.wingStyle}|${carLivery.glow}|${variant}|${rim ?? ""}`;
+      if (carSigs.current.get(racer.id) === sig) {
+        return carMeshes.current.get(racer.id) ?? null;
+      }
+      const old = carMeshes.current.get(racer.id);
+      if (old) sceneCars.remove(old.group);
+      const build = buildDriveCar({ livery: carLivery, name, variant, rimHex: rim ?? undefined, isPlayer });
+      build.group.rotation.order = "YXZ";
+      sceneCars.add(build.group);
+      carMeshes.current.set(racer.id, build);
+      carSigs.current.set(racer.id, sig);
+      if (isPlayer && (trackDef.scenery === "neon" || trackDef.scenery === "city")) {
+        const spot = new THREE.SpotLight(0xffe9b8, 220, 95, 0.46, 0.55, 1.2);
+        spot.position.set(0, 0.9, 2.1);
+        const target = new THREE.Object3D();
+        target.position.set(0, 0.1, 26);
+        build.group.add(target);
+        spot.target = target;
+        build.group.add(spot);
+      }
+      return build;
+    },
+    [livery, rimHex, carId, trackDef.scenery]
+  );
+
+  const ensureCarMeshRef = useRef(ensureCarMesh);
+  ensureCarMeshRef.current = ensureCarMesh;
+
+  /** Reconcile sim AI slots with live multiplayer peers. */
+  const reconcilePeers = useCallback(() => {
+    const sim = simRef.current;
+    if (!sim) return;
+    const peers = peersRef.current.slice(0, 5);
+    for (let slot = 1; slot <= 5; slot++) {
+      const r = sim.racers[slot];
+      if (!r) continue;
+      const peer = peers[slot - 1];
+      if (peer) {
+        if (!r.remote || r.name !== peer.name) {
+          r.remote = true;
+          r.name = peer.name;
+          carSigs.current.delete(r.id);
+        }
+      } else if (r.remote) {
+        r.remote = false;
+        r.name = AI_GRID[slot - 1].name;
+        r.remoteTotal = null;
+        r.remoteLat = null;
+        carSigs.current.delete(r.id);
+      }
+    }
+  }, []);
+
+  /* ------------------------------------------------------------------ */
+  /* Track scene building                                                */
+  /* ------------------------------------------------------------------ */
+
+  const disposeScene = useCallback((scene: THREE.Scene) => {
+    scene.traverse((obj) => {
+      const mesh = obj as THREE.Mesh;
+      if (mesh.geometry) mesh.geometry.dispose();
+      const mat = (mesh as THREE.Mesh).material as THREE.Material | THREE.Material[] | undefined;
+      if (Array.isArray(mat)) mat.forEach((m) => { (m as THREE.MeshBasicMaterial).map?.dispose(); m.dispose(); });
+      else if (mat) { (mat as THREE.MeshBasicMaterial).map?.dispose(); mat.dispose(); }
+    });
+  }, []);
+
+  const buildTrackScene = useCallback(
+    (def: DriveTrackDef, curve: TrackCurve) => {
+      const renderer = rendererRef.current;
+      const oldScene = sceneRef.current;
+      if (oldScene) disposeScene(oldScene);
+      carMeshes.current.clear();
+      carSigs.current.clear();
+
+      const scene = new THREE.Scene();
+      scene.background = new THREE.Color(def.colors.fog);
+      scene.fog = new THREE.Fog(def.colors.fog, 95, 560);
+      if (renderer) {
+        const pmrem = new THREE.PMREMGenerator(renderer);
+        scene.environment = pmrem.fromScene(new RoomEnvironment(), 0.04).texture;
+        scene.environmentIntensity = 0.32;
+      }
+      sceneRef.current = scene;
+      carsGroupRef.current = new THREE.Group();
+      scene.add(carsGroupRef.current);
+
+      const rand = mulberry32(9871 + def.id.length * 131 + def.points.length * 17);
+      const halfW = def.roadWidth / 2;
+
+      // Lights
+      const ambient = new THREE.AmbientLight(def.colors.ambient, def.colors.ambientIntensity);
+      scene.add(ambient);
+      const hemi = new THREE.HemisphereLight(def.colors.skyMid, def.colors.ground, 0.55);
+      scene.add(hemi);
+      const sun = new THREE.DirectionalLight(def.colors.dir, def.colors.dirIntensity);
+      sun.name = "sun";
+      scene.add(sun);
+      scene.add(sun.target);
+
+      // Sky dome with painted gradient (+ stars on night circuits)
+      {
+        const c = document.createElement("canvas");
+        c.width = 64; c.height = 512;
+        const ctx = c.getContext("2d")!;
+        const g = ctx.createLinearGradient(0, 0, 0, 512);
+        g.addColorStop(0, def.colors.skyTop);
+        g.addColorStop(0.55, def.colors.skyMid);
+        g.addColorStop(0.82, def.colors.skyHorizon);
+        g.addColorStop(1, def.colors.skyHorizon);
+        ctx.fillStyle = g;
+        ctx.fillRect(0, 0, 64, 512);
+        if (def.colors.stars) {
+          ctx.fillStyle = "rgba(255,255,255,0.85)";
+          for (let i = 0; i < 140; i++) {
+            ctx.globalAlpha = 0.25 + rand() * 0.7;
+            ctx.fillRect(rand() * 64, rand() * 260, 1.4, 1.4);
+          }
+          ctx.globalAlpha = 1;
+        }
+        const tex = new THREE.CanvasTexture(c);
+        tex.colorSpace = THREE.SRGBColorSpace;
+        const sky = new THREE.Mesh(
+          new THREE.SphereGeometry(1500, 24, 12),
+          new THREE.MeshBasicMaterial({ map: tex, side: THREE.BackSide, fog: false, depthWrite: false })
+        );
+        sky.name = "sky";
+        scene.add(sky);
+      }
+
+      // Ground
+      const ground = new THREE.Mesh(
+        new THREE.CircleGeometry(2300, 40),
+        new THREE.MeshStandardMaterial({ color: def.colors.ground, roughness: 1 })
+      );
+      ground.rotation.x = -Math.PI / 2;
+      ground.position.y = -0.09;
+      scene.add(ground);
+
+      // Road ribbon
+      const buildRibbon = (
+        innerOff: number,
+        outerOff: number,
+        y: number,
+        material: THREE.Material,
+        vScale = 10,
+        colorFn?: (segIdx: number) => THREE.Color
+      ) => {
+        const step = 3;
+        const rows: number[] = [];
+        for (let i = 0; i < curve.samples.length; i += step) rows.push(i);
+        rows.push(0);
+        const pos: number[] = [];
+        const uv: number[] = [];
+        const col: number[] = [];
+        const idx: number[] = [];
+        rows.forEach((si, ri) => {
+          const s = si === 0 && ri > 0 ? curve.length : curve.samples[si].cum;
+          const f = curve.frameAt(s);
+          const twoRows = ri;
+          void twoRows;
+          for (const off of [innerOff, outerOff]) {
+            pos.push(f.x + f.nx * off, y, f.z + f.nz * off);
+            uv.push(off === innerOff ? 0 : 1, s / vScale);
+            if (colorFn) {
+              const cc = colorFn(ri);
+              col.push(cc.r, cc.g, cc.b);
+            }
+          }
+          if (ri > 0) {
+            const a = (ri - 1) * 2;
+            idx.push(a, a + 1, a + 2, a + 1, a + 3, a + 2);
+          }
+        });
+        const geo = new THREE.BufferGeometry();
+        geo.setAttribute("position", new THREE.Float32BufferAttribute(pos, 3));
+        geo.setAttribute("uv", new THREE.Float32BufferAttribute(uv, 2));
+        if (colorFn) geo.setAttribute("color", new THREE.Float32BufferAttribute(col, 3));
+        geo.setIndex(idx);
+        geo.computeVertexNormals();
+        const mesh = new THREE.Mesh(geo, material);
+        scene.add(mesh);
+        return mesh;
+      };
+
+      // Asphalt texture with edges + centre dashes
+      const roadTex = (() => {
+        const c = document.createElement("canvas");
+        c.width = 256; c.height = 256;
+        const ctx = c.getContext("2d")!;
+        ctx.fillStyle = def.colors.asphalt;
+        ctx.fillRect(0, 0, 256, 256);
+        for (let i = 0; i < 1800; i++) {
+          ctx.fillStyle = Math.random() > 0.5 ? "rgba(255,255,255,0.045)" : "rgba(0,0,0,0.14)";
+          ctx.fillRect(Math.random() * 256, Math.random() * 256, 2, 2);
+        }
+        ctx.fillStyle = "rgba(247,243,232,0.75)";
+        ctx.fillRect(7, 0, 5, 256);
+        ctx.fillRect(244, 0, 5, 256);
+        ctx.fillStyle = def.colors.accent;
+        ctx.globalAlpha = 0.85;
+        ctx.fillRect(126, 12, 4, 86);
+        ctx.globalAlpha = 1;
+        const tex = new THREE.CanvasTexture(c);
+        tex.wrapS = THREE.RepeatWrapping;
+        tex.wrapT = THREE.RepeatWrapping;
+        tex.colorSpace = THREE.SRGBColorSpace;
+        tex.anisotropy = 4;
+        return tex;
+      })();
+      buildRibbon(-halfW, halfW, 0, new THREE.MeshStandardMaterial({ map: roadTex, roughness: 0.94, metalness: 0.02 }));
+
+      // Kerbs with alternating vertex colours
+      const kerbMat = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.72 });
+      const colA = new THREE.Color(def.colors.kerbA);
+      const colB = new THREE.Color(def.colors.kerbB);
+      buildRibbon(-halfW - 1.15, -halfW - 0.02, 0.015, kerbMat, 10, (ri) => (Math.floor(ri / 2) % 2 === 0 ? colA : colB));
+      buildRibbon(halfW + 0.02, halfW + 1.15, 0.015, kerbMat, 10, (ri) => (Math.floor(ri / 2) % 2 === 0 ? colB : colA));
+
+      // Start line + gantry
+      {
+        const f = curve.frameAt(0);
+        const c = document.createElement("canvas");
+        c.width = 256; c.height = 32;
+        const ctx = c.getContext("2d")!;
+        for (let y = 0; y < 2; y++) for (let x = 0; x < 16; x++) {
+          ctx.fillStyle = (x + y) % 2 === 0 ? "#FAF6EE" : "#101218";
+          ctx.fillRect(x * 16, y * 16, 16, 16);
+        }
+        const tex = new THREE.CanvasTexture(c);
+        tex.colorSpace = THREE.SRGBColorSpace;
+        const line = new THREE.Mesh(
+          new THREE.PlaneGeometry(def.roadWidth, 2.4),
+          new THREE.MeshBasicMaterial({ map: tex })
+        );
+        line.rotation.x = -Math.PI / 2;
+        line.rotation.z = Math.atan2(f.tx, f.tz);
+        line.position.set(f.x, 0.025, f.z);
+        scene.add(line);
+
+        const gantry = new THREE.Group();
+        const pillarMat = new THREE.MeshStandardMaterial({ color: 0x232836, roughness: 0.45, metalness: 0.6 });
+        for (const sx of [-1, 1]) {
+          const pillar = new THREE.Mesh(new THREE.BoxGeometry(0.55, 6.2, 0.55), pillarMat);
+          pillar.position.set(sx * (halfW + 1.4), 3.1, 0);
+          gantry.add(pillar);
+        }
+        const beam = new THREE.Mesh(new THREE.BoxGeometry(def.roadWidth + 3.4, 0.5, 0.5), pillarMat);
+        beam.position.set(0, 6.1, 0);
+        gantry.add(beam);
+        const bc = document.createElement("canvas");
+        bc.width = 1024; bc.height = 160;
+        const bctx = bc.getContext("2d")!;
+        bctx.fillStyle = "#0B0E16";
+        bctx.fillRect(0, 0, 1024, 160);
+        for (let x = 0; x < 64; x++) {
+          bctx.fillStyle = x % 2 === 0 ? "#FFFFFF" : "#0B0E16";
+          bctx.fillRect(x * 16, 0, 16, 18);
+          bctx.fillStyle = x % 2 === 0 ? "#0B0E16" : "#FFFFFF";
+          bctx.fillRect(x * 16, 142, 16, 18);
+        }
+        bctx.fillStyle = def.colors.accent;
+        bctx.fillRect(0, 30, 1024, 6);
+        bctx.fillStyle = "#FFFFFF";
+        bctx.font = 'italic 700 74px "Chakra Petch", sans-serif';
+        bctx.textAlign = "center";
+        bctx.fillText(def.name, 512, 108);
+        const btex = new THREE.CanvasTexture(bc);
+        btex.colorSpace = THREE.SRGBColorSpace;
+        const board = new THREE.Mesh(
+          new THREE.PlaneGeometry(Math.min(11, def.roadWidth + 1), 1.9),
+          new THREE.MeshBasicMaterial({ map: btex, side: THREE.DoubleSide })
+        );
+        board.position.set(0, 5.1, 0.3);
+        gantry.add(board);
+        gantry.position.set(f.x, 0, f.z);
+        gantry.rotation.y = Math.atan2(f.tx, f.tz) - Math.PI / 2;
+        scene.add(gantry);
+      }
+
+      // ---- Scenery (instanced) -------------------------------------------------
+      const dummy = new THREE.Object3D();
+      const place = (
+        mesh: THREE.InstancedMesh,
+        i: number,
+        s: number,
+        latOff: number,
+        y: number,
+        yaw: number,
+        sx: number, sy: number, sz: number
+      ) => {
+        const f = curve.frameAt(s);
+        dummy.position.set(f.x + f.nx * latOff, y, f.z + f.nz * latOff);
+        dummy.rotation.set(0, yaw, 0);
+        dummy.scale.set(sx, sy, sz);
+        dummy.updateMatrix();
+        mesh.setMatrixAt(i, dummy.matrix);
+      };
+
+      const sceneryLen = curve.length;
+      const spacing = 26;
+      const perSide = Math.floor(sceneryLen / spacing);
+      const totalProps = perSide * 2;
+
+      if (def.scenery === "palms" || def.scenery === "alpine") {
+        const isPalm = def.scenery === "palms";
+        const trunkGeo = new THREE.CylinderGeometry(isPalm ? 0.14 : 0.22, isPalm ? 0.3 : 0.34, isPalm ? 5.2 : 3.2, 6);
+        trunkGeo.translate(0, (isPalm ? 5.2 : 3.2) / 2, 0);
+        const trunkMat = new THREE.MeshStandardMaterial({ color: isPalm ? 0x4A3626 : 0x3B2A1E, roughness: 0.95 });
+        const trunks = new THREE.InstancedMesh(trunkGeo, trunkMat, totalProps);
+        const folMat = new THREE.MeshStandardMaterial({ color: isPalm ? 0x1E4A2E : 0x22543A, roughness: 0.9, flatShading: true });
+        const folGeo = isPalm
+          ? new THREE.ConeGeometry(2.5, 1.1, 7)
+          : new THREE.ConeGeometry(1.9, 3.4, 7);
+        const folCount = isPalm ? totalProps * 5 : totalProps * 3;
+        const foliage = new THREE.InstancedMesh(folGeo, folMat, folCount);
+        let fi = 0;
+        for (let side = 0; side < 2; side++) {
+          const sgn = side === 0 ? -1 : 1;
+          for (let i = 0; i < perSide; i++) {
+            const s = (i * spacing + side * spacing * 0.5 + rand() * 6) % sceneryLen;
+            const latOff = sgn * (halfW + 4.5 + rand() * 7);
+            const idx = side * perSide + i;
+            const f = curve.frameAt(s);
+            const scale = 0.8 + rand() * 0.55;
+            dummy.position.set(f.x + f.nx * latOff, 0, f.z + f.nz * latOff);
+            dummy.rotation.set(sgn * (rand() * 0.08), rand() * Math.PI * 2, isPalm ? sgn * 0.14 : 0);
+            dummy.scale.setScalar(scale);
+            dummy.updateMatrix();
+            trunks.setMatrixAt(idx, dummy.matrix);
+            const topY = (isPalm ? 5.2 : 3.2) * scale;
+            const topX = dummy.position.x + (isPalm ? -sgn * 0.6 * scale : 0);
+            const topZ = dummy.position.z;
+            if (isPalm) {
+              for (let k = 0; k < 5; k++) {
+                const ang = (k / 5) * Math.PI * 2 + rand();
+                dummy.position.set(topX + Math.cos(ang) * 1.1 * scale, topY + 0.25, topZ + Math.sin(ang) * 1.1 * scale);
+                dummy.rotation.set(Math.sin(ang) * 0.85, 0, -Math.cos(ang) * 0.85);
+                dummy.scale.set(1, 1, 1.6 * scale);
+                dummy.updateMatrix();
+                foliage.setMatrixAt(fi++, dummy.matrix);
+              }
+            } else {
+              for (let k = 0; k < 3; k++) {
+                dummy.position.set(topX, 1.6 * scale + k * 1.7 * scale, topZ);
+                dummy.rotation.set(0, rand() * Math.PI, 0);
+                const fs = scale * (1 - k * 0.26);
+                dummy.scale.set(fs, fs, fs);
+                dummy.updateMatrix();
+                foliage.setMatrixAt(fi++, dummy.matrix);
+              }
+            }
+          }
+        }
+        foliage.count = fi;
+        scene.add(trunks, foliage);
+
+        // Mountain ring
+        const mtnGeo = new THREE.ConeGeometry(120, 170, 6);
+        const mtnMat = new THREE.MeshStandardMaterial({ color: def.scenery === "alpine" ? 0x5E7A6B : 0x4A3350, roughness: 1, flatShading: true });
+        const mtns = new THREE.InstancedMesh(mtnGeo, mtnMat, 16);
+        for (let i = 0; i < 16; i++) {
+          const ang = (i / 16) * Math.PI * 2 + rand() * 0.2;
+          const r = 780 + rand() * 260;
+          dummy.position.set(Math.cos(ang) * r, 40 + rand() * 30, Math.sin(ang) * r);
+          dummy.rotation.set(0, rand() * Math.PI, 0);
+          dummy.scale.set(1 + rand(), 0.7 + rand() * 0.8, 1 + rand());
+          dummy.updateMatrix();
+          mtns.setMatrixAt(i, dummy.matrix);
+        }
+        scene.add(mtns);
+      } else {
+        // City buildings with lit-window texture (neon / noir)
+        const neon = def.scenery === "neon";
+        const wc = document.createElement("canvas");
+        wc.width = 128; wc.height = 256;
+        const wctx = wc.getContext("2d")!;
+        wctx.fillStyle = neon ? "#0A0F24" : "#101010";
+        wctx.fillRect(0, 0, 128, 256);
+        for (let y = 8; y < 248; y += 16) {
+          for (let x = 8; x < 120; x += 16) {
+            const lit = rand() > (neon ? 0.45 : 0.55);
+            if (!lit) continue;
+            wctx.fillStyle = neon
+              ? (rand() > 0.5 ? "rgba(103,232,249,0.9)" : "rgba(251,191,36,0.85)")
+              : "rgba(245,245,245,0.8)";
+            wctx.fillRect(x, y, 9, 10);
+          }
+        }
+        const wtex = new THREE.CanvasTexture(wc);
+        wtex.colorSpace = THREE.SRGBColorSpace;
+        const bMat = new THREE.MeshBasicMaterial({ map: wtex });
+        const buildings = new THREE.InstancedMesh(new THREE.BoxGeometry(1, 1, 1), bMat, totalProps);
+        const tint = new THREE.Color();
+        for (let side = 0; side < 2; side++) {
+          const sgn = side === 0 ? -1 : 1;
+          for (let i = 0; i < perSide; i++) {
+            const s = (i * spacing + side * 9 + rand() * 8) % sceneryLen;
+            const latOff = sgn * (halfW + 15 + rand() * 26);
+            const f = curve.frameAt(s);
+            const w = 12 + rand() * 14;
+            const h = (neon ? 18 : 14) + rand() * (neon ? 34 : 26);
+            const d = 12 + rand() * 12;
+            place(buildings, side * perSide + i, s, latOff, h / 2 - 0.1, Math.atan2(f.tx, f.tz) + (rand() - 0.5) * 0.4, w, h, d);
+            tint.setHSL(neon ? 0.62 : 0, neon ? 0.25 : 0, 0.5 + rand() * 0.35);
+            buildings.setColorAt(side * perSide + i, tint);
+          }
+        }
+        scene.add(buildings);
+      }
+
+      // Trackside lamps (instanced poles + glowing heads)
+      {
+        const lampSpacing = 38;
+        const lampCount = Math.floor(sceneryLen / lampSpacing) * 1;
+        const poleGeo = new THREE.CylinderGeometry(0.09, 0.13, 6.4, 6);
+        poleGeo.translate(0, 3.2, 0);
+        const poles = new THREE.InstancedMesh(poleGeo, new THREE.MeshStandardMaterial({ color: 0x232836, roughness: 0.5, metalness: 0.6 }), lampCount);
+        const bulbGeo = new THREE.SphereGeometry(0.34, 10, 8);
+        const bulbs = new THREE.InstancedMesh(bulbGeo, new THREE.MeshBasicMaterial({ color: def.colors.accent }), lampCount);
+        for (let i = 0; i < lampCount; i++) {
+          const sgn = i % 2 === 0 ? -1 : 1;
+          const s = i * lampSpacing + rand() * 4;
+          const latOff = sgn * (halfW + 2.1);
+          place(poles, i, s, latOff, 0, 0, 1, 1, 1);
+          const f = curve.frameAt(s);
+          dummy.position.set(f.x + f.nx * (latOff - sgn * 0.9), 6.3, f.z + f.nz * (latOff - sgn * 0.9));
+          dummy.rotation.set(0, 0, 0);
+          dummy.scale.setScalar(1);
+          dummy.updateMatrix();
+          bulbs.setMatrixAt(i, dummy.matrix);
+        }
+        scene.add(poles, bulbs);
+      }
+
+      // Particle pool (sparks / nitro trail / drift puffs)
+      const pCount = 260;
+      const pGeo = new THREE.BufferGeometry();
+      const pPos = new Float32Array(pCount * 3);
+      const pCol = new Float32Array(pCount * 3);
+      for (let i = 0; i < pCount; i++) pPos[i * 3 + 1] = -50;
+      pGeo.setAttribute("position", new THREE.BufferAttribute(pPos, 3));
+      pGeo.setAttribute("color", new THREE.BufferAttribute(pCol, 3));
+      const pMat = new THREE.PointsMaterial({ size: 0.42, vertexColors: true, transparent: true, opacity: 0.9, depthWrite: false, blending: THREE.AdditiveBlending });
+      const points = new THREE.Points(pGeo, pMat);
+      points.name = "particles";
+      points.frustumCulled = false;
+      scene.add(points);
+      particlePoolRef.current = {
+        points, pos: pPos, col: pCol,
+        vel: new Float32Array(pCount * 3), life: new Float32Array(pCount), maxLife: new Float32Array(pCount),
+        cursor: 0,
+      };
+    },
+    [disposeScene]
+  );
+
+  const particlePoolRef = useRef<{
+    points: THREE.Points; pos: Float32Array; col: Float32Array;
+    vel: Float32Array; life: Float32Array; maxLife: Float32Array; cursor: number;
+  } | null>(null);
+
+  const emitParticles = useCallback((x: number, y: number, z: number, count: number, color: THREE.Color, speedSpread: number, up: number, lifeSec: number) => {
+    const pool = particlePoolRef.current;
+    if (!pool) return;
+    for (let n = 0; n < count; n++) {
+      const i = pool.cursor;
+      pool.cursor = (pool.cursor + 1) % pool.life.length;
+      pool.pos[i * 3] = x; pool.pos[i * 3 + 1] = y; pool.pos[i * 3 + 2] = z;
+      pool.vel[i * 3] = (Math.random() - 0.5) * speedSpread;
+      pool.vel[i * 3 + 1] = Math.random() * up;
+      pool.vel[i * 3 + 2] = (Math.random() - 0.5) * speedSpread;
+      pool.col[i * 3] = color.r; pool.col[i * 3 + 1] = color.g; pool.col[i * 3 + 2] = color.b;
+      pool.life[i] = 0;
+      pool.maxLife[i] = lifeSec * (0.5 + Math.random() * 0.8);
+    }
+  }, []);
+
+  const updateParticles = useCallback((dt: number) => {
+    const pool = particlePoolRef.current;
+    if (!pool) return;
+    for (let i = 0; i < pool.life.length; i++) {
+      if (pool.maxLife[i] <= 0) continue;
+      pool.life[i] += dt;
+      if (pool.life[i] >= pool.maxLife[i]) {
+        pool.maxLife[i] = 0;
+        pool.pos[i * 3 + 1] = -50;
+        continue;
+      }
+      pool.pos[i * 3] += pool.vel[i * 3] * dt;
+      pool.pos[i * 3 + 1] += pool.vel[i * 3 + 1] * dt;
+      pool.pos[i * 3 + 2] += pool.vel[i * 3 + 2] * dt;
+      pool.vel[i * 3 + 1] -= 2.2 * dt;
+    }
+    (pool.points.geometry.getAttribute("position") as THREE.BufferAttribute).needsUpdate = true;
+    (pool.points.geometry.getAttribute("color") as THREE.BufferAttribute).needsUpdate = true;
+  }, []);
+
+  /* ------------------------------------------------------------------ */
+  /* Race lifecycle                                                      */
+  /* ------------------------------------------------------------------ */
+
+  const resetRace = useCallback(() => {
+    const sim = simRef.current;
+    if (!sim) return;
+    sim.resetToGrid();
+    awardedRef.current = false;
+    setResult(null);
+    prevSpeeds.current.clear();
+    const p = sim.player;
+    const pose = sim.poseOf(p);
+    camPosRef.current.set(pose.x - pose.tx * 10, 4.2, pose.z - pose.tz * 10);
+    camLookRef.current.set(pose.x, 1, pose.z);
+  }, []);
+
+  const beginCountdown = useCallback(() => {
+    const sim = simRef.current;
+    if (!sim) return;
+    resetRace();
+    setScreen("racing");
+    pausedRef.current = false;
+    sim.startCountdown();
+    audioRef.current?.unlock();
+  }, [resetRace]);
+
+  const startRacePressed = useCallback(() => {
+    const net = netRef.current;
+    if (netStatus === "live" && net) {
+      if (!isHost) return;
+      const startAt = Date.now() + 3600;
+      net.publishStart(startAt);
+      pendingStartAtRef.current = startAt;
+      return;
+    }
+    beginCountdown();
+  }, [netStatus, isHost, beginCountdown]);
+
+  const finishRace = useCallback(() => {
+    const sim = simRef.current;
+    if (!sim || awardedRef.current) return;
+    awardedRef.current = true;
+    const placement = sim.placementOfPlayer();
+    const base = DRIVE_PLACEMENT_COINS[placement] ?? 45;
+    const breakdown = {
+      base,
+      trackBonus: Math.round(base * (trackDef.rewardMult - 1)),
+      overtakeBonus: sim.overtakes * 15,
+      nearMissBonus: sim.nearMisses * 10,
+    };
+    const coinsEarned = breakdown.base + breakdown.trackBonus + breakdown.overtakeBonus + breakdown.nearMissBonus;
+    const res: DriveRaceResult = {
+      trackId: trackDef.id,
+      placement,
+      timeSeconds: Number((sim.player.finishTime ?? sim.raceTime).toFixed(2)),
+      overtakes: sim.overtakes,
+      nearMisses: sim.nearMisses,
+      coinsEarned,
+      breakdown,
+    };
+    const { isBest } = onRaceComplete(res);
+    setResult({ ...res, isBest });
+    setScreen("results");
+    audioRef.current?.finish(placement === 1);
+    try {
+      navigator.vibrate?.([30, 40, 30, 40, 90]);
+    } catch { /* noop */ }
+    netRef.current?.publishState(sim.player.totalDist, sim.player.lat, sim.player.speed, true);
+  }, [onRaceComplete, trackDef]);
+
+  const finishRaceRef = useRef(finishRace);
+  finishRaceRef.current = finishRace;
+
+  const quitToLobby = useCallback(() => {
+    pausedRef.current = false;
+    resetRace();
+    setScreen("lobby");
+  }, [resetRace]);
+
+  /* ------------------------------------------------------------------ */
+  /* Networking                                                          */
+  /* ------------------------------------------------------------------ */
+
+  const setupNet = useCallback(
+    (code: string, host: boolean) => {
+      netRef.current?.leave();
+      const net = new DriveNet({ id: clientIdRef.current, name: driverName || "DRIVER", carId });
+      netRef.current = net;
+      setIsHost(host);
+      setRoomCode(code.toUpperCase());
+      net.onStatus = (status, message) => {
+        setNetStatus(status);
+        setNetMessage(message);
+      };
+      net.onPeers = (peers) => {
+        peersRef.current = peers;
+        setPeerNames(peers.map((p) => p.name));
+        reconcilePeers();
+      };
+      net.onStart = (startAt) => {
+        pendingStartAtRef.current = startAt;
+      };
+      void net.connect(code).catch(() => {
+        setNetStatus("error");
+      });
+    },
+    [driverName, carId, reconcilePeers]
+  );
+
+  const leaveNet = useCallback(() => {
+    netRef.current?.leave();
+    netRef.current = null;
+    peersRef.current = [];
+    setPeerNames([]);
+    setNetStatus("idle");
+    setNetMessage("");
+    setRoomCode("");
+    setIsHost(false);
+    reconcilePeers();
+  }, [reconcilePeers]);
+
+  /* ------------------------------------------------------------------ */
+  /* Main loop                                                           */
+  /* ------------------------------------------------------------------ */
+
+  useEffect(() => {
+    const canvas = canvasRef.current;
+    const container = containerRef.current;
+    if (!canvas || !container) return;
+    let renderer: THREE.WebGLRenderer;
+    try {
+      renderer = new THREE.WebGLRenderer({ canvas, antialias: true, powerPreference: "high-performance" });
+      renderer.outputColorSpace = THREE.SRGBColorSpace;
+      renderer.toneMapping = THREE.ACESFilmicToneMapping;
+      renderer.toneMappingExposure = 1.12;
+    } catch {
+      setWebglOk(false);
+      return;
+    }
+    rendererRef.current = renderer;
+    cameraRef.current = new THREE.PerspectiveCamera(62, 16 / 9, 0.2, 3200);
+    audioRef.current = new DriveAudio(muted);
+
+    const sim = buildSim(getTrackById(trackId));
+    buildTrackScene(getTrackById(trackId), sim.curve);
+    resetRace();
+
+    let raf = 0;
+    let last = performance.now();
+    let hudTimer = 0;
+    let netTimer = 0;
+    const sparkColor = new THREE.Color(0xffb03a);
+    const nitroColor = new THREE.Color(0x38bdf8);
+    const driftColor = new THREE.Color(0x9aa3ad);
+
+    const resize = () => {
+      const rect = container.getBoundingClientRect();
+      const w = Math.max(1, Math.floor(rect.width));
+      const h = Math.max(1, Math.floor(rect.height));
+      renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
+      renderer.setSize(w, h, false);
+      const cam = cameraRef.current;
+      if (cam) {
+        cam.aspect = w / h;
+        cam.updateProjectionMatrix();
+      }
+    };
+    resize();
+    const ro = new ResizeObserver(resize);
+    ro.observe(container);
+
+    const publishHud = () => {
+      const s = simRef.current;
+      if (!s) return;
+      const p = s.player;
+      const L = s.curve.length;
+      const lap = Math.min(s.def.laps, Math.floor(Math.max(0, p.totalDist) / L) + 1);
+      const standings = s.standings();
+      const leader = standings[0];
+      const byColor = (id: string) => {
+        const r = s.racers.find((x) => x.id === id);
+        if (!r) return "#FFFFFF";
+        const idx = s.racers.indexOf(r);
+        if (r.isPlayer) return livePropsRef.current.livery.body;
+        if (r.remote) {
+          const peer = peersRef.current[idx - 1];
+          if (peer) return getCarById(peer.carId).livery.body;
+        }
+        return getCarById(AI_GRID[idx - 1]?.carId ?? "phantom").livery.body;
+      };
+      setHud({
+        speedKmh: Math.round(p.speed * 3.6),
+        speedNorm: Math.min(1, p.speed / 62),
+        lap,
+        placement: s.placementOfPlayer(),
+        totalRacers: s.racers.length,
+        nitro: s.nitro,
+        nitroActive: s.nitroActive,
+        drafting: s.drafting,
+        offroad: p.offroad,
+        raceTime: s.raceTime,
+        countdownStep: s.countdownStep,
+        standings: standings.map((r) => ({
+          id: r.id,
+          name: r.name,
+          isPlayer: r.isPlayer,
+          color: byColor(r.id),
+          gap: r.finished
+            ? fmtTime(r.finishTime ?? 0)
+            : r.id === leader?.id
+              ? "LEADER"
+              : `${Math.max(0, Math.round(leader.totalDist - r.totalDist))}m`,
+        })),
+        dots: s.racers.map((r) => {
+          const pose = s.poseOf(r);
+          const [mx, my] = s.curve.toMap(pose.x, pose.z);
+          return { id: r.id, mx, my, isPlayer: r.isPlayer };
+        }),
+        message: messageRef.current && Date.now() < messageRef.current.until ? messageRef.current.text : null,
+      });
+    };
+
+    const frame = (now: number) => {
+      raf = window.requestAnimationFrame(frame);
+      const dt = Math.min(0.05, (now - last) / 1000);
+      last = now;
+      const scene = sceneRef.current;
+      const cam = cameraRef.current;
+      const s = simRef.current;
+      if (!scene || !cam || !s) return;
+
+      // Networked countdown trigger
+      if (pendingStartAtRef.current !== null && screenRef.current !== "racing") {
+        if (Date.now() >= pendingStartAtRef.current - 3450) {
+          pendingStartAtRef.current = null;
+          beginCountdown();
+        }
+      }
+
+      // --- Input gather -------------------------------------------------
+      const keys = keysRef.current;
+      const touch = inputRef.current;
+      let steerTarget = 0;
+      if (keys.has("ArrowLeft") || keys.has("KeyA") || touch.left) steerTarget -= 1;
+      if (keys.has("ArrowRight") || keys.has("KeyD") || touch.right) steerTarget += 1;
+      touch.steerSmooth += (steerTarget - touch.steerSmooth) * Math.min(1, dt * 9);
+      const gasHeld = keys.has("ArrowUp") || keys.has("KeyW") || touch.gas;
+      const input: DriveInput = {
+        steer: touch.steerSmooth,
+        throttle: autoThrottleRef.current ? 1 : gasHeld ? 1 : 0,
+        brake: keys.has("ArrowDown") || keys.has("KeyS") || touch.brake ? 1 : 0,
+        nitro: keys.has("Space") || keys.has("ShiftLeft") || keys.has("ShiftRight") || touch.nitro,
+      };
+
+      const isPaused = pausedRef.current || screenRef.current === "paused";
+      if (!isPaused && screenRef.current !== "lobby") {
+        s.step(dt, input);
+      } else if (screenRef.current === "lobby") {
+        s.step(dt, { steer: 0, throttle: 0, brake: 0, nitro: false });
+      }
+
+      // --- Events → audio / haptics / messages --------------------------
+      if (!isPaused) {
+        for (const ev of s.drainEvents()) {
+          const audio = audioRef.current;
+          switch (ev.type) {
+            case "countdown": audio?.beep(false); break;
+            case "go":
+              audio?.beep(true);
+              messageRef.current = { text: "GO!", until: Date.now() + 1100 };
+              break;
+            case "crash": {
+              audio?.crash();
+              shakeRef.current = Math.min(1.2, shakeRef.current + 0.8);
+              const pp = s.poseOf(s.player);
+              emitParticles(pp.x + pp.tx * 2, 0.7, pp.z + pp.tz * 2, 16, sparkColor, 7, 4, 0.55);
+              break;
+            }
+              try { navigator.vibrate?.(60); } catch { /* noop */ }
+              break;
+            case "overtake":
+              audio?.overtake();
+              messageRef.current = { text: "OVERTAKE!", until: Date.now() + 1300 };
+              break;
+            case "nearmiss":
+              audio?.nearMiss();
+              messageRef.current = { text: "NEAR MISS +NITRO", until: Date.now() + 1300 };
+              break;
+            case "lap":
+              audio?.lap();
+              messageRef.current = { text: `LAP ${ev.lap}`, until: Date.now() + 1600 };
+              break;
+            case "finalLap":
+              audio?.lap();
+              messageRef.current = { text: "FINAL LAP!", until: Date.now() + 1900 };
+              break;
+            case "nitroOn": audio?.nitroOn(); break;
+            case "finish": break;
+          }
+        }
+      }
+
+      // --- Peer state -----------------------------------------------------
+      for (const peer of peersRef.current) {
+        const idx = peersRef.current.indexOf(peer);
+        const r = s.racers[idx + 1];
+        if (r?.remote) s.applyRemoteState(r.id, peer.total, peer.lat);
+      }
+      netTimer += dt;
+      if (netTimer > 0.1 && (screenRef.current === "racing" || screenRef.current === "results")) {
+        netTimer = 0;
+        const p = s.player;
+        netRef.current?.publishState(p.totalDist, p.lat, p.speed, p.finished);
+      }
+
+      // --- Pose the cars --------------------------------------------------
+      const p = s.player;
+      const nitroBoost = s.nitroActive ? 1 : 0;
+      for (let i = 0; i < s.racers.length; i++) {
+        const r = s.racers[i];
+        const build = ensureCarMeshRef.current(r, i);
+        if (!build) continue;
+        const pose = s.poseOf(r);
+        const yaw = Math.atan2(pose.tx, pose.tz);
+        const bob = Math.sin(now * 0.004 + i * 2.1) * 0.012 * Math.min(1, r.speed / 20);
+        build.group.position.set(pose.x, bob, pose.z);
+        const prevSpeed = prevSpeeds.current.get(r.id) ?? r.speed;
+        const accel = dt > 0 ? (r.speed - prevSpeed) / dt : 0;
+        prevSpeeds.current.set(r.id, r.speed);
+        build.group.rotation.set(
+          THREE.MathUtils.clamp(-accel * 0.0035, -0.06, 0.08),
+          yaw,
+          THREE.MathUtils.clamp(-r.steerVisual * 0.05 - r.latVel * 0.007, -0.13, 0.13)
+        );
+        for (const spin of build.spinners) spin.rotation.x += (r.speed * dt) / 0.34;
+        for (const pivot of build.steerPivots) pivot.rotation.y = -r.steerVisual * 0.4;
+        const isNitroCar = r.isPlayer && s.nitroActive;
+        const flameI = Math.min(1.5, Math.max(0, (input.throttle > 0.5 && r.speed < r.topSpeed * 0.98 ? 0.55 : 0.12) + (isNitroCar ? 1 : 0) + Math.max(0, accel) * 0.03));
+        build.setFlame(r.isPlayer ? flameI : Math.min(0.8, flameI * 0.8), isNitroCar);
+        const braking = r.isPlayer ? input.brake > 0.2 : accel < -4;
+        build.tailMat.color.setHex(braking ? 0xffd7dd : 0xff2438);
+        // Particles
+        if (r.isPlayer && s.nitroActive && r.speed > 8) {
+          emitParticles(pose.x - pose.tx * 2.5, 0.5, pose.z - pose.tz * 2.5, 2, nitroColor, 2.5, 0.8, 0.4);
+        }
+        if (r.isPlayer && r.drift > 0.55 && r.speed > 18) {
+          emitParticles(pose.x - pose.tx * 1.6, 0.25, pose.z - pose.tz * 1.6, 1, driftColor, 1.5, 1.2, 0.7);
+        }
+      }
+
+      // --- Camera ---------------------------------------------------------
+      const poseP = s.poseOf(p);
+      const speedFactor = Math.min(1, p.speed / 55);
+      if (screenRef.current === "lobby") {
+        const t = now * 0.00016;
+        const orbit = new THREE.Vector3(
+          poseP.x + Math.sin(t) * 9.5,
+          2.7 + Math.sin(now * 0.0003) * 0.7,
+          poseP.z + Math.cos(t) * 9.5
+        );
+        camPosRef.current.lerp(orbit, Math.min(1, dt * 2.2));
+        camLookRef.current.lerp(new THREE.Vector3(poseP.x, 0.9, poseP.z), Math.min(1, dt * 3));
+        cam.fov += (52 - cam.fov) * Math.min(1, dt * 3);
+      } else {
+        const dist = 9.5 + speedFactor * 2.6 + nitroBoost * 1.2;
+        const height = 3.4 + speedFactor * 0.9;
+        const desired = new THREE.Vector3(
+          poseP.x - poseP.tx * dist + poseP.nx * p.lat * -0.22,
+          height,
+          poseP.z - poseP.tz * dist + poseP.nz * p.lat * -0.22
+        );
+        const k = 1 - Math.exp(-dt * (screenRef.current === "racing" ? 7 : 3));
+        camPosRef.current.lerp(desired, k);
+        const lookTarget = new THREE.Vector3(
+          poseP.x + poseP.tx * 13,
+          1.15,
+          poseP.z + poseP.tz * 13
+        );
+        camLookRef.current.lerp(lookTarget, 1 - Math.exp(-dt * 9));
+        const targetFov = 62 + speedFactor * 7 + nitroBoost * 12;
+        cam.fov += (targetFov - cam.fov) * Math.min(1, dt * 5);
+      }
+      shakeRef.current *= Math.exp(-5 * dt);
+      const shake = shakeRef.current + (p.offroad && p.speed > 10 ? 0.16 : 0);
+      cam.position.copy(camPosRef.current);
+      if (shake > 0.01) {
+        cam.position.x += (Math.random() - 0.5) * shake * 0.5;
+        cam.position.y += (Math.random() - 0.5) * shake * 0.35;
+      }
+      cam.lookAt(camLookRef.current);
+      cam.updateProjectionMatrix();
+
+      // Sky + sun follow
+      const sky = scene.getObjectByName("sky");
+      if (sky) sky.position.set(camPosRef.current.x, 0, camPosRef.current.z);
+      const sun = scene.getObjectByName("sun") as THREE.DirectionalLight | undefined;
+      if (sun) {
+        sun.position.set(poseP.x + 70, 110, poseP.z + 45);
+        sun.target.position.set(poseP.x, 0, poseP.z);
+      }
+
+      updateParticles(dt);
+      renderer.render(scene, cam);
+
+      // Engine audio
+      const audio = audioRef.current;
+      if (audio) {
+        const racing = screenRef.current === "racing" && !isPaused;
+        const revving = s.phase === "countdown" && !isPaused;
+        const norm = Math.min(1, p.speed / 62);
+        audio.setEngine(revving ? 0.3 + input.throttle * 0.35 : norm, racing || revving, s.nitroActive);
+      }
+
+      // Finish detection
+      if (s.resultsReady && screenRef.current === "racing" && !awardedRef.current) {
+        finishRace();
+      }
+
+      hudTimer += dt;
+      if (hudTimer > 0.08) {
+        hudTimer = 0;
+        publishHud();
+      }
+    };
+    raf = window.requestAnimationFrame(frame);
+
+    const onVis = () => {
+      if (document.hidden && screenRef.current === "racing") {
+        pausedRef.current = true;
+        setScreen("paused");
+      }
+    };
+    document.addEventListener("visibilitychange", onVis);
+
+    return () => {
+      cancelAnimationFrame(raf);
+      document.removeEventListener("visibilitychange", onVis);
+      ro.disconnect();
+      renderer.dispose();
+      rendererRef.current = null;
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+
+  const autoThrottleRef = useRef(autoThrottle);
+  autoThrottleRef.current = autoThrottle;
+
+  // Rebuild world when the circuit changes (skip the mount run — the main
+  // loop effect already built the initial circuit).
+  const firstTrackRunRef = useRef(true);
+  useEffect(() => {
+    if (firstTrackRunRef.current) {
+      firstTrackRunRef.current = false;
+      return;
+    }
+    if (!rendererRef.current) return;
+    const sim = buildSim(trackDef);
+    buildTrackScene(trackDef, sim.curve);
+    resetRace();
+    setScreen("lobby");
+    pausedRef.current = false;
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [trackId]);
+
+  // Keep the sim's player car in step with garage/shagno changes.
+  useEffect(() => {
+    const sim = simRef.current;
+    if (sim) {
+      const meta = getCarMeta(carId);
+      sim.player.topSpeed = meta.topSpeedMps;
+      sim.player.handling = meta.handling;
+      sim.player.nitroStat = meta.nitro;
+      sim.player.name = driverName || "DRIVER";
+    }
+  }, [carId, driverName]);
+
+  useEffect(() => {
+    if (!netRef.current) return;
+    // Refresh the advertised profile (name/car) for peers on next publish.
+    netRef.current.publishState(simRef.current?.player.totalDist ?? 0, simRef.current?.player.lat ?? 0, 0, false);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [driverName, carId]);
+
+  // Audio mute sync + dispose on unmount
+  useEffect(() => {
+    audioRef.current?.setMuted(muted);
+  }, [muted]);
+  useEffect(() => {
+    return () => {
+      audioRef.current?.dispose();
+      netRef.current?.leave();
+    };
+  }, []);
+
+  /* ------------------------------------------------------------------ */
+  /* Keyboard                                                            */
+  /* ------------------------------------------------------------------ */
+
+  useEffect(() => {
+    const down = (e: KeyboardEvent) => {
+      const target = e.target as HTMLElement | null;
+      const editing = target?.tagName === "INPUT" || target?.tagName === "TEXTAREA";
+      if (editing) return;
+      if (["ArrowLeft", "ArrowRight", "ArrowUp", "ArrowDown", "Space"].includes(e.code)) e.preventDefault();
+      audioRef.current?.unlock();
+      if (e.code === "Escape" || e.code === "KeyP") {
+        if (screenRef.current === "racing") {
+          pausedRef.current = true;
+          setScreen("paused");
+        } else if (screenRef.current === "paused") {
+          pausedRef.current = false;
+          setScreen("racing");
+        }
+        return;
+      }
+      if (e.code === "Enter" && screenRef.current === "lobby") {
+        startRacePressed();
+        return;
+      }
+      keysRef.current.add(e.code);
+    };
+    const up = (e: KeyboardEvent) => {
+      keysRef.current.delete(e.code);
+    };
+    window.addEventListener("keydown", down, { passive: false });
+    window.addEventListener("keyup", up);
+    return () => {
+      window.removeEventListener("keydown", down);
+      window.removeEventListener("keyup", up);
+    };
+  }, [startRacePressed]);
+
+  const bindTouch = (keyName: "left" | "right" | "gas" | "brake" | "nitro") => ({
+    onPointerDown: (e: React.PointerEvent) => {
+      e.preventDefault();
+      audioRef.current?.unlock();
+      (e.target as HTMLElement).setPointerCapture?.(e.pointerId);
+      inputRef.current[keyName] = true;
+    },
+    onPointerUp: (e: React.PointerEvent) => {
+      e.preventDefault();
+      inputRef.current[keyName] = false;
+    },
+    onPointerCancel: () => {
+      inputRef.current[keyName] = false;
+    },
+    onContextMenu: (e: React.MouseEvent) => e.preventDefault(),
+  });
+
+  const togglePause = () => {
+    if (screen === "racing") {
+      pausedRef.current = true;
+      setScreen("paused");
+    } else if (screen === "paused") {
+      pausedRef.current = false;
+      setScreen("racing");
+    }
+  };
+
+  const inRace = screen === "racing" || screen === "paused";
+  const countdownStep = hud?.countdownStep ?? 0;
+
+  return (
+    <div ref={containerRef} className="fixed inset-0 z-30 overflow-hidden bg-black text-white select-none">
+      <canvas ref={canvasRef} className="absolute inset-0 block h-full w-full" />
+      {!webglOk && (
+        <div className="absolute inset-0 z-50 flex items-center justify-center bg-black/90 px-6 text-center">
+          <p className="font-display text-sm tracking-widest text-white/70 uppercase">
+            WebGL is unavailable on this device — try the Typing GP mode instead.
+          </p>
+        </div>
+      )}
+
+      {/* Nitro vignette */}
+      {hud?.nitroActive && (
+        <div className="pointer-events-none absolute inset-0 z-10 bg-[radial-gradient(ellipse_at_center,transparent_52%,rgba(56,189,248,0.28)_100%)]" />
+      )}
+
+      {/* ---------- Top HUD ---------- */}
+      {inRace && hud && (
+        <>
+          <div className="absolute top-0 left-0 z-20 p-3 pt-safe edge-safe-hud sm:p-4">
+            <div className="flex items-end gap-2">
+              <Gauge className="mb-1 h-5 w-5 text-white/60" />
+              <div>
+                <p className="font-display text-4xl leading-none font-bold italic tabular-nums sm:text-5xl">
+                  {hud.speedKmh}
+                  <span className="ml-1 text-sm text-white/50 not-italic">km/h</span>
+                </p>
+                <div className="mt-1.5 h-1.5 w-36 overflow-hidden rounded-full bg-white/15 sm:w-44">
+                  <div
+                    className={cn("h-full rounded-full transition-[width] duration-100", hud.nitroActive ? "bg-sky-300" : "bg-white/80")}
+                    style={{ width: `${Math.min(100, hud.speedNorm * 100)}%` }}
+                  />
+                </div>
+              </div>
+            </div>
+            {hud.offroad && hud.speedKmh > 25 && (
+              <p className="font-display mt-1 text-[10px] font-bold tracking-[0.2em] text-amber-300 uppercase">Off road!</p>
+            )}
+          </div>
+
+          <div className="absolute top-0 left-1/2 z-20 -translate-x-1/2 pt-3 pt-safe sm:pt-4">
+            <div className="flex flex-col items-center">
+              <p className="font-display text-2xl leading-none font-bold italic sm:text-3xl">
+                P{hud.placement}<span className="text-white/40">/{hud.totalRacers}</span>
+              </p>
+              <p className="font-mono-race mt-1 text-[10px] font-bold tracking-[0.22em] text-white/55 uppercase">
+                Lap {hud.lap}/{trackDef.laps} · {fmtTime(hud.raceTime)}
+              </p>
+            </div>
+          </div>
+
+          <div className="absolute top-0 right-0 z-20 flex flex-col items-end gap-2 p-3 pt-safe edge-safe-hud sm:p-4">
+            <div className="flex items-center gap-1.5">
+              {netStatus === "live" && (
+                <span className="flex items-center gap-1 rounded-full border border-emerald-300/50 bg-emerald-400/15 px-2 py-1 text-[9px] font-bold tracking-widest text-emerald-100 uppercase">
+                  <Wifi className="h-3 w-3" /> {roomCode || "LIVE"}
+                </span>
+              )}
+              <button
+                type="button"
+                onClick={togglePause}
+                aria-label={screen === "paused" ? "Resume race" : "Pause race"}
+                className="tap-icon-sm flex h-9 w-9 cursor-pointer items-center justify-center rounded-full border border-white/20 bg-black/55 backdrop-blur-md transition hover:border-white/60 active:scale-95"
+              >
+                {screen === "paused" ? <Play className="h-4 w-4" /> : <Pause className="h-4 w-4" />}
+              </button>
+            </div>
+            {/* Standings */}
+            <div className="hidden w-44 rounded-2xl border border-white/12 bg-black/55 p-2 backdrop-blur-md sm:block">
+              {hud.standings.slice(0, 6).map((sRow, i) => (
+                <div key={sRow.id} className={cn("flex items-center gap-1.5 rounded-lg px-1.5 py-[3px] text-[10px]", sRow.isPlayer && "bg-white/12")}>
+                  <span className="font-display w-4 font-bold text-white/50">{i + 1}</span>
+                  <span className="h-2 w-2 shrink-0 rounded-full" style={{ backgroundColor: sRow.color }} />
+                  <span className={cn("font-display flex-1 truncate font-bold tracking-wide", sRow.isPlayer ? "text-white" : "text-white/70")}>{sRow.name}</span>
+                  <span className="font-mono-race text-white/45">{sRow.gap}</span>
+                </div>
+              ))}
+            </div>
+            {/* Mini-map */}
+            <div className="hidden rounded-2xl border border-white/12 bg-black/55 p-2 backdrop-blur-md md:block">
+              <svg width="132" height="92" viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden>
+                <path d={minimapPath} fill="none" stroke="rgba(255,255,255,0.35)" strokeWidth="3.2" strokeLinejoin="round" />
+                {hud.dots.map((d) => (
+                  <circle key={d.id} cx={d.mx * 100} cy={d.my * 100} r={d.isPlayer ? 3.4 : 2.4} fill={d.isPlayer ? "#FFFFFF" : "rgba(255,255,255,0.65)"} stroke="rgba(0,0,0,0.6)" strokeWidth="0.8" />
+                ))}
+              </svg>
+            </div>
+          </div>
+
+          {/* Centre message */}
+          {hud.message && (
+            <div key={hud.message + hud.raceTime} className="pointer-events-none absolute top-[26%] left-1/2 z-20 -translate-x-1/2">
+              <p className="animate-go-burst font-display bg-gradient-to-b from-white to-neutral-400 bg-clip-text text-center text-3xl font-bold italic tracking-wide text-transparent drop-shadow-[0_2px_16px_rgba(0,0,0,0.8)] sm:text-5xl">
+                {hud.message}
+              </p>
+            </div>
+          )}
+
+          {/* Nitro bar */}
+          <div className={cn("absolute bottom-0 left-1/2 z-20 w-full max-w-md -translate-x-1/2 px-4 pb-safe", isTouchUi ? "pb-40 sm:pb-44" : "pb-3")}>
+            {hud.drafting && !hud.nitroActive && (
+              <p className="font-display animate-pulse mb-1 text-center text-[10px] font-bold tracking-[0.3em] text-teal-300 uppercase">Drafting · charging nitro</p>
+            )}
+            <div className={cn("flex items-center gap-2 rounded-full border px-3 py-1.5 backdrop-blur-md transition", hud.nitro >= 100 ? "border-sky-300/70 bg-sky-400/20" : "border-white/15 bg-black/55")}>
+              <Zap className={cn("h-4 w-4 shrink-0", hud.nitroActive ? "fill-sky-300 text-sky-300" : hud.nitro >= 100 ? "animate-pulse text-sky-200" : "text-white/50")} />
+              <div className="h-2.5 flex-1 overflow-hidden rounded-full bg-white/12">
+                <div
+                  className={cn("h-full rounded-full bg-gradient-to-r from-cyan-400 to-sky-300", hud.nitroActive && "animate-pulse")}
+                  style={{ width: `${hud.nitro}%` }}
+                />
+              </div>
+              <span className="font-display hidden text-[9px] font-bold tracking-[0.18em] text-white/60 uppercase sm:block">
+                {hud.nitroActive ? "NITRO!" : hud.nitro >= 100 ? "Hold Shift / Space" : "Nitro"}
+              </span>
+            </div>
+          </div>
+        </>
+      )}
+
+      {/* Countdown lights */}
+      {screen === "racing" && countdownStep > 0 && (
+        <div className="absolute top-[18%] left-1/2 z-30 -translate-x-1/2">
+          <div className="flex items-center gap-3 rounded-full border border-white/20 bg-black/70 px-5 py-3 backdrop-blur-md">
+            {[3, 2, 1].map((n) => (
+              <span
+                key={n}
+                className={cn(
+                  "h-5 w-5 rounded-full transition-all duration-150",
+                  countdownStep <= n ? "animate-light-pop bg-red-500 shadow-[0_0_18px_rgba(239,68,68,0.9)]" : "bg-white/12"
+                )}
+              />
+            ))}
+          </div>
+          <p className="font-display mt-3 text-center text-sm font-bold tracking-[0.4em] text-white/70 uppercase">Get ready</p>
+        </div>
+      )}
+
+      {/* ---------- Touch driving controls ---------- */}
+      {isTouchUi && screen === "racing" && (
+        <>
+          <div className="absolute bottom-0 left-0 z-20 flex gap-3 p-4 pb-safe edge-safe-hud" style={{ paddingBottom: "max(1rem, env(safe-area-inset-bottom))" }}>
+            <button type="button" {...bindTouch("left")} aria-label="Steer left" className="flex h-20 w-20 touch-none items-center justify-center rounded-full border border-white/25 bg-black/55 backdrop-blur-md active:bg-white/25">
+              <ChevronLeft className="h-9 w-9" />
+            </button>
+            <button type="button" {...bindTouch("right")} aria-label="Steer right" className="flex h-20 w-20 touch-none items-center justify-center rounded-full border border-white/25 bg-black/55 backdrop-blur-md active:bg-white/25">
+              <ChevronRight className="h-9 w-9" />
+            </button>
+          </div>
+          <div className="absolute right-0 bottom-0 z-20 flex items-end gap-3 p-4 pb-safe edge-safe-hud" style={{ paddingBottom: "max(1rem, env(safe-area-inset-bottom))" }}>
+            <button
+              type="button"
+              {...bindTouch("nitro")}
+              aria-label="Nitro boost"
+              className={cn(
+                "flex h-16 w-16 touch-none flex-col items-center justify-center rounded-full border backdrop-blur-md transition",
+                hud && hud.nitro > 2 ? "border-sky-300/70 bg-sky-400/25 text-sky-100" : "border-white/20 bg-black/55 text-white/50"
+              )}
+            >
+              <Zap className="h-6 w-6" />
+              <span className="font-display text-[8px] font-bold tracking-widest">NITRO</span>
+            </button>
+            <button type="button" {...bindTouch("brake")} aria-label="Brake" className="flex h-16 w-16 touch-none flex-col items-center justify-center rounded-full border border-red-300/40 bg-red-500/20 backdrop-blur-md active:bg-red-400/40">
+              <span className="font-display text-[10px] font-bold tracking-widest">BRK</span>
+            </button>
+            {!autoThrottle && (
+              <button type="button" {...bindTouch("gas")} aria-label="Accelerate" className="flex h-20 w-20 touch-none flex-col items-center justify-center rounded-full border border-emerald-300/50 bg-emerald-400/20 backdrop-blur-md active:bg-emerald-400/40">
+                <span className="font-display text-[10px] font-bold tracking-widest">GAS</span>
+              </button>
+            )}
+          </div>
+        </>
+      )}
+
+      {/* ---------- Lobby ---------- */}
+      {screen === "lobby" && (
+        <div className="absolute inset-0 z-20 flex flex-col justify-between overflow-y-auto">
+          <div className="pointer-events-none absolute inset-x-0 top-0 h-28 bg-gradient-to-b from-black/80 to-transparent" />
+          <div className="pointer-events-none absolute inset-x-0 bottom-0 h-56 bg-gradient-to-t from-black/90 via-black/60 to-transparent" />
+
+          <div className="relative flex items-center justify-between gap-2 p-3 pt-safe edge-safe-hud sm:p-4">
+            <button type="button" onClick={onExit} className="tap-pill flex cursor-pointer items-center gap-1 rounded-full border border-white/20 bg-black/60 px-3 py-2 text-[10px] font-bold tracking-[0.16em] uppercase backdrop-blur-md transition hover:border-white/60 active:scale-95">
+              <ChevronLeft className="h-4 w-4" /> Typing GP
+            </button>
+            <div className="flex items-center gap-1.5">
+              <span className="flex items-center gap-1.5 rounded-full border border-amber-300/40 bg-amber-400/15 px-3 py-1.5 text-[11px] font-bold text-amber-100">
+                <Coins className="h-3.5 w-3.5" /> {coins.toLocaleString()}
+              </span>
+              <button type="button" onClick={onOpenRecords} aria-label="Track records" className="tap-icon-sm flex h-9 w-9 cursor-pointer items-center justify-center rounded-full border border-white/20 bg-black/60 backdrop-blur-md transition hover:border-white/60 active:scale-95">
+                <Trophy className="h-4 w-4" />
+              </button>
+              <button type="button" onClick={onToggleMute} aria-label={muted ? "Unmute" : "Mute"} className="tap-icon-sm flex h-9 w-9 cursor-pointer items-center justify-center rounded-full border border-white/20 bg-black/60 backdrop-blur-md transition hover:border-white/60 active:scale-95">
+                {muted ? <VolumeX className="h-4 w-4" /> : <Volume2 className="h-4 w-4" />}
+              </button>
+            </div>
+          </div>
+
+          <div className="relative px-3 pb-safe edge-safe-hud sm:px-4" style={{ paddingBottom: "max(0.75rem, env(safe-area-inset-bottom))" }}>
+            <div className="mx-auto w-full max-w-2xl">
+              <p className="font-mono-race text-center text-[9px] font-semibold tracking-[0.44em] text-white/45 uppercase">Steering GP · Third-person chase cam</p>
+              <h2 className="font-display mt-1 text-center text-3xl font-bold italic tracking-tight sm:text-4xl">
+                DRIVE <span className="bg-gradient-to-b from-white to-neutral-500 bg-clip-text text-transparent">GP</span>
+              </h2>
+
+              {/* Tracks */}
+              <div className="scrollbar-none mt-3 flex snap-x gap-2 overflow-x-auto pb-1" role="group" aria-label="Choose track">
+                {DRIVE_TRACKS.map((t) => {
+                  const active = t.id === trackId;
+                  const lenKm = ((trackLengths.get(t.id) ?? 0) * t.laps) / 1000;
+                  return (
+                    <button
+                      key={t.id}
+                      type="button"
+                      onClick={() => props.onTrackChange(t.id)}
+                      aria-pressed={active}
+                      className={cn(
+                        "min-w-[158px] cursor-pointer snap-start rounded-2xl border p-3 text-left backdrop-blur-md transition active:scale-[0.98]",
+                        active ? "border-white bg-white/16 shadow-[0_0_0_1px_rgba(255,255,255,0.5)_inset]" : "border-white/14 bg-black/55 hover:border-white/40"
+                      )}
+                    >
+                      <span className="flex items-center gap-1.5">
+                        <Flag className="h-3.5 w-3.5" style={{ color: t.colors.accent === "#FFFFFF" ? "#fff" : t.colors.accent }} />
+                        <span className="font-display text-[12px] font-bold tracking-wide">{t.name}</span>
+                      </span>
+                      <span className="mt-0.5 block truncate text-[10px] text-white/45">{t.tagline}</span>
+                      <span className="font-mono-race mt-1.5 block text-[9px] tracking-wider text-white/50 uppercase">
+                        {t.laps} laps · {lenKm.toFixed(1)} km · ×{t.rewardMult.toFixed(2)} coins
+                      </span>
+                    </button>
+                  );
+                })}
+              </div>
+
+              {/* Car strip */}
+              <div className="scrollbar-none mt-2 flex items-center gap-2 overflow-x-auto pb-1" role="group" aria-label="Choose car">
+                {CAR_CATALOG.map((car) => {
+                  const owned = ownedCars.includes(car.id);
+                  const active = car.id === carId;
+                  const meta = getCarMeta(car.id);
+                  return (
+                    <button
+                      key={car.id}
+                      type="button"
+                      onClick={() => (owned ? onSelectCar(car.id) : onOpenGarage())}
+                      aria-pressed={active}
+                      aria-label={owned ? `Drive ${car.name}` : `${car.name}, ${meta.price} coins in garage`}
+                      className={cn(
+                        "relative min-w-[104px] cursor-pointer rounded-2xl border p-2 backdrop-blur-md transition active:scale-[0.98]",
+                        active ? "border-white bg-white/16" : "border-white/14 bg-black/55 hover:border-white/40"
+                      )}
+                    >
+                      <span className="block h-8">
+                        <CarPreview livery={car.id === carId ? livery : car.livery} idSuffix={`drive-${car.id}`} />
+                      </span>
+                      <span className="font-display block truncate text-center text-[9px] font-bold tracking-wider">{car.name}</span>
+                      {!owned && (
+                        <span className="font-mono-race mt-0.5 flex items-center justify-center gap-1 text-[8px] text-amber-200/90">
+                          <Coins className="h-2.5 w-2.5" /> {meta.price.toLocaleString()}
+                        </span>
+                      )}
+                    </button>
+                  );
+                })}
+                <button type="button" onClick={onOpenGarage} className="flex min-w-[86px] cursor-pointer flex-col items-center gap-1 rounded-2xl border border-dashed border-white/25 bg-black/40 p-2 backdrop-blur-md transition hover:border-white/60 active:scale-[0.98]">
+                  <Wrench className="h-5 w-5 text-white/70" />
+                  <span className="font-display text-[9px] font-bold tracking-wider text-white/70">PAINT SHOP</span>
+                </button>
+              </div>
+
+              {/* Room + race controls */}
+              <div className="mt-3 flex flex-col gap-2 sm:flex-row sm:items-stretch">
+                <div className="flex flex-1 items-center gap-1.5 rounded-2xl border border-white/14 bg-black/60 p-1.5 backdrop-blur-md">
+                  <Users className="ml-1.5 h-4 w-4 shrink-0 text-white/50" />
+                  {netStatus === "live" ? (
+                    <>
+                      <div className="min-w-0 flex-1 px-1">
+                        <p className="font-display truncate text-[11px] font-bold tracking-widest text-emerald-200">
+                          ROOM {roomCode} · {peerNames.length + 1}/6
+                        </p>
+                        <p className="truncate text-[9px] text-white/45">{peerNames.length ? peerNames.join(" · ") : "Waiting for drivers…"}</p>
+                      </div>
+                      <button type="button" onClick={leaveNet} className="cursor-pointer rounded-xl border border-white/20 px-3 py-2 text-[10px] font-bold tracking-widest uppercase transition hover:border-red-300 hover:text-red-200 active:scale-95">
+                        Leave
+                      </button>
+                    </>
+                  ) : (
+                    <>
+                      <button
+                        type="button"
+                        onClick={() => setupNet(randomDriveRoomCode(), true)}
+                        disabled={netStatus === "connecting"}
+                        className="font-display cursor-pointer rounded-xl bg-white px-3 py-2 text-[10px] font-bold tracking-widest text-black uppercase transition hover:bg-neutral-200 active:scale-95 disabled:opacity-50"
+                      >
+                        {netStatus === "connecting" ? "Linking…" : "Create room"}
+                      </button>
+                      <input
+                        value={joinCode}
+                        onChange={(e) => setJoinCode(e.target.value.toUpperCase().replace(/[^A-Z0-9]/g, "").slice(0, 5))}
+                        placeholder="CODE"
+                        aria-label="Room code"
+                        className="font-display min-w-0 flex-1 bg-transparent px-1 text-center text-xs font-bold tracking-[0.3em] text-white uppercase outline-none placeholder:text-white/25"
+                      />
+                      <button
+                        type="button"
+                        onClick={() => joinCode.length >= 4 && setupNet(joinCode, false)}
+                        disabled={joinCode.length < 4 || netStatus === "connecting"}
+                        className="cursor-pointer rounded-xl border border-white/25 px-3 py-2 text-[10px] font-bold tracking-widest uppercase transition hover:border-white/70 active:scale-95 disabled:opacity-40"
+                      >
+                        Join
+                      </button>
+                    </>
+                  )}
+                </div>
+                <button
+                  type="button"
+                  onClick={startRacePressed}
+                  disabled={netStatus === "live" && !isHost}
+                  className="group relative flex cursor-pointer items-center justify-center gap-2 overflow-hidden rounded-2xl bg-white px-6 py-3.5 text-black shadow-[0_16px_40px_rgba(255,255,255,0.18)] transition hover:bg-neutral-100 active:translate-y-px disabled:cursor-wait disabled:opacity-60 sm:min-w-[220px]"
+                >
+                  <Play className="h-4 w-4 fill-black" />
+                  <span className="font-display text-base font-bold italic tracking-[0.18em] uppercase">
+                    {netStatus === "live" && !isHost ? "Waiting for host" : "Race"}
+                  </span>
+                </button>
+              </div>
+              {netMessage && (
+                <p className={cn("font-mono-race mt-1.5 text-center text-[9px] tracking-wider uppercase", netStatus === "error" ? "text-red-300" : "text-white/40")}>
+                  {netMessage}
+                </p>
+              )}
+              <div className="mt-2 flex flex-wrap items-center justify-center gap-1.5 text-[9px] font-bold tracking-[0.14em] uppercase">
+                <button
+                  type="button"
+                  onClick={() => setAutoThrottle((v) => !v)}
+                  aria-pressed={autoThrottle}
+                  className={cn("cursor-pointer rounded-full border px-2.5 py-1.5 backdrop-blur-md transition active:scale-95", autoThrottle ? "border-emerald-300/60 bg-emerald-400/15 text-emerald-100" : "border-white/20 bg-black/50 text-white/60")}
+                >
+                  Auto-throttle {autoThrottle ? "On" : "Off"}
+                </button>
+                <span className="font-mono-race px-1 text-white/35 normal-case">
+                  {isTouchUi ? "Steer pads · hold NITRO to boost · draft rivals to charge it" : "←/→ or A/D steer · W/↑ gas · S/↓ brake · hold Space nitro · Esc pause"}
+                </span>
+              </div>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* ---------- Pause ---------- */}
+      {screen === "paused" && (
+        <div className="absolute inset-0 z-40 flex items-center justify-center bg-black/70 px-4 backdrop-blur-sm">
+          <div className="animate-modal-rise w-full max-w-xs rounded-3xl border border-white/20 bg-neutral-950/95 p-5 shadow-2xl">
+            <div className="checkered-strip mx-auto h-2 w-16 rounded" />
+            <h3 className="font-display mt-3 text-center text-xl font-bold italic tracking-widest uppercase">Paused</h3>
+            <div className="mt-4 flex flex-col gap-2">
+              <button type="button" onClick={togglePause} className="flex cursor-pointer items-center justify-center gap-2 rounded-2xl bg-white py-3 text-sm font-bold tracking-widest text-black uppercase transition hover:bg-neutral-200 active:scale-[0.98]">
+                <Play className="h-4 w-4 fill-black" /> Resume
+              </button>
+              <button
+                type="button"
+                onClick={() => {
+                  if (netStatus === "live" && !isHost) return;
+                  pausedRef.current = false;
+                  setScreen("lobby");
+                  if (netStatus === "live" && isHost) {
+                    const startAt = Date.now() + 3600;
+                    netRef.current?.publishStart(startAt);
+                    pendingStartAtRef.current = startAt;
+                  } else {
+                    beginCountdown();
+                  }
+                }}
+                disabled={netStatus === "live" && !isHost}
+                className="flex cursor-pointer items-center justify-center gap-2 rounded-2xl border border-white/25 py-3 text-sm font-bold tracking-widest uppercase transition hover:border-white/60 active:scale-[0.98] disabled:opacity-40"
+              >
+                <RotateCcw className="h-4 w-4" /> Restart race
+              </button>
+              <button type="button" onClick={() => setAutoThrottle((v) => !v)} className="flex cursor-pointer items-center justify-between rounded-2xl border border-white/15 px-4 py-3 text-xs font-bold tracking-widest uppercase transition hover:border-white/40 active:scale-[0.98]">
+                <span>Auto-throttle</span>
+                <span className={autoThrottle ? "text-emerald-300" : "text-white/40"}>{autoThrottle ? "ON" : "OFF"}</span>
+              </button>
+              <div className="flex gap-2">
+                <button type="button" onClick={onToggleMute} className="flex flex-1 cursor-pointer items-center justify-center gap-2 rounded-2xl border border-white/15 py-3 text-xs font-bold tracking-widest uppercase transition hover:border-white/40 active:scale-[0.98]">
+                  {muted ? <VolumeX className="h-4 w-4" /> : <Volume2 className="h-4 w-4" />} Sound
+                </button>
+                <button type="button" onClick={onOpenGarage} className="flex flex-1 cursor-pointer items-center justify-center gap-2 rounded-2xl border border-white/15 py-3 text-xs font-bold tracking-widest uppercase transition hover:border-white/40 active:scale-[0.98]">
+                  <Wrench className="h-4 w-4" /> Garage
+                </button>
+              </div>
+              <button type="button" onClick={quitToLobby} className="flex cursor-pointer items-center justify-center gap-2 rounded-2xl border border-white/15 py-3 text-xs font-bold tracking-widest text-white/70 uppercase transition hover:border-white/40 active:scale-[0.98]">
+                <Home className="h-4 w-4" /> Back to lobby
+              </button>
+              <button type="button" onClick={() => { pausedRef.current = false; onExit(); }} className="flex cursor-pointer items-center justify-center gap-2 rounded-2xl py-2.5 text-[11px] font-bold tracking-widest text-white/45 uppercase transition hover:text-white active:scale-[0.98]">
+                <X className="h-4 w-4" /> Exit DRIVE GP
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* ---------- Results ---------- */}
+      {screen === "results" && result && hud && (
+        <div className="absolute inset-0 z-40 flex items-center justify-center bg-black/75 px-3 py-4 backdrop-blur-sm">
+          <div className="animate-modal-rise flex max-h-[92dvh] w-full max-w-md flex-col overflow-hidden rounded-3xl border border-white/25 bg-[#0A0A0A] shadow-2xl">
+            <div className="checkered-strip h-2.5 w-full shrink-0" />
+            <div className="overflow-y-auto px-4 py-4 sm:px-6 sm:py-5">
+              <div className="flex flex-col items-center text-center">
+                <span className="flex items-center gap-1.5 rounded-md border border-white/20 bg-white/[0.06] px-2 py-0.5 text-[10px] font-bold tracking-[0.18em] text-neutral-300 uppercase">
+                  <Flag className="h-3 w-3" /> {trackDef.name} · {trackDef.laps} laps
+                </span>
+                <div className="mt-2 flex items-center gap-2">
+                  {result.placement === 1 && <Crown className="h-7 w-7 text-amber-300" />}
+                  <h3 className="font-display bg-gradient-to-b from-white via-neutral-100 to-neutral-400 bg-clip-text text-4xl font-bold italic tracking-tight text-transparent">
+                    {result.placement === 1 ? "VICTORY!" : `P${result.placement} FINISH`}
+                  </h3>
+                </div>
+                <p className="font-mono-race mt-1 text-xs text-white/50">
+                  TIME {fmtTime(result.timeSeconds)} · OVERTAKES {result.overtakes} · NEAR MISS {result.nearMisses}
+                </p>
+                <div className="mt-2 flex flex-wrap items-center justify-center gap-1.5">
+                  {result.isBest && (
+                    <span className="font-display flex items-center gap-1 rounded-md bg-white px-2 py-0.5 text-[10px] font-bold tracking-wider text-black uppercase">
+                      <Timer className="h-3 w-3" /> New track record
+                    </span>
+                  )}
+                  <span className="font-display flex items-center gap-1 rounded-md border border-amber-300/50 bg-amber-400/15 px-2 py-0.5 text-[10px] font-bold tracking-wider text-amber-100 uppercase">
+                    <Coins className="h-3 w-3" /> +{result.coinsEarned.toLocaleString()} coins
+                  </span>
+                </div>
+              </div>
+
+              <div className="mt-4 overflow-hidden rounded-2xl border border-white/12">
+                {hud.standings.map((row, i) => (
+                  <div key={row.id} className={cn("flex items-center gap-2 px-3 py-2 text-xs", i % 2 === 0 ? "bg-white/[0.04]" : "bg-transparent", row.isPlayer && "bg-white/12")}>
+                    <span className="font-display w-5 font-bold text-white/60">{i + 1}</span>
+                    <span className="h-2.5 w-2.5 rounded-full" style={{ backgroundColor: row.color }} />
+                    <span className={cn("font-display flex-1 truncate font-bold tracking-wide", row.isPlayer ? "text-white" : "text-white/70")}>{row.name}</span>
+                    {i === 0 && <Crown className="h-3.5 w-3.5 text-amber-300" />}
+                    <span className="font-mono-race text-white/50">{row.gap}</span>
+                  </div>
+                ))}
+              </div>
+
+              <div className="font-mono-race mt-3 space-y-1 rounded-2xl border border-white/12 bg-black/50 px-3 py-2.5 text-[10px] tracking-wider text-white/55 uppercase">
+                <div className="flex justify-between"><span>Placement reward</span><span className="text-white/85">{result.breakdown.base.toLocaleString()}</span></div>
+                <div className="flex justify-between"><span>{trackDef.name} bonus ×{trackDef.rewardMult.toFixed(2)}</span><span className="text-white/85">+{result.breakdown.trackBonus.toLocaleString()}</span></div>
+                <div className="flex justify-between"><span>Overtakes ×{result.overtakes}</span><span className="text-white/85">+{result.breakdown.overtakeBonus.toLocaleString()}</span></div>
+                <div className="flex justify-between"><span>Near misses ×{result.nearMisses}</span><span className="text-white/85">+{result.breakdown.nearMissBonus.toLocaleString()}</span></div>
+              </div>
+
+              <div className="mt-4 flex gap-2">
+                <button
+                  type="button"
+                  onClick={() => {
+                    setScreen("lobby");
+                    if (netStatus === "live" && isHost) {
+                      const startAt = Date.now() + 3600;
+                      netRef.current?.publishStart(startAt);
+                      pendingStartAtRef.current = startAt;
+                    } else if (netStatus !== "live") {
+                      beginCountdown();
+                    }
+                  }}
+                  disabled={netStatus === "live" && !isHost}
+                  className="flex flex-1 cursor-pointer items-center justify-center gap-2 rounded-2xl bg-white py-3.5 text-sm font-bold tracking-widest text-black uppercase transition hover:bg-neutral-200 active:scale-[0.98] disabled:opacity-50"
+                >
+                  <RotateCcw className="h-4 w-4" /> {netStatus === "live" && !isHost ? "Waiting for host" : "Race again"}
+                </button>
+                <button type="button" onClick={quitToLobby} className="cursor-pointer rounded-2xl border border-white/25 px-4 py-3.5 text-sm font-bold tracking-widest uppercase transition hover:border-white/60 active:scale-[0.98]">
+                  <Home className="h-4 w-4" />
+                </button>
+              </div>
+              <button type="button" onClick={onOpenGarage} className="mt-2 flex w-full cursor-pointer items-center justify-center gap-2 rounded-2xl border border-white/15 py-2.5 text-[11px] font-bold tracking-widest text-white/60 uppercase transition hover:border-white/40 hover:text-white active:scale-[0.98]">
+                <Wrench className="h-3.5 w-3.5" /> Spend coins in the garage
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+    </div>
+  );
+}

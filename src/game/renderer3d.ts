@@ -1,4 +1,5 @@
 import * as THREE from "three";
+import { RoomEnvironment } from "three/examples/jsm/environments/RoomEnvironment.js";
 import { DIFFICULTIES, PLAYER_LANE } from "./constants";
 import type { TypingRaceEngine } from "./engine";
 import type { CarLivery, Particle, RacerState, TrackThemeId } from "./types";
@@ -200,6 +201,10 @@ export class RaceRenderer3D {
       this.renderer.outputColorSpace = THREE.SRGBColorSpace;
       this.renderer.toneMapping = THREE.ACESFilmicToneMapping;
       this.renderer.toneMappingExposure = 1.1;
+      // Soft studio reflections so the paint reads as clear-coated metal in 3D.
+      const pmrem = new THREE.PMREMGenerator(this.renderer);
+      this.scene.environment = pmrem.fromScene(new RoomEnvironment(), 0.04).texture;
+      this.scene.environmentIntensity = 0.38;
     } catch {
       this.webglFailed = true;
       this.renderer = null;
@@ -720,10 +725,12 @@ export class RaceRenderer3D {
     chassis.scale.set(...modelScale);
     root.add(chassis);
 
-    const bodyMat = new THREE.MeshStandardMaterial({
+    const bodyMat = new THREE.MeshPhysicalMaterial({
       color: racer.livery.body,
-      roughness: 0.25,
-      metalness: 0.45,
+      roughness: 0.32,
+      metalness: 0.35,
+      clearcoat: 1,
+      clearcoatRoughness: 0.14,
     });
     const shadeMat = new THREE.MeshStandardMaterial({
       color: racer.livery.bodyShade,

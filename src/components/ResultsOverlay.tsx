@@ -5,6 +5,7 @@ import type { HudSnapshot } from "../game/types";
 interface ResultsOverlayProps {
   hud: HudSnapshot;
   isNewRecord: boolean;
+  coinsEarned?: number;
   driverName: string;
   onDriverNameChange: (name: string) => void;
   onRestart: () => void;

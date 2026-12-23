@@ -1,4 +1,4 @@
-import type { CarLivery, CarSpec, DifficultyConfig, DifficultyId, TrackThemeId, WordPackId } from "./types";
+import type { CarLivery, CarMeta, CarSpec, DifficultyConfig, DifficultyId, TrackThemeId, WordPackId } from "./types";
 
 export const BLITZ_DURATION_SECONDS = 60;
 export const BLITZ_TURBO_TIME_BONUS = 1.5;
@@ -223,6 +223,71 @@ export const CAR_CATALOG: CarSpec[] = [
 ];
 
 export const DEFAULT_CAR_ID = "phantom";
+
+/** Performance + price meta per garage car. PHANTOM is the free starter car. */
+export const CAR_META: Record<string, CarMeta> = {
+  phantom: { price: 0, topSpeedMps: 46, handling: 72, nitro: 68, classLabel: "GT · BALANCED" },
+  inferno: { price: 900, topSpeedMps: 48, handling: 64, nitro: 74, classLabel: "MUSCLE · POWER" },
+  chrome: { price: 1400, topSpeedMps: 45, handling: 82, nitro: 62, classLabel: "GT · AGILE" },
+  venom: { price: 2200, topSpeedMps: 48, handling: 76, nitro: 80, classLabel: "GT · NITRO" },
+  solaris: { price: 3200, topSpeedMps: 47, handling: 84, nitro: 76, classLabel: "ROADSTER · LIGHT" },
+  ultraviolet: { price: 4500, topSpeedMps: 50, handling: 88, nitro: 90, classLabel: "HYPER · APEX" },
+};
+
+export function getCarMeta(id: string | undefined | null): CarMeta {
+  return CAR_META[id ?? ""] ?? CAR_META[DEFAULT_CAR_ID];
+}
+
+/** Paint-shop presets (free for every owned car). */
+export const PAINT_PRESETS: Array<{ hex: string; label: string }> = [
+  { hex: "#1E2C4E", label: "Midnight" },
+  { hex: "#FF4D2D", label: "Inferno Red" },
+  { hex: "#E8EDF6", label: "Pearl White" },
+  { hex: "#34D399", label: "Venom Green" },
+  { hex: "#FBBF24", label: "Solar Gold" },
+  { hex: "#7C3AED", label: "Ultraviolet" },
+  { hex: "#0EA5E9", label: "Skyline Blue" },
+  { hex: "#EC4899", label: "Hot Pink" },
+  { hex: "#111827", label: "Stealth Black" },
+  { hex: "#F97316", label: "Sunset Orange" },
+];
+
+export const GLOW_PRESETS: Array<{ hex: string; label: string }> = [
+  { hex: "#38BDF8", label: "Cyan" },
+  { hex: "#FF7847", label: "Ember" },
+  { hex: "#4ADE80", label: "Lime" },
+  { hex: "#FACC15", label: "Gold" },
+  { hex: "#C084FC", label: "Violet" },
+  { hex: "#F8FAFC", label: "Ice" },
+];
+
+export const RIM_PRESETS: Array<{ hex: string; label: string }> = [
+  { hex: "#CBD5E1", label: "Silver" },
+  { hex: "#111827", label: "Blackout" },
+  { hex: "#F59E0B", label: "Bronze" },
+  { hex: "#E11D48", label: "Crimson" },
+];
+
+/** Coins awarded for a typing GP podium finish (1st..4th). */
+export const TYPING_PLACEMENT_COINS: Record<number, number> = {
+  1: 160,
+  2: 105,
+  3: 75,
+  4: 45,
+};
+
+/** Coins awarded for a drive-mode finish (1st..6th), before track multiplier. */
+export const DRIVE_PLACEMENT_COINS: Record<number, number> = {
+  1: 240,
+  2: 160,
+  3: 115,
+  4: 85,
+  5: 60,
+  6: 45,
+};
+
+export const DAILY_REWARD_COINS = 300;
+export const STARTER_COINS = 1200;
 
 export function getCarById(id: string | undefined | null): CarSpec {
   return CAR_CATALOG.find((car) => car.id === id) ?? CAR_CATALOG[0];

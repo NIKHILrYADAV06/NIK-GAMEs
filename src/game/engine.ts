@@ -217,6 +217,14 @@ export class TypingRaceEngine {
     this.emitHud();
   }
 
+  /** Apply a paint-shop customized livery (keeps the selected car id). */
+  setPlayerLivery(livery: import("./types").CarLivery): void {
+    this.playerLivery = livery;
+    const player = this.racers.find((r) => r.isPlayer);
+    if (player) player.livery = this.playerLivery;
+    this.emitHud();
+  }
+
   /**
    * Sync the humans in the room. In the lobby this rebuilds the demo grid so peers
    * show up instantly; mid-race it only reconciles existing remote slots (never

@@ -38,6 +38,29 @@ A fast-paced, monochrome-styled arcade typing racer built with **React 19**, **T
 
 ---
 
+## Drive GP — Steering Mode (NEW)
+
+A full third-person driving mode alongside Typing GP, from the **DRIVE GP** button on the home screen:
+
+- **Realistic 3D cars** — procedurally sculpted bodies (extruded profiles with clearcoat paint) in 3 silhouettes (GT, hypercar, muscle), glass canopies, spoked steering wheels, mirrors, diffusers, brake-light bar, exhaust flames and floating name badges.
+- **Third-person chase camera** — speed-adaptive follow cam with FOV kick under nitro, collision/off-road shake, and a cinematic orbiting lobby camera.
+- **AI opponents** — 5 CPU rivals with corner braking (curvature look-ahead), traffic avoidance, overtakes and gentle rubber-banding. Empty multiplayer seats are filled by AI, and departed humans hand back to AI.
+- **Real-time multiplayer** — create/join a 5-letter room over the same public MQTT relays; positions stream at 10 Hz, the host publishes a shared start timestamp, peers appear on the grid and in standings.
+- **Nitro system** — hold to boost (drains the tank, +top speed, FOV surge, blue flames); refill by drafting slipstreams, overtaking, near misses and clean laps.
+- **4 racing circuits** — Riviera Coast (palms, sunset), Neon Night GP (cyan towers), Noir Downtown (monochrome street circuit) and Alpine Ridge (pines + peaks), each with distinct layouts, kerbs, scenery, lap counts and coin multipliers.
+- **Garage, paint shop & coins** — earn coins in both modes (podiums, overtakes, near misses, daily reward), buy faster cars (PHANTOM → ULTRAVIOLET), then customize paint, stripes, rear wing, rims and underglow. Stats (SPD/HND/NTR) shown per car. Seeded in the wallet on first launch and saved on-device.
+- **Leaderboards** — Typing GP / Blitz records plus per-circuit Drive GP times vs seeded PRO benchmarks (Records → Drive GP tab).
+- **Sound & motion** — procedural engine note tied to speed, countdown beeps, nitro whoosh, crash thuds, overtake blips and finish jingle; animated countdown lights, centre callouts, mini-map and live standings.
+- **Mobile + desktop** — keyboard (arrows/WASD + Space nitro), or touch steer pads, brake/nitro buttons and optional auto-throttle.
+
+| Drive action | Desktop / laptop | Touch / mobile |
+| --- | --- | --- |
+| Steer | `←` `→` or `A` `D` | Bottom-left pads |
+| Accelerate | `W` / `↑` (or auto-throttle) | Auto-throttle, or **GAS** pad |
+| Brake | `S` / `↓` | **BRK** button |
+| Nitro boost | Hold `Space` or `Shift` | Hold **NITRO** button |
+| Pause / resume | `Esc` or `P` | Pause button (top-right) |
+
 ## Controls
 
 | Action | Desktop Keyboard | Touch / Mobile |

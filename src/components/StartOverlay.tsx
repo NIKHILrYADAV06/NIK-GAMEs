@@ -1,6 +1,6 @@
-import { ChevronRight, Loader2, Play, SlidersHorizontal, Trophy, Volume2, VolumeX, Wifi, WifiOff } from "lucide-react";
+import { Car as CarIcon, ChevronRight, Coins, Gift, Keyboard, Loader2, Play, SlidersHorizontal, Trophy, Volume2, VolumeX, Wifi, WifiOff } from "lucide-react";
 import { DIFFICULTIES, DIFFICULTY_ORDER, TRACK_THEMES, WORD_PACKS, getCarById } from "../game/constants";
-import type { DifficultyId, GameMode, RenderMode, TrackThemeId, WordPackId } from "../game/types";
+import type { CarLivery, DifficultyId, GameMode, RenderMode, TrackThemeId, WordPackId } from "../game/types";
 import type { SessionPhase } from "../net/session";
 import { CarPreview } from "./CarPreview";
 
@@ -30,6 +30,11 @@ interface StartOverlayProps {
   onStart: () => void;
   onOpenScores: () => void;
   onToggleMute: () => void;
+  coins?: number;
+  dailyAvailable?: boolean;
+  onClaimDaily?: () => void;
+  onOpenDrive?: () => void;
+  previewLivery?: CarLivery;
 }
 
 interface SegmentOption<T extends string> {
@@ -102,6 +107,11 @@ export function StartOverlay({
   onStart,
   onOpenScores,
   onToggleMute,
+  coins = 0,
+  dailyAvailable = false,
+  onClaimDaily,
+  onOpenDrive,
+  previewLivery,
 }: StartOverlayProps) {
   const activeTier = DIFFICULTIES[difficulty];
   const activeCar = getCarById(carId);
@@ -135,6 +145,10 @@ export function StartOverlay({
           </div>
 
           <div className="flex items-center gap-1.5">
+            <span className="tap-pill flex items-center gap-1.5 rounded-full border border-amber-300/40 bg-amber-400/15 px-2.5 py-1.5 text-[10px] font-bold text-amber-100 backdrop-blur-md" aria-label={`${coins} coins`}>
+              <Coins className="h-3 w-3" />
+              <span className="font-display">{coins.toLocaleString()}</span>
+            </span>
             <button
               type="button"
               onClick={onOpenTrackConfig}
@@ -193,7 +207,7 @@ export function StartOverlay({
           {/* Driver card: your callsign, your car, one tap into the garage */}
           <div className="flex items-center gap-3 rounded-2xl border border-white/12 bg-white/[0.055] px-3 py-2 backdrop-blur-md transition hover:border-white/25">
             <span className="h-8 w-14 shrink-0">
-              <CarPreview livery={activeCar.livery} idSuffix="home-driver" />
+              <CarPreview livery={previewLivery ?? activeCar.livery} idSuffix="home-driver" />
             </span>
             <div className="min-w-0 flex-1">
               <input
@@ -220,6 +234,24 @@ export function StartOverlay({
               className="tap-icon-sm group flex h-8 w-8 shrink-0 cursor-pointer items-center justify-center rounded-full border border-white/12 text-white/55 transition hover:border-white/60 hover:text-white active:scale-95"
             >
               <ChevronRight className="h-4 w-4 transition-transform group-hover:translate-x-0.5" />
+            </button>
+          </div>
+
+          {/* The two ways to race: typing GP here, steering Drive GP full-screen */}
+          <div className="grid grid-cols-2 gap-1.5" role="group" aria-label="Choose race style">
+            <div className="flex items-center justify-center gap-1.5 rounded-full border border-white bg-white px-2 py-[7px] text-black shadow-[0_1px_8px_rgba(0,0,0,0.45)]" aria-current="true">
+              <Keyboard className="h-3.5 w-3.5" />
+              <span className="font-display text-[10.5px] font-bold tracking-[0.14em] uppercase sm:text-[11px]">Typing GP</span>
+            </div>
+            <button
+              type="button"
+              onClick={onOpenDrive}
+              aria-label="Open Drive GP — steer a 3D car with chase camera, AI rivals and nitro"
+              className="font-display flex cursor-pointer items-center justify-center gap-1.5 rounded-full border border-white/12 bg-white/[0.055] px-2 py-[7px] text-[10.5px] font-bold tracking-[0.14em] text-white/70 uppercase backdrop-blur-md transition hover:border-white/50 hover:text-white active:scale-[0.98] sm:text-[11px]"
+            >
+              <CarIcon className="h-3.5 w-3.5" />
+              Drive GP
+              <span className="rounded-full bg-emerald-400/25 px-1.5 py-px text-[7.5px] font-bold tracking-widest text-emerald-200">NEW</span>
             </button>
           </div>
 
@@ -290,6 +322,18 @@ export function StartOverlay({
             <span className={onlineInRoom ? "text-emerald-300/80" : ""}>
               {onlineInRoom ? onlineRoomCode || "LIVE" : networkOnline ? "Online" : "Offline"}
             </span>
+            {dailyAvailable && onClaimDaily && (
+              <>
+                <span aria-hidden>·</span>
+                <button
+                  type="button"
+                  onClick={onClaimDaily}
+                  className="font-display flex cursor-pointer items-center gap-1 rounded-full border border-amber-300/50 bg-amber-400/20 px-2 py-0.5 text-[9px] font-bold tracking-[0.14em] text-amber-100 uppercase transition hover:bg-amber-300 hover:text-black active:scale-95"
+                >
+                  <Gift className="h-3 w-3" /> +300 daily
+                </button>
+              </>
+            )}
           </div>
         </div>
       </div>
