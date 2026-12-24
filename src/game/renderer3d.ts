@@ -611,18 +611,18 @@ export class RaceRenderer3D {
   private createGantry(): Gantry3D {
     const group = new THREE.Group();
     const legMat = new THREE.MeshStandardMaterial({ color: 0x222733, metalness: 0.6, roughness: 0.4 });
-    const legGeo = new THREE.BoxGeometry(0.35, 5.8, 0.35);
+    const legGeo = new THREE.BoxGeometry(0.35, 7.2, 0.35);
 
     const leftLeg = new THREE.Mesh(legGeo, legMat);
-    leftLeg.position.set(-ROAD_WIDTH / 2 - 0.6, 2.9, 0);
+    leftLeg.position.set(-ROAD_WIDTH / 2 - 0.6, 3.6, 0);
     group.add(leftLeg);
 
     const rightLeg = new THREE.Mesh(legGeo, legMat);
-    rightLeg.position.set(ROAD_WIDTH / 2 + 0.6, 2.9, 0);
+    rightLeg.position.set(ROAD_WIDTH / 2 + 0.6, 3.6, 0);
     group.add(rightLeg);
 
     const beam = new THREE.Mesh(new THREE.BoxGeometry(ROAD_WIDTH + 1.8, 0.35, 0.35), legMat);
-    beam.position.set(0, 5.75, 0);
+    beam.position.set(0, 7.15, 0);
     group.add(beam);
 
     const boardCanvas = document.createElement("canvas");
@@ -630,9 +630,9 @@ export class RaceRenderer3D {
     boardCanvas.height = 128;
     const boardTex = new THREE.CanvasTexture(boardCanvas);
     boardTex.colorSpace = THREE.SRGBColorSpace;
-    const boardMat = new THREE.MeshBasicMaterial({ map: boardTex });
-    const board = new THREE.Mesh(new THREE.PlaneGeometry(8.6, 2.1), boardMat);
-    board.position.set(0, 5.1, 0.2);
+    const boardMat = new THREE.MeshBasicMaterial({ map: boardTex, transparent: true, opacity: 1 });
+    const board = new THREE.Mesh(new THREE.PlaneGeometry(8.4, 1.5), boardMat);
+    board.position.set(0, 6.45, 0.2);
     group.add(board);
 
     return {
@@ -1140,8 +1140,9 @@ export class RaceRenderer3D {
         }
       }
 
+      const camBack = compact ? 11.8 : 10.6;
       const visibleMarkers = markers
-        .filter((mk) => mk.dist >= engine.cameraX - 24 && mk.dist <= engine.cameraX + 190)
+        .filter((mk) => mk.dist - (engine.cameraX - camBack) >= 4 && mk.dist <= engine.cameraX + 190)
         .slice(0, this.gantries.length);
 
       for (let i = 0; i < this.gantries.length; i++) {
@@ -1152,6 +1153,8 @@ export class RaceRenderer3D {
         } else {
           g.group.visible = true;
           g.group.position.set(0, 0, -mk.dist);
+          const camDist = mk.dist - (engine.cameraX - camBack);
+          g.boardMat.opacity = Math.max(0, Math.min(1, (camDist - 5.5) / 7.5));
           this.updateGantryLabel(g, mk.label, mk.accent, mk.isFinish);
         }
       }

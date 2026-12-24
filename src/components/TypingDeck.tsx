@@ -94,10 +94,11 @@ export function TypingDeck({ hud, compactForTouch, onActivateNitro }: TypingDeck
           </div>
 
           {/* Live Speed Readout / Accuracy on compact screens */}
-          <div className="font-mono-race flex items-center gap-2 text-[11px] font-bold text-neutral-400">
+          <div className="font-mono-race flex items-center gap-2.5 text-[11px] font-bold text-neutral-400">
             <span className="hidden text-[10px] text-neutral-500 md:inline">
               PACE {tierPace}
             </span>
+            <span className="hidden text-white/20 md:inline" aria-hidden>·</span>
             <span className="sm:hidden">{hud.accuracy}%</span>
             <span className={hud.nitroActive ? "text-white" : "text-neutral-200"}>
               {hud.speedKmh} <span className="text-[9px] text-neutral-500">KM/H</span>

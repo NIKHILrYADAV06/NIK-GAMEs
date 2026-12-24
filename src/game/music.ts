@@ -19,7 +19,7 @@ const LOOKAHEAD = 0.18;
 const TICK_MS = 40;
 const TARGET_GAIN = 0.24;
 
-export const USER_TRACK_URL = "/audio/on-and-on.mp3";
+export const USER_TRACK_URL = "./audio/on-and-on.mp3";
 export const USER_TRACK_CREDIT = "Cartoon, Jéja – On & On (feat. Daniel Levi) [NCS Release]";
 
 const midiToFreq = (midi: number) => 440 * Math.pow(2, (midi - 69) / 12);
@@ -46,6 +46,7 @@ export class HomeMusic {
   private delay: DelayNode | null = null;
   private noise: AudioBuffer | null = null;
   private timer: number | null = null;
+  private fadeTimer: number | null = null;
   private nextStepTime = 0;
   private step = 0;
   private wanted = false;
@@ -55,6 +56,17 @@ export class HomeMusic {
 
   constructor(muted = false) {
     this.muted = muted;
+  }
+
+  private trackVolume(): number {
+    return this.muted ? 0 : Math.min(1, TARGET_GAIN * 2.4);
+  }
+
+  private clearFade(): void {
+    if (this.fadeTimer !== null) {
+      window.clearInterval(this.fadeTimer);
+      this.fadeTimer = null;
+    }
   }
 
   isMuted(): boolean {
@@ -96,14 +108,14 @@ export class HomeMusic {
   setMuted(muted: boolean): void {
     this.muted = muted;
     if (!this.ctx || !this.master) {
-      if (this.track) this.track.volume = muted ? 0 : TARGET_GAIN;
+      if (this.track) this.track.volume = this.trackVolume();
       return;
     }
     const now = this.ctx.currentTime;
     this.master.gain.cancelScheduledValues(now);
     this.master.gain.setTargetAtTime(muted ? 0 : TARGET_GAIN, now, 0.08);
     if (this.track) {
-      this.track.volume = muted ? 0 : Math.min(1, TARGET_GAIN * 2.4);
+      this.track.volume = this.trackVolume();
     }
   }
 
@@ -149,13 +161,15 @@ export class HomeMusic {
   /** Fade the bed in and keep it looping (home screen only). */
   start(): void {
     this.wanted = true;
+    this.clearFade();
     if (!this.ctx) return; // waits for the first gesture
     const now = this.ctx.currentTime;
     this.master?.gain.cancelScheduledValues(now);
     this.master?.gain.setTargetAtTime(this.muted ? 0 : TARGET_GAIN, now, 0.6);
     if (this.usingTrack && this.track) {
-      this.track.volume = this.muted ? 0 : Math.min(1, TARGET_GAIN * 2.4);
+      this.track.volume = this.trackVolume();
       void this.track.play().catch(() => {});
+      return;
     }
     this.startScheduler();
   }
@@ -163,6 +177,7 @@ export class HomeMusic {
   /** Fade out and park the scheduler — used when a race takes over the audio. */
   stop(): void {
     this.wanted = false;
+    this.clearFade();
     if (this.timer !== null) {
       window.clearInterval(this.timer);
       this.timer = null;
@@ -173,11 +188,14 @@ export class HomeMusic {
       this.master.gain.setTargetAtTime(0, now, 0.22);
     }
     if (this.track) {
-      const fade = window.setInterval(() => {
-        if (!this.track) return;
+      this.fadeTimer = window.setInterval(() => {
+        if (!this.track) {
+          this.clearFade();
+          return;
+        }
         this.track.volume = Math.max(0, this.track.volume - 0.06);
         if (this.track.volume <= 0.01) {
-          window.clearInterval(fade);
+          this.clearFade();
           this.track.pause();
         }
       }, 60);
@@ -196,7 +214,7 @@ export class HomeMusic {
   // --- scheduler ------------------------------------------------------------
 
   private startScheduler(): void {
-    if (!this.ctx || this.timer !== null) return;
+    if (!this.ctx || this.timer !== null || this.usingTrack) return;
     this.nextStepTime = Math.max(this.nextStepTime, this.ctx.currentTime + 0.06);
     this.timer = window.setInterval(() => this.pump(), TICK_MS);
     this.pump();
@@ -213,12 +231,13 @@ export class HomeMusic {
   }
 
   private scheduleStep(step: number, time: number): void {
+    if (this.usingTrack) return;
     const bar = Math.floor(step / 16) % CHORDS.length;
     const beat = step % 16;
     const chord = CHORDS[bar];
 
-    if (beat === 0 && !this.usingTrack) this.pad(chord.triads, time, SIXTEENTH * 16);
-    if (beat % 2 === 0 && !this.usingTrack) {
+    if (beat === 0) this.pad(chord.triads, time, SIXTEENTH * 16);
+    if (beat % 2 === 0) {
       const octave = beat === 8 || beat === 14 ? 12 : 0;
       this.bass(chord.root - 12 + octave, time, SIXTEENTH * 1.7);
     }
@@ -227,7 +246,7 @@ export class HomeMusic {
     if (beat === 4 || beat === 12) this.clap(time);
 
     const lead = LEAD[bar][beat];
-    if (lead > 0 && !this.usingTrack) this.pluck(lead, time, SIXTEENTH * 2.6);
+    if (lead > 0) this.pluck(lead, time, SIXTEENTH * 2.6);
   }
 
   // --- voices ---------------------------------------------------------------
