@@ -49,7 +49,7 @@ async function networkFirst(request) {
   const cache = await caches.open(SHELL_CACHE);
   try {
     const response = await withTimeout(fetch(request), 4500);
-    if (response && response.ok) {
+    if (response && response.status === 200) {
       cache.put(request, response.clone()).catch(() => undefined);
       cache.put("./", response.clone()).catch(() => undefined);
     }
@@ -70,14 +70,14 @@ async function cacheFirst(request, cacheName) {
   if (cached) {
     fetch(request)
       .then((response) => {
-        if (response && response.ok) cache.put(request, response.clone()).catch(() => undefined);
+        if (response && response.status === 200) cache.put(request, response.clone()).catch(() => undefined);
       })
       .catch(() => undefined);
     return cached;
   }
   try {
     const response = await fetch(request);
-    if (response && response.ok) cache.put(request, response.clone()).catch(() => undefined);
+    if (response && response.status === 200) cache.put(request, response.clone()).catch(() => undefined);
     return response;
   } catch {
     return Response.error();

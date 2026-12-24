@@ -10,6 +10,7 @@
     padding: 0;
     overflow: hidden;
     overscroll-behavior: none;
+    color-scheme: dark;
     background-color: #000000;
     color: #ffffff;
     font-family: "Inter", system-ui, -apple-system, sans-serif;

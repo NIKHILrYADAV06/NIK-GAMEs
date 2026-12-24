@@ -504,14 +504,16 @@ export function DriveGame(props: DriveGameProps) {
         bctx.fillText(def.name, 512, 108);
         const btex = new THREE.CanvasTexture(bc);
         btex.colorSpace = THREE.SRGBColorSpace;
-        const board = new THREE.Mesh(
-          new THREE.PlaneGeometry(Math.min(11, def.roadWidth + 1), 1.9),
-          new THREE.MeshBasicMaterial({ map: btex, side: THREE.DoubleSide })
-        );
-        board.position.set(0, 5.1, 0.3);
-        gantry.add(board);
+        const boardGeo = new THREE.PlaneGeometry(Math.min(11, def.roadWidth + 1), 1.9);
+        const boardMat = new THREE.MeshBasicMaterial({ map: btex });
+        const boardFront = new THREE.Mesh(boardGeo, boardMat);
+        boardFront.position.set(0, 5.1, -0.3);
+        boardFront.rotation.y = Math.PI;
+        const boardBack = new THREE.Mesh(boardGeo, boardMat);
+        boardBack.position.set(0, 5.1, 0.3);
+        gantry.add(boardFront, boardBack);
         gantry.position.set(f.x, 0, f.z);
-        gantry.rotation.y = Math.atan2(f.tx, f.tz) - Math.PI / 2;
+        gantry.rotation.y = Math.atan2(f.tx, f.tz);
         scene.add(gantry);
       }
 
@@ -1215,6 +1217,7 @@ export function DriveGame(props: DriveGameProps) {
   useEffect(() => {
     if (!netRef.current) return;
     // Refresh the advertised profile (name/car) for peers on next publish.
+    netRef.current.updateProfile(driverName || "DRIVER", carId);
     netRef.current.publishState(simRef.current?.player.totalDist ?? 0, simRef.current?.player.lat ?? 0, 0, false);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [driverName, carId]);
@@ -1370,7 +1373,7 @@ export function DriveGame(props: DriveGameProps) {
               {hud.standings.slice(0, 6).map((sRow, i) => (
                 <div key={sRow.id} className={cn("flex items-center gap-1.5 rounded-lg px-1.5 py-[3px] text-[10px]", sRow.isPlayer && "bg-white/12")}>
                   <span className="font-display w-4 font-bold text-white/50">{i + 1}</span>
-                  <span className="h-2 w-2 shrink-0 rounded-full" style={{ backgroundColor: sRow.color }} />
+                  <span className="h-2 w-2 shrink-0 rounded-full ring-1 ring-white/35" style={{ backgroundColor: sRow.color }} />
                   <span className={cn("font-display flex-1 truncate font-bold tracking-wide", sRow.isPlayer ? "text-white" : "text-white/70")}>{sRow.name}</span>
                   <span className="font-mono-race text-white/45">{sRow.gap}</span>
                 </div>
@@ -1509,8 +1512,13 @@ export function DriveGame(props: DriveGameProps) {
           </div>
 
           <div className="relative px-3 pb-safe edge-safe-hud sm:px-4" style={{ paddingBottom: "max(0.75rem, env(safe-area-inset-bottom))" }}>
-            <div className="mx-auto w-full max-w-2xl">
-              <p className="font-mono-race text-center text-[9px] font-semibold tracking-[0.44em] text-white/45 uppercase">Steering GP · Third-person chase cam</p>
+            <div className="mx-auto w-full max-w-3xl">
+              <div className="mx-auto w-fit rounded-2xl bg-black/45 px-4 py-1.5 backdrop-blur-sm">
+                <p className="font-mono-race text-center text-[9px] font-semibold tracking-[0.44em] text-white/65 uppercase">Steering GP · Third-person chase cam</p>
+                <h2 className="font-display mt-0.5 text-center text-3xl font-bold italic tracking-tight drop-shadow-[0_4px_16px_rgba(0,0,0,0.9)] sm:text-4xl">
+                  DRIVE <span className="bg-gradient-to-b from-white to-neutral-400 bg-clip-text text-transparent">GP</span>
+                </h2>
+              </div>
               {isPortrait && isTouchUi && !rotateDismissed && (
                 <div className="mt-2 flex justify-center">
                   <button
@@ -1522,9 +1530,6 @@ export function DriveGame(props: DriveGameProps) {
                   </button>
                 </div>
               )}
-              <h2 className="font-display mt-1 text-center text-3xl font-bold italic tracking-tight sm:text-4xl">
-                DRIVE <span className="bg-gradient-to-b from-white to-neutral-500 bg-clip-text text-transparent">GP</span>
-              </h2>
 
               {/* Tracks */}
               <div className="scrollbar-none mt-3 flex snap-x gap-2 overflow-x-auto pb-1" role="group" aria-label="Choose track">
@@ -1538,17 +1543,17 @@ export function DriveGame(props: DriveGameProps) {
                       onClick={() => props.onTrackChange(t.id)}
                       aria-pressed={active}
                       className={cn(
-                        "min-w-[158px] cursor-pointer snap-start rounded-2xl border p-3 text-left backdrop-blur-md transition active:scale-[0.98]",
+                        "min-w-[178px] flex-1 cursor-pointer snap-start rounded-2xl border p-3 text-left backdrop-blur-md transition active:scale-[0.98]",
                         active ? "border-white bg-white/16 shadow-[0_0_0_1px_rgba(255,255,255,0.5)_inset]" : "border-white/14 bg-black/55 hover:border-white/40"
                       )}
                     >
                       <span className="flex items-center gap-1.5">
-                        <Flag className="h-3.5 w-3.5" style={{ color: t.colors.accent === "#FFFFFF" ? "#fff" : t.colors.accent }} />
-                        <span className="font-display text-[12px] font-bold tracking-wide">{t.name}</span>
+                        <Flag className="h-3.5 w-3.5 shrink-0" style={{ color: t.colors.accent === "#FFFFFF" ? "#fff" : t.colors.accent }} />
+                        <span className="font-display whitespace-nowrap text-[12px] font-bold tracking-wide">{t.name}</span>
                       </span>
-                      <span className="mt-0.5 block truncate text-[10px] text-white/45">{t.tagline}</span>
-                      <span className="font-mono-race mt-1.5 block text-[9px] tracking-wider text-white/50 uppercase">
-                        {t.laps} laps · {lenKm.toFixed(1)} km · ×{t.rewardMult.toFixed(2)} coins
+                      <span className="mt-0.5 block text-[10px] leading-snug text-white/50">{t.tagline}</span>
+                      <span className="font-mono-race mt-1.5 block whitespace-nowrap text-[9px] tracking-wider text-white/55 uppercase">
+                        {t.laps} laps · {lenKm.toFixed(1)} km · ×{t.rewardMult.toFixed(2)}
                       </span>
                     </button>
                   );
@@ -1556,7 +1561,7 @@ export function DriveGame(props: DriveGameProps) {
               </div>
 
               {/* Car strip */}
-              <div className="scrollbar-none mt-2 flex items-center gap-2 overflow-x-auto pb-1" role="group" aria-label="Choose car">
+              <div className="scrollbar-none mt-2 flex items-stretch gap-2 overflow-x-auto pb-1" role="group" aria-label="Choose car">
                 {CAR_CATALOG.map((car) => {
                   const owned = ownedCars.includes(car.id);
                   const active = car.id === carId;
@@ -1569,7 +1574,7 @@ export function DriveGame(props: DriveGameProps) {
                       aria-pressed={active}
                       aria-label={owned ? `Drive ${car.name}` : `${car.name}, ${meta.price} coins in garage`}
                       className={cn(
-                        "relative min-w-[104px] cursor-pointer rounded-2xl border p-2 backdrop-blur-md transition active:scale-[0.98]",
+                        "relative min-w-[88px] flex-1 cursor-pointer rounded-2xl border p-2 backdrop-blur-md transition active:scale-[0.98]",
                         active ? "border-white bg-white/16" : "border-white/14 bg-black/55 hover:border-white/40"
                       )}
                     >
@@ -1585,9 +1590,9 @@ export function DriveGame(props: DriveGameProps) {
                     </button>
                   );
                 })}
-                <button type="button" onClick={onOpenGarage} className="flex min-w-[86px] cursor-pointer flex-col items-center gap-1 rounded-2xl border border-dashed border-white/25 bg-black/40 p-2 backdrop-blur-md transition hover:border-white/60 active:scale-[0.98]">
+                <button type="button" onClick={onOpenGarage} className="flex min-w-[86px] shrink-0 cursor-pointer flex-col items-center justify-center gap-1 rounded-2xl border border-dashed border-white/25 bg-black/40 p-2 backdrop-blur-md transition hover:border-white/60 active:scale-[0.98]">
                   <Wrench className="h-5 w-5 text-white/70" />
-                  <span className="font-display text-[9px] font-bold tracking-wider text-white/70">PAINT SHOP</span>
+                  <span className="font-display whitespace-nowrap text-[9px] font-bold tracking-wider text-white/70">PAINT SHOP</span>
                 </button>
               </div>
 

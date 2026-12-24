@@ -359,43 +359,38 @@ export function StartOverlay({
           </button>
 
           {/* One quiet line: your best, pack/theme, and the network state */}
-          <div className="font-mono-race flex flex-wrap items-center justify-center gap-1.5 text-[9.5px] font-semibold tracking-[0.14em] text-white/35 uppercase">
+          <div className="font-mono-race flex flex-wrap items-center justify-center gap-x-3 gap-y-1 text-[9.5px] font-semibold tracking-[0.14em] text-white/35 uppercase">
             <button
               type="button"
               onClick={onOpenScores}
               aria-label="Open race records and best scores"
-              className="flex cursor-pointer items-center gap-1 rounded px-1 py-0.5 transition hover:text-white/75"
+              className="flex cursor-pointer items-center gap-1 whitespace-nowrap rounded px-1 py-0.5 transition hover:text-white/75"
             >
               <Trophy className="h-2.5 w-2.5" />
               {bestScore > 0 ? `Best ${bestScore.toLocaleString()}` : "Records"}
             </button>
-            <span aria-hidden>·</span>
-            <span className="px-1 py-0.5">
+            <span className="px-1 py-0.5 text-center">
               {isDrive
                 ? `${activeDriveTrack.name} · ${activeDriveTrack.laps} laps`
                 : `${activeTier.label} ${mode === "gp" ? activeTier.tag : ""} · ${renderMode.toUpperCase()} · ${activePackLabel} · ${activeThemeLabel}${ghostEnabled ? " · GHOST" : ""}`}
             </span>
-            <span aria-hidden>·</span>
             <button
               type="button"
               onClick={onOpenOnline}
               aria-label="Open online multiplayer"
-              className={`flex cursor-pointer items-center gap-1 rounded px-1 py-0.5 transition hover:text-white/75 ${onlineInRoom ? "text-emerald-300/90" : ""}`}
+              className={`flex cursor-pointer items-center gap-1 whitespace-nowrap rounded px-1 py-0.5 transition hover:text-white/75 ${onlineInRoom ? "text-emerald-300/90" : ""}`}
             >
               {linking ? <Loader2 className="h-2.5 w-2.5 animate-spin" /> : networkOnline ? <Wifi className="h-2.5 w-2.5" /> : <WifiOff className="h-2.5 w-2.5 opacity-70" />}
               {onlineInRoom ? `ROOM ${onlineRoomCode || `${onlinePlayers}/4`}` : onlineLabel}
             </button>
             {dailyAvailable && onClaimDaily && (
-              <>
-                <span aria-hidden>·</span>
-                <button
-                  type="button"
-                  onClick={onClaimDaily}
-                  className="font-display flex cursor-pointer items-center gap-1 rounded-full border border-amber-300/50 bg-amber-400/20 px-2 py-0.5 text-[9px] font-bold tracking-[0.14em] text-amber-100 uppercase transition hover:bg-amber-300 hover:text-black active:scale-95"
-                >
-                  <Gift className="h-3 w-3" /> +300 daily
-                </button>
-              </>
+              <button
+                type="button"
+                onClick={onClaimDaily}
+                className="font-display flex cursor-pointer items-center gap-1 whitespace-nowrap rounded-full border border-amber-300/50 bg-amber-400/20 px-2 py-0.5 text-[9px] font-bold tracking-[0.14em] text-amber-100 uppercase transition hover:bg-amber-300 hover:text-black active:scale-95"
+              >
+                <Gift className="h-3 w-3" /> +300 daily
+              </button>
             )}
           </div>
         </div>

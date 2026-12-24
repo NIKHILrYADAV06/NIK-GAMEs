@@ -482,7 +482,7 @@ export function App() {
       audioRef.current?.unlock();
       const music = musicRef.current;
       music?.unlock();
-      if (!booting && phaseRef.current === "start") music?.start();
+      if (!booting && phaseRef.current === "start" && !driveOpenRef.current) music?.start();
       window.removeEventListener("pointerdown", kick);
       window.removeEventListener("keydown", kick);
     };

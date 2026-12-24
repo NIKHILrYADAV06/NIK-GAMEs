@@ -11,7 +11,7 @@ export function CountdownOverlay({ phase, step, goBannerActive }: CountdownOverl
   const litCount = isGo ? 3 : Math.max(1, 4 - step);
 
   return (
-    <div className="pointer-events-none absolute inset-x-0 top-[42%] z-20 flex -translate-y-1/2 flex-col items-center justify-center gap-2 sm:top-[46%] sm:gap-2.5">
+    <div className="pointer-events-none absolute inset-x-0 top-[52%] z-20 flex -translate-y-1/2 flex-col items-center justify-center gap-2 sm:top-[56%] sm:gap-2.5">
       <div className="flex flex-col items-center gap-1.5 rounded-2xl border border-white/25 bg-black/90 px-4 py-2 shadow-[0_14px_36px_rgba(0,0,0,0.7)] backdrop-blur-md sm:px-5 sm:py-2.5">
         <span className="font-mono-race text-[8px] font-bold tracking-[0.26em] text-neutral-400 uppercase sm:text-[9px]">
           {isGo ? "LIGHTS OUT" : "START GANTRY"}

@@ -54,6 +54,10 @@ export class DriveNet {
 
   constructor(private me: DrivePeerProfile) {}
 
+  updateProfile(name: string, carId: string): void {
+    this.me = { ...this.me, name, carId };
+  }
+
   get roomCode(): string {
     return this.topic.split("/").pop() ?? "";
   }
@@ -81,7 +85,12 @@ export class DriveNet {
 
   private openClient(url: string): Promise<void> {
     return new Promise<void>((resolve, reject) => {
-      const timer = window.setTimeout(() => reject(new Error("timeout")), 7000);
+      let settled = false;
+      const timer = window.setTimeout(() => {
+        if (settled) return;
+        settled = true;
+        reject(new Error("timeout"));
+      }, 7000);
       const client = mqttConnect(url, {
         clientId: `nikdrive_${Math.random().toString(16).slice(2, 12)}`,
         clean: true,
@@ -94,11 +103,14 @@ export class DriveNet {
       client.on("connect", () => {
         client.subscribe(this.topic, { qos: 0 }, (err) => {
           window.clearTimeout(timer);
+          if (settled) return;
+          settled = true;
           if (err) reject(err);
           else resolve();
         });
       });
       client.on("message", (_topic, payload) => {
+        if (this.closed) return;
         try {
           const msg = JSON.parse(payload.toString()) as WireMsg;
           this.handle(msg);
@@ -108,7 +120,12 @@ export class DriveNet {
       });
       client.on("error", () => {
         window.clearTimeout(timer);
-        reject(new Error("relay error"));
+        if (!settled) {
+          settled = true;
+          reject(new Error("relay error"));
+          return;
+        }
+        if (!this.closed) this.onStatus?.("error", "Lost connection to race relay.");
       });
     });
   }
