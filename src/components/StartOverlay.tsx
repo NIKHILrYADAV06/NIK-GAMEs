@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from "react";
-import { Car as CarIcon, ChevronRight, Coins, Flag, Gift, Keyboard, Loader2, Play, RotateCw, SlidersHorizontal, Trophy, Volume2, VolumeX, Wifi, WifiOff } from "lucide-react";
+import { Car as CarIcon, ChevronRight, Coins, Flag, Gamepad2, Gift, Keyboard, Loader2, Play, RotateCw, SlidersHorizontal, Trophy, Volume2, VolumeX, Wifi, WifiOff } from "lucide-react";
 import { DIFFICULTIES, DIFFICULTY_ORDER, TRACK_THEMES, WORD_PACKS, getCarById, getCarMeta } from "../game/constants";
 import { DRIVE_TRACKS, TrackCurve, getTrackById } from "../drive/tracks";
 import type { CarLivery, DifficultyId, GameMode, RenderMode, TrackThemeId, WordPackId } from "../game/types";
@@ -36,6 +36,7 @@ interface StartOverlayProps {
   dailyAvailable?: boolean;
   onClaimDaily?: () => void;
   onOpenDrive?: () => void;
+  onOpenPixel?: () => void;
   previewLivery?: CarLivery;
   driveTrackId?: string;
   onSelectDriveTrack?: (trackId: string) => void;
@@ -115,6 +116,7 @@ export function StartOverlay({
   dailyAvailable = false,
   onClaimDaily,
   onOpenDrive,
+  onOpenPixel,
   previewLivery,
   driveTrackId = "riviera",
   onSelectDriveTrack,
@@ -173,6 +175,17 @@ export function StartOverlay({
           </div>
 
           <div className="flex items-center gap-1.5">
+            {onOpenPixel && (
+              <button
+                type="button"
+                onClick={onOpenPixel}
+                aria-label="Switch to Relic Knight pixel retro game"
+                className="tap-pill flex cursor-pointer items-center gap-1.5 rounded-full border border-amber-300/50 bg-amber-400/15 px-2.5 py-1.5 text-[10px] font-bold text-amber-200 backdrop-blur-md transition hover:border-amber-200 hover:bg-amber-300 hover:text-black active:scale-95"
+              >
+                <Gamepad2 className="h-3 w-3" />
+                <span className="font-display">RELIC KNIGHT</span>
+              </button>
+            )}
             <button
               type="button"
               onClick={onOpenGarage}
