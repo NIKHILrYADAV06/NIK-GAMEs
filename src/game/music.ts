@@ -95,7 +95,9 @@ export class HomeMusic {
       if (!type.startsWith("audio")) return false;
       const audio = new Audio(USER_TRACK_URL);
       audio.loop = true;
-      audio.preload = "auto";
+      // Metadata only until the track actually starts — don't pull the whole
+      // multi-megabyte file into memory just because we detected it exists.
+      audio.preload = "metadata";
       audio.volume = 0;
       this.track = audio;
       this.usingTrack = true;

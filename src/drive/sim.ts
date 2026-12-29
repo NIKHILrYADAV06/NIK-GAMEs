@@ -196,9 +196,10 @@ export class DriveSim {
 
   applyRemoteState(id: string, totalDist: number, lat: number): void {
     const r = this.racers.find((x) => x.id === id);
-    if (!r) return;
-    r.remoteTotal = totalDist;
-    r.remoteLat = lat;
+    if (!r || !Number.isFinite(totalDist) || !Number.isFinite(lat)) return;
+    const hardLimit = this.halfWidth + 1.5;
+    r.remoteTotal = clamp(totalDist, -100, this.raceDistance + 500);
+    r.remoteLat = clamp(lat, -hardLimit, hardLimit);
   }
 
   /** Convert a racer's progress into a world pose on the circuit. */
@@ -519,10 +520,8 @@ export class DriveSim {
     }
     if (Math.abs(place - this.lastPlacement) > 0) this.lastPlacement = place;
 
-    // Finish grace: end the race a few seconds after the player crosses the line.
-    if (this.phase === "finished") {
-      this.finishGraceT += 1 / 60;
-    }
+    // Finish grace is accrued with real dt in stepCruise() once phase is
+    // "finished"; updateRaceEvents only runs during the racing phase.
   }
 
   /** True once results should be shown (player finished + grace elapsed, or all finished). */

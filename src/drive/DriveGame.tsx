@@ -150,6 +150,7 @@ export function DriveGame(props: DriveGameProps) {
   const audioRef = useRef<DriveAudio | null>(null);
   const netRef = useRef<DriveNet | null>(null);
   const peersRef = useRef<DrivePeerState[]>([]);
+  const peerNamesSigRef = useRef("");
   const clientIdRef = useRef(`drv-${Math.random().toString(16).slice(2, 10)}`);
   const screenRef = useRef(screen);
   const pausedRef = useRef(false);
@@ -293,6 +294,7 @@ export function DriveGame(props: DriveGameProps) {
   /* ------------------------------------------------------------------ */
 
   const disposeScene = useCallback((scene: THREE.Scene) => {
+    scene.environment?.dispose();
     scene.traverse((obj) => {
       const mesh = obj as THREE.Mesh;
       if (mesh.geometry) mesh.geometry.dispose();
@@ -316,6 +318,7 @@ export function DriveGame(props: DriveGameProps) {
       if (renderer) {
         const pmrem = new THREE.PMREMGenerator(renderer);
         scene.environment = pmrem.fromScene(new RoomEnvironment(), 0.04).texture;
+        pmrem.dispose();
         scene.environmentIntensity = 0.32;
       }
       sceneRef.current = scene;
@@ -825,14 +828,20 @@ export function DriveGame(props: DriveGameProps) {
       const net = new DriveNet({ id: clientIdRef.current, name: driverName || "DRIVER", carId });
       netRef.current = net;
       setIsHost(host);
-      setRoomCode(code.toUpperCase());
+      setRoomCode(code.toUpperCase().replace(/[^A-Z0-9]/g, "").slice(0, 6));
       net.onStatus = (status, message) => {
         setNetStatus(status);
         setNetMessage(message);
       };
       net.onPeers = (peers) => {
         peersRef.current = peers;
-        setPeerNames(peers.map((p) => p.name));
+        // Positions update ~10 Hz/peer via the ref; only re-render React when
+        // the member/name list actually changes.
+        const sig = peers.map((p) => `${p.id}:${p.name}`).join("|");
+        if (sig !== peerNamesSigRef.current) {
+          peerNamesSigRef.current = sig;
+          setPeerNames(peers.map((p) => p.name));
+        }
         reconcilePeers();
       };
       net.onStart = (startAt) => {
@@ -849,6 +858,7 @@ export function DriveGame(props: DriveGameProps) {
     netRef.current?.leave();
     netRef.current = null;
     peersRef.current = [];
+    peerNamesSigRef.current = "";
     setPeerNames([]);
     setNetStatus("idle");
     setNetMessage("");
@@ -1040,8 +1050,20 @@ export function DriveGame(props: DriveGameProps) {
       }
 
       // --- Peer state -----------------------------------------------------
-      for (const peer of peersRef.current) {
-        const idx = peersRef.current.indexOf(peer);
+      // Purge silent peers even when no new packets arrive to trigger cleanup.
+      // (peer.ts is a Date.now() receive timestamp, unlike the RAF clock.)
+      const receiveNow = Date.now();
+      if (peersRef.current.some((peer) => receiveNow - peer.ts > 5000)) {
+        peersRef.current = peersRef.current.filter((peer) => receiveNow - peer.ts <= 5000);
+        const sig = peersRef.current.map((p) => `${p.id}:${p.name}`).join("|");
+        if (sig !== peerNamesSigRef.current) {
+          peerNamesSigRef.current = sig;
+          setPeerNames(peersRef.current.map((p) => p.name));
+        }
+        reconcilePeers();
+      }
+      for (let idx = 0; idx < peersRef.current.length; idx++) {
+        const peer = peersRef.current[idx];
         const r = s.racers[idx + 1];
         if (r?.remote) s.applyRemoteState(r.id, peer.total, peer.lat);
       }
@@ -1177,6 +1199,8 @@ export function DriveGame(props: DriveGameProps) {
       cancelAnimationFrame(raf);
       document.removeEventListener("visibilitychange", onVis);
       ro.disconnect();
+      if (sceneRef.current) disposeScene(sceneRef.current);
+      sceneRef.current = null;
       renderer.dispose();
       rendererRef.current = null;
     };

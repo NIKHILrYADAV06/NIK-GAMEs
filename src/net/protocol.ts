@@ -30,7 +30,7 @@ export type RoomEvent =
       mode: GameMode;
       difficulty: DifficultyId;
     }
-  | { t: "start"; mode: GameMode; difficulty: DifficultyId }
+  | { t: "start"; mode: GameMode; difficulty: DifficultyId; startAt?: number }
   | { t: "state"; state: RacerNetState }
   | { t: "bye"; reason?: string };
 
@@ -41,20 +41,29 @@ export interface WireEnvelope {
   ev: RoomEvent;
 }
 
-export function randomClientId(): string {
-  let out = "";
-  for (let i = 0; i < 10; i++) {
-    out += ROOM_ALPHABET[Math.floor(Math.random() * ROOM_ALPHABET.length)];
+function randomFromAlphabet(alphabet: string, length: number): string {
+  const pick = (index: number) => alphabet[index % alphabet.length];
+  const cryptoObj = (globalThis as { crypto?: Crypto }).crypto;
+  if (cryptoObj?.getRandomValues) {
+    const values = new Uint32Array(length);
+    cryptoObj.getRandomValues(values);
+    let out = "";
+    for (const value of values) out += pick(value);
+    return out;
   }
-  return out.toLowerCase();
+  let out = "";
+  for (let i = 0; i < length; i++) {
+    out += pick(Math.floor(Math.random() * alphabet.length));
+  }
+  return out;
+}
+
+export function randomClientId(): string {
+  return randomFromAlphabet(ROOM_ALPHABET, 10).toLowerCase();
 }
 
 export function randomRoomCode(): string {
-  let out = "";
-  for (let i = 0; i < 5; i++) {
-    out += ROOM_ALPHABET[Math.floor(Math.random() * ROOM_ALPHABET.length)];
-  }
-  return out;
+  return randomFromAlphabet(ROOM_ALPHABET, 5);
 }
 
 export function normalizeRoomCode(raw: string): string {
@@ -68,6 +77,18 @@ export function isValidRoomCode(code: string): boolean {
   return normalizeRoomCode(code).length >= 4;
 }
 
+const MAX_ID_LENGTH = 64;
+const MAX_NAME_LENGTH = 32;
+const MAX_CAR_ID_LENGTH = 32;
+
+function isBoundedString(value: unknown, maxLength: number): value is string {
+  return typeof value === "string" && value.length > 0 && value.length <= maxLength;
+}
+
+function isFiniteInRange(value: unknown, min: number, max: number): value is number {
+  return typeof value === "number" && Number.isFinite(value) && value >= min && value <= max;
+}
+
 /** Defensive parsing: relays are public, so never trust the wire shape. */
 export function parseEnvelope(raw: string): WireEnvelope | null {
   let data: unknown;
@@ -76,63 +97,91 @@ export function parseEnvelope(raw: string): WireEnvelope | null {
   } catch {
     return null;
   }
-  if (!data || typeof data !== "object") return null;
+  if (!data || typeof data !== "object" || Array.isArray(data)) return null;
   const env = data as Partial<WireEnvelope>;
-  if (env.v !== PROTOCOL_VERSION || typeof env.from !== "string" || !env.ev) return null;
+  if (env.v !== PROTOCOL_VERSION || !isBoundedString(env.from, MAX_ID_LENGTH) || !env.ev) return null;
   const ev = env.ev as Partial<RoomEvent> & { t?: string };
   if (typeof ev.t !== "string") return null;
 
+  const sentAt = isFiniteInRange(env.sentAt, 0, Number.MAX_SAFE_INTEGER) ? env.sentAt : Date.now();
+
   switch (ev.t) {
     case "hello":
-      if (typeof ev.name !== "string" || typeof ev.carId !== "string") return null;
+      if (!isBoundedString(ev.name, MAX_NAME_LENGTH) || !isBoundedString(ev.carId, MAX_CAR_ID_LENGTH)) return null;
       break;
     case "roster": {
       if (
-        typeof ev.hostId !== "string" ||
+        !isBoundedString(ev.hostId, MAX_ID_LENGTH) ||
         !Array.isArray(ev.players) ||
+        ev.players.length > MAX_ONLINE_PLAYERS ||
         typeof ev.racing !== "boolean" ||
         (ev.mode !== "gp" && ev.mode !== "blitz") ||
         (ev.difficulty !== "street" && ev.difficulty !== "gt" && ev.difficulty !== "apex")
       ) {
         return null;
       }
-      const players = ev.players.filter(
-        (p): p is NetPlayer =>
-          !!p &&
-          typeof p.id === "string" &&
-          typeof p.name === "string" &&
-          typeof p.carId === "string" &&
-          typeof p.slot === "number"
-      );
+      const seenIds = new Set<string>();
+      const seenSlots = new Set<number>();
+      const players: NetPlayer[] = [];
+      for (const p of ev.players) {
+        if (
+          !p ||
+          typeof p !== "object" ||
+          !isBoundedString(p.id, MAX_ID_LENGTH) ||
+          !isBoundedString(p.name, MAX_NAME_LENGTH) ||
+          !isBoundedString(p.carId, MAX_CAR_ID_LENGTH) ||
+          !Number.isInteger(p.slot) ||
+          p.slot < 0 ||
+          p.slot >= MAX_ONLINE_PLAYERS ||
+          seenIds.has(p.id) ||
+          seenSlots.has(p.slot)
+        ) {
+          continue;
+        }
+        seenIds.add(p.id);
+        seenSlots.add(p.slot);
+        players.push({ id: p.id, name: p.name, carId: p.carId, slot: p.slot });
+      }
       if (players.length === 0) return null;
       return {
         v: PROTOCOL_VERSION,
         from: env.from,
-        sentAt: typeof env.sentAt === "number" ? env.sentAt : Date.now(),
-        ev: { ...(ev as RoomEvent), players },
-      } as WireEnvelope;
+        sentAt,
+        ev: { ...(ev as Extract<RoomEvent, { t: "roster" }>), players },
+      };
     }
-    case "start":
+    case "start": {
       if ((ev.mode !== "gp" && ev.mode !== "blitz")) return null;
       if (ev.difficulty !== "street" && ev.difficulty !== "gt" && ev.difficulty !== "apex") {
         return null;
       }
+      const startEv = ev as Extract<RoomEvent, { t: "start" }>;
+      if (startEv.startAt !== undefined) {
+        if (!isFiniteInRange(startEv.startAt, 0, Number.MAX_SAFE_INTEGER)) return null;
+        const now = Date.now();
+        // Ignore starts from the far past/future — clock skew is tolerated, absurd values are not.
+        if (startEv.startAt < now - 5_000 || startEv.startAt > now + 60_000) return null;
+      }
       break;
+    }
     case "state": {
       const s = (ev as { state?: Partial<RacerNetState> }).state;
       if (
         !s ||
-        typeof s.x !== "number" ||
-        !Number.isFinite(s.x) ||
-        typeof s.vx !== "number" ||
-        !Number.isFinite(s.vx) ||
-        typeof s.finished !== "boolean"
+        typeof s !== "object" ||
+        !isFiniteInRange(s.x, 0, 100_000) ||
+        !isFiniteInRange(s.vx, 0, 80) ||
+        typeof s.finished !== "boolean" ||
+        (s.finishTime !== null &&
+          s.finishTime !== undefined &&
+          !isFiniteInRange(s.finishTime, 0, 3_600))
       ) {
         return null;
       }
       break;
     }
     case "bye":
+      if (ev.reason !== undefined && typeof ev.reason !== "string") return null;
       break;
     default:
       return null;
@@ -141,7 +190,7 @@ export function parseEnvelope(raw: string): WireEnvelope | null {
   return {
     v: PROTOCOL_VERSION,
     from: env.from,
-    sentAt: typeof env.sentAt === "number" ? env.sentAt : Date.now(),
+    sentAt,
     ev: ev as RoomEvent,
   };
 }

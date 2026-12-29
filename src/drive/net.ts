@@ -43,19 +43,81 @@ interface WireMsg {
   ts: number;
 }
 
+const MAX_ID_LENGTH = 64;
+
+function sanitizePeerName(raw: unknown): string {
+  const text = typeof raw === "string" ? raw : "";
+  return text.toUpperCase().replace(/[^A-Z0-9_-]/g, "").slice(0, 10) || "DRIVER";
+}
+
+function sanitizeCarId(raw: unknown): string {
+  return typeof raw === "string" && /^[A-Za-z0-9_-]{1,32}$/.test(raw) ? raw : "phantom";
+}
+
+function finiteInRange(value: unknown, min: number, max: number): value is number {
+  return typeof value === "number" && Number.isFinite(value) && value >= min && value <= max;
+}
+
+/** Validate a packet from the public relay before it can touch game state. */
+function parseWireMsg(raw: string): WireMsg | null {
+  let data: unknown;
+  try {
+    data = JSON.parse(raw);
+  } catch {
+    return null;
+  }
+  if (!data || typeof data !== "object" || Array.isArray(data)) return null;
+  const msg = data as Record<string, unknown>;
+  if (typeof msg.id !== "string" || msg.id.length === 0 || msg.id.length > MAX_ID_LENGTH) return null;
+  if (!finiteInRange(msg.ts, 0, Number.MAX_SAFE_INTEGER)) return null;
+
+  if (msg.kind === "bye") {
+    return { kind: "bye", id: msg.id, ts: msg.ts };
+  }
+  if (msg.kind === "start") {
+    if (!finiteInRange(msg.startAt, 0, Number.MAX_SAFE_INTEGER)) return null;
+    const now = Date.now();
+    if (msg.startAt < now - 5_000 || msg.startAt > now + 15_000) return null;
+    return { kind: "start", id: msg.id, startAt: msg.startAt, ts: msg.ts };
+  }
+  if (msg.kind !== "state") return null;
+  if (
+    !finiteInRange(msg.total, -1_000, 1_000_000) ||
+    !finiteInRange(msg.lat, -100, 100) ||
+    !finiteInRange(msg.speed, 0, 200) ||
+    (msg.finished !== undefined && typeof msg.finished !== "boolean")
+  ) {
+    return null;
+  }
+  return {
+    kind: "state",
+    id: msg.id,
+    name: sanitizePeerName(msg.name),
+    carId: sanitizeCarId(msg.carId),
+    total: msg.total,
+    lat: msg.lat,
+    speed: msg.speed,
+    finished: Boolean(msg.finished),
+    ts: msg.ts,
+  };
+}
+
 export class DriveNet {
   private client: MqttClient | null = null;
   private topic = "";
   private closed = false;
   private peers = new Map<string, DrivePeerState>();
+  private lastMsgTs = new Map<string, number>();
   onPeers: ((peers: DrivePeerState[]) => void) | null = null;
   onStart: ((startAt: number) => void) | null = null;
   onStatus: ((status: DriveNetStatus, message: string) => void) | null = null;
 
-  constructor(private me: DrivePeerProfile) {}
+  constructor(private me: DrivePeerProfile) {
+    this.me = { ...me, name: sanitizePeerName(me.name), carId: sanitizeCarId(me.carId) };
+  }
 
   updateProfile(name: string, carId: string): void {
-    this.me = { ...this.me, name, carId };
+    this.me = { ...this.me, name: sanitizePeerName(name), carId: sanitizeCarId(carId) };
   }
 
   get roomCode(): string {
@@ -64,7 +126,7 @@ export class DriveNet {
 
   async connect(roomCode: string): Promise<void> {
     this.closed = false;
-    this.topic = `nik-race/drive/${roomCode.toUpperCase()}`;
+    this.topic = `nik-race/drive/${roomCode.toUpperCase().replace(/[^A-Z0-9]/g, "").slice(0, 6)}`;
     this.onStatus?.("connecting", "Reaching relay…");
     let lastError = "Couldn't reach a race relay.";
     for (const url of RELAYS) {
@@ -111,12 +173,8 @@ export class DriveNet {
       });
       client.on("message", (_topic, payload) => {
         if (this.closed) return;
-        try {
-          const msg = JSON.parse(payload.toString()) as WireMsg;
-          this.handle(msg);
-        } catch {
-          // ignore malformed packets from the public relay
-        }
+        const msg = parseWireMsg(payload.toString());
+        if (msg) this.handle(msg);
       });
       client.on("error", () => {
         window.clearTimeout(timer);
@@ -132,25 +190,40 @@ export class DriveNet {
 
   private handle(msg: WireMsg): void {
     if (msg.id === this.me.id) return;
+
+    // Drop stale/out-of-order packets from the same sender (QoS 0 can reorder).
+    // Freshness below always uses the local receive clock, never the sender's.
+    const previousTs = this.lastMsgTs.get(msg.id) ?? 0;
+    if (msg.ts < previousTs) return;
+    this.lastMsgTs.set(msg.id, msg.ts);
+
     if (msg.kind === "start" && typeof msg.startAt === "number") {
       this.onStart?.(msg.startAt);
       return;
     }
     if (msg.kind === "bye") {
       this.peers.delete(msg.id);
+      this.lastMsgTs.delete(msg.id);
       this.emitPeers();
       return;
     }
     if (msg.kind === "state") {
+      if (
+        !finiteInRange(msg.total, -1_000, 1_000_000) ||
+        !finiteInRange(msg.lat, -100, 100) ||
+        !finiteInRange(msg.speed, 0, 200)
+      ) {
+        return;
+      }
       this.peers.set(msg.id, {
         id: msg.id,
-        name: msg.name ?? "DRIVER",
-        carId: msg.carId ?? "phantom",
-        total: msg.total ?? 0,
-        lat: msg.lat ?? 0,
-        speed: msg.speed ?? 0,
+        name: sanitizePeerName(msg.name),
+        carId: sanitizeCarId(msg.carId),
+        total: msg.total,
+        lat: msg.lat,
+        speed: msg.speed,
         finished: Boolean(msg.finished),
-        ts: msg.ts,
+        ts: Date.now(),
       });
       this.emitPeers();
     }
@@ -166,15 +239,17 @@ export class DriveNet {
 
   publishState(total: number, lat: number, speed: number, finished: boolean): void {
     if (!this.client?.connected) return;
+    const clean = (value: number, min: number, max: number) =>
+      Number.isFinite(value) ? Math.max(min, Math.min(max, value)) : 0;
     const msg: WireMsg = {
       kind: "state",
       id: this.me.id,
       name: this.me.name,
       carId: this.me.carId,
-      total: Math.round(total * 10) / 10,
-      lat: Math.round(lat * 100) / 100,
-      speed: Math.round(speed * 10) / 10,
-      finished,
+      total: Math.round(clean(total, -1_000, 1_000_000) * 10) / 10,
+      lat: Math.round(clean(lat, -100, 100) * 100) / 100,
+      speed: Math.round(clean(speed, 0, 200) * 10) / 10,
+      finished: Boolean(finished),
       ts: Date.now(),
     };
     this.client.publish(this.topic, JSON.stringify(msg), { qos: 0 }, () => {});
@@ -194,6 +269,7 @@ export class DriveNet {
     }
     this.teardown();
     this.peers.clear();
+    this.lastMsgTs.clear();
     this.onStatus?.("idle", "");
   }
 
@@ -209,6 +285,14 @@ export class DriveNet {
 
 export function randomDriveRoomCode(): string {
   const alphabet = "ABCDEFGHJKMNPQRSTUVWXYZ23456789";
+  const cryptoObj = (globalThis as { crypto?: Crypto }).crypto;
+  if (cryptoObj?.getRandomValues) {
+    const values = new Uint32Array(5);
+    cryptoObj.getRandomValues(values);
+    let code = "";
+    for (const value of values) code += alphabet[value % alphabet.length];
+    return code;
+  }
   let code = "";
   for (let i = 0; i < 5; i++) code += alphabet[Math.floor(Math.random() * alphabet.length)];
   return code;

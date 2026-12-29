@@ -264,11 +264,26 @@ export class TypingRaceEngine {
 
   applyRemoteState(id: string, state: RacerNetState): void {
     const racer = this.racers.find((r) => r.remote && r.id === id);
-    if (!racer) return;
-    racer.targetX = state.x;
+    if (!racer || !state || !Number.isFinite(state.x)) return;
+    const cfg = DIFFICULTIES[this.difficulty];
+    const maxX = this.mode === "gp" ? cfg.distanceMeters + 80 : 100_000;
+    const nextX = Math.max(0, Math.min(maxX, state.x));
+
+    // Progress never runs backwards; ignore stale packets (relay QoS 0 can reorder).
+    if (!state.finished && nextX < racer.targetX - 0.5) return;
+    // Smooth over huge jumps instead of teleporting a peer across the track.
+    const maxAhead = Math.max(racer.x + 150, racer.targetX);
+    racer.targetX = Math.max(racer.targetX, Math.min(nextX, maxAhead));
+
     if (state.finished && !racer.finished) {
+      // A GP finish is only believable once the reported position reaches the line.
+      if (this.mode === "gp" && racer.targetX < cfg.distanceMeters - 0.5) return;
       racer.finished = true;
-      racer.finishTime = state.finishTime;
+      const reported = state.finishTime;
+      racer.finishTime =
+        reported !== null && Number.isFinite(reported)
+          ? Math.max(0, Math.min(reported, this.elapsedTime + 2, 3_600))
+          : this.elapsedTime;
       this.spawnFinishConfetti(racer.x + 2);
     }
   }
@@ -959,11 +974,8 @@ export class TypingRaceEngine {
         r.bobPhase += dt * (8 + r.displayVx * 0.5);
         r.pitch *= Math.exp(-8 * dt);
         r.exhaustIntensity = Math.min(1.2, 0.22 + r.displayVx / 22);
-        if (this.mode === "blitz" && player.x - r.x > 40) {
-          r.x = player.x + 60 + Math.random() * 30;
-          r.targetX = r.x;
-          this.aheadOfIds.delete(r.id);
-        }
+        // Human peers are never recycled like AI traffic in Blitz — their
+        // reported position is the source of truth, however far behind they fall.
         continue;
       }
       if (r.finished && this.mode === "gp") {
