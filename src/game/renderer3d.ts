@@ -1,6 +1,10 @@
 import * as THREE from "three";
-import { RoomEnvironment } from "three/examples/jsm/environments/RoomEnvironment.js";
+import { EffectComposer } from "three/examples/jsm/postprocessing/EffectComposer.js";
+import { RenderPass } from "three/examples/jsm/postprocessing/RenderPass.js";
+import { AfterimagePass } from "three/examples/jsm/postprocessing/AfterimagePass.js";
+import { OutputPass } from "three/examples/jsm/postprocessing/OutputPass.js";
 import { DIFFICULTIES, PLAYER_LANE } from "./constants";
+import { createEnvironmentTexture, createNoiseNormalTexture, getBlobShadowTexture, getRadialGlowTexture, getTreadBumpTexture } from "./visualFx";
 import type { TypingRaceEngine } from "./engine";
 import type { CarLivery, Particle, RacerState, TrackThemeId } from "./types";
 
@@ -120,6 +124,7 @@ interface Car3DParts {
   wingMat: THREE.MeshStandardMaterial;
   tailMat: THREE.MeshBasicMaterial;
   underGlowMat: THREE.MeshBasicMaterial;
+  neonPoolMat: THREE.MeshBasicMaterial;
   stripeMeshes: THREE.Mesh[];
   wingGt: THREE.Group;
   wingSwan: THREE.Group;
@@ -132,6 +137,9 @@ interface Car3DParts {
   badgeTex: THREE.CanvasTexture;
   lastBadgeText: string;
   lastLiverySig: string;
+  suspension: number;
+  suspensionVel: number;
+  prevVx: number;
 }
 
 interface Gantry3D {
@@ -182,6 +190,11 @@ export class RaceRenderer3D {
   private playerGlowMat: THREE.MeshBasicMaterial;
 
   private carMap = new Map<string, Car3DParts>();
+  private roadNormalTex: THREE.CanvasTexture | null = null;
+  private envTex: THREE.CanvasTexture | null = null;
+  private prevTime = 0;
+  private composer: EffectComposer | null = null;
+  private afterimagePass: AfterimagePass | null = null;
   private ghostGroup: THREE.Group;
   private ghostMat: THREE.MeshBasicMaterial;
   private slipstreamGroup: THREE.Group;
@@ -207,12 +220,19 @@ export class RaceRenderer3D {
       });
       this.renderer.outputColorSpace = THREE.SRGBColorSpace;
       this.renderer.toneMapping = THREE.ACESFilmicToneMapping;
-      this.renderer.toneMappingExposure = 1.1;
-      // Soft studio reflections so the paint reads as clear-coated metal in 3D.
-      const pmrem = new THREE.PMREMGenerator(this.renderer);
-      this.scene.environment = pmrem.fromScene(new RoomEnvironment(), 0.04).texture;
-      pmrem.dispose();
-      this.scene.environmentIntensity = 0.38;
+      this.renderer.toneMappingExposure = 1.12;
+      this.renderer.shadowMap.enabled = true;
+      this.renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+      // HDRI-style painted environment so the clearcoat paint picks up warm
+      // sky/sun reflections. Regenerated per theme in applyTheme(); the
+      // initial sunset map is built after this constructor body.
+      this.scene.environmentIntensity = 0.55;
+      // Motion-blur trails via afterimage feedback buffer (damp scaled by speed)
+      this.composer = new EffectComposer(this.renderer);
+      this.composer.addPass(new RenderPass(this.scene, this.camera));
+      this.afterimagePass = new AfterimagePass(0.0);
+      this.composer.addPass(this.afterimagePass);
+      this.composer.addPass(new OutputPass());
     } catch {
       this.webglFailed = true;
       this.renderer = null;
@@ -223,7 +243,20 @@ export class RaceRenderer3D {
 
     this.dirLight = new THREE.DirectionalLight(0xffc68a, 1.9);
     this.dirLight.position.set(18, 28, 14);
+    this.dirLight.castShadow = true;
+    this.dirLight.shadow.mapSize.set(1024, 1024);
+    this.dirLight.shadow.camera.near = 1;
+    this.dirLight.shadow.camera.far = 90;
+    this.dirLight.shadow.camera.left = -16;
+    this.dirLight.shadow.camera.right = 16;
+    this.dirLight.shadow.camera.top = 16;
+    this.dirLight.shadow.camera.bottom = -16;
+    this.dirLight.shadow.bias = -0.0004;
+    this.dirLight.shadow.camera.updateProjectionMatrix();
     this.scene.add(this.dirLight);
+    this.scene.add(this.dirLight.target);
+    this.roadNormalTex = createNoiseNormalTexture(256, 2.4);
+    this.roadNormalTex.repeat.set(4, 52);
 
     this.nitroLight = new THREE.PointLight(0x38bdf8, 0, 26);
     this.scene.add(this.nitroLight);
@@ -242,6 +275,7 @@ export class RaceRenderer3D {
     );
     this.groundMesh.rotation.x = -Math.PI / 2;
     this.groundMesh.position.y = -0.04;
+    this.groundMesh.receiveShadow = true;
     this.scene.add(this.groundMesh);
 
     // Asphalt road surface
@@ -256,6 +290,7 @@ export class RaceRenderer3D {
     );
     this.roadMesh.rotation.x = -Math.PI / 2;
     this.roadMesh.position.y = 0;
+    this.roadMesh.receiveShadow = true;
     this.scene.add(this.roadMesh);
 
     // Subtle player lane guide strip
@@ -481,12 +516,34 @@ export class RaceRenderer3D {
     skyMat.map = this.skyTex;
     skyMat.needsUpdate = true;
 
-    // Update asphalt texture
+    // Update asphalt texture (+ procedural normal map for surface detail)
     this.roadTex?.dispose();
     this.roadTex = this.createAsphaltTexture(cfg.asphaltBase);
     const roadMat = this.roadMesh.material as THREE.MeshStandardMaterial;
     roadMat.map = this.roadTex;
+    roadMat.normalMap = this.roadNormalTex;
+    roadMat.normalScale.set(0.55, 0.55);
+    roadMat.roughness = 0.92;
     roadMat.needsUpdate = true;
+
+    // Regenerate the HDRI-style environment so reflections match the theme sky
+    this.envTex?.dispose();
+    this.envTex = createEnvironmentTexture({
+      skyTop: cfg.skyStops[0],
+      skyMid: cfg.skyStops[1],
+      horizon: cfg.skyStops[3],
+      sunColor: cfg.sunColor,
+      sunGlow: cfg.sunGlow,
+      ground: `#${cfg.groundColor.toString(16).padStart(6, "0")}`,
+    });
+    if (this.renderer) {
+      const pmrem = new THREE.PMREMGenerator(this.renderer);
+      const env = pmrem.fromEquirectangular(this.envTex).texture;
+      this.scene.environment?.dispose();
+      this.scene.environment = env;
+      pmrem.dispose();
+      this.scene.environmentIntensity = 0.55;
+    }
   }
 
   private createSkyTexture(cfg: Theme3DConfig): THREE.CanvasTexture {
@@ -761,7 +818,12 @@ export class RaceRenderer3D {
       roughness: 0.12,
       metalness: 0.85,
     });
-    const tireMat = new THREE.MeshStandardMaterial({ color: 0x10131a, roughness: 0.85 });
+    const tireMat = new THREE.MeshStandardMaterial({
+      color: 0x10131a,
+      roughness: 0.9,
+      bumpMap: getTreadBumpTexture(),
+      bumpScale: 0.6,
+    });
     const rimMat = new THREE.MeshStandardMaterial({ color: 0xcbd5e1, metalness: 0.8, roughness: 0.25 });
 
     // Under-chassis glow pad
@@ -771,19 +833,75 @@ export class RaceRenderer3D {
       opacity: racer.isPlayer ? 0.34 : 0.2,
       depthWrite: false,
     });
-    const underGlow = new THREE.Mesh(new THREE.PlaneGeometry(2.5, 4.9), underGlowMat);
+    const underGlow = new THREE.Mesh(new THREE.PlaneGeometry(3.1, 5.3), underGlowMat);
     underGlow.rotation.x = -Math.PI / 2;
-    underGlow.position.y = 0.03;
+    underGlow.position.y = 0.04;
     root.add(underGlow);
+
+    // Soft contact shadow grounding the car on the asphalt
+    const contactShadow = new THREE.Mesh(
+      new THREE.PlaneGeometry(2.6, 5.0),
+      new THREE.MeshBasicMaterial({
+        map: getBlobShadowTexture(),
+        transparent: true,
+        opacity: 0.85,
+        depthWrite: false,
+      })
+    );
+    contactShadow.rotation.x = -Math.PI / 2;
+    contactShadow.position.y = 0.02;
+    root.add(contactShadow);
+
+    // Neon light pooling on the road around the chassis (reflection sheen)
+    const neonPoolMat = new THREE.MeshBasicMaterial({
+      map: getRadialGlowTexture(),
+      color: racer.livery.glow,
+      transparent: true,
+      opacity: racer.isPlayer ? 0.3 : 0.16,
+      blending: THREE.AdditiveBlending,
+      depthWrite: false,
+    });
+    const neonPool = new THREE.Mesh(new THREE.PlaneGeometry(3.6, 5.8), neonPoolMat);
+    neonPool.rotation.x = -Math.PI / 2;
+    neonPool.position.y = 0.05;
+    root.add(neonPool);
 
     // Lower front splitter & side skirts
     const splitter = new THREE.Mesh(new THREE.BoxGeometry(1.94, 0.12, 4.35), shadeMat);
     splitter.position.set(0, 0.18, 0);
     chassis.add(splitter);
 
+    // --- Body kit: side skirts, rear diffuser, canards, wide fender arches ---
+    for (const sx of [-0.94, 0.94]) {
+      const skirt = new THREE.Mesh(new THREE.BoxGeometry(0.1, 0.16, 2.3), shadeMat);
+      skirt.position.set(sx, 0.2, 0.15);
+      chassis.add(skirt);
+      const canard = new THREE.Mesh(new THREE.BoxGeometry(0.28, 0.05, 0.42), accentMat);
+      canard.position.set(sx > 0 ? 1.0 : -1.0, 0.3, -1.95);
+      canard.rotation.z = sx > 0 ? -0.28 : 0.28;
+      chassis.add(canard);
+    }
+    const diffuser = new THREE.Group();
+    for (let i = -2; i <= 2; i++) {
+      const fin = new THREE.Mesh(new THREE.BoxGeometry(0.05, 0.3, 0.55), shadeMat);
+      fin.position.set(i * 0.32, 0.26, 0);
+      fin.rotation.x = 0.32;
+      diffuser.add(fin);
+    }
+    diffuser.position.set(0, 0.22, 2.1);
+    chassis.add(diffuser);
+    // Wide-arch fender flares over each wheel
+    for (const [fx, fz] of [[-0.93, -1.28], [0.93, -1.28], [-0.95, 1.32], [0.95, 1.32]] as Array<[number, number]>) {
+      const flare = new THREE.Mesh(new THREE.TorusGeometry(0.4, 0.07, 8, 14, Math.PI), bodyMat);
+      flare.position.set(fx, 0.42, fz);
+      flare.rotation.y = Math.PI / 2;
+      chassis.add(flare);
+    }
+
     // Main sculpted GT body
     const mainBody = new THREE.Mesh(new THREE.BoxGeometry(1.82, 0.44, 4.15), bodyMat);
     mainBody.position.set(0, 0.42, 0.04);
+    mainBody.castShadow = true;
     chassis.add(mainBody);
 
     // Sloped nose hood
@@ -795,6 +913,7 @@ export class RaceRenderer3D {
     // Aerodynamic cabin canopy
     const canopy = new THREE.Mesh(new THREE.BoxGeometry(1.28, 0.38, 1.75), glassMat);
     canopy.position.set(0, 0.78, 0.18);
+    canopy.castShadow = true;
     chassis.add(canopy);
 
     const roofCap = new THREE.Mesh(new THREE.BoxGeometry(1.14, 0.08, 1.15), bodyMat);
@@ -938,6 +1057,7 @@ export class RaceRenderer3D {
       wingMat,
       tailMat,
       underGlowMat,
+      neonPoolMat,
       stripeMeshes,
       wingGt,
       wingSwan,
@@ -950,6 +1070,9 @@ export class RaceRenderer3D {
       badgeTex,
       lastBadgeText: "",
       lastLiverySig: "",
+      suspension: 0,
+      suspensionVel: 0,
+      prevVx: 0,
     };
 
     this.syncCarLivery(parts, racer.livery, racer.isPlayer);
@@ -969,6 +1092,8 @@ export class RaceRenderer3D {
     parts.wingMat.color.set(livery.wing);
     parts.underGlowMat.color.set(livery.glow);
     parts.underGlowMat.opacity = isPlayer ? 0.36 : 0.2;
+    parts.neonPoolMat.color.set(livery.glow);
+    parts.neonPoolMat.opacity = isPlayer ? 0.3 : 0.16;
 
     const [twinL, twinR, centerStripe, offsetStripe] = parts.stripeMeshes;
     twinL.visible = livery.stripeStyle === "twin";
@@ -1079,6 +1204,10 @@ export class RaceRenderer3D {
     ) {
       this.renderer.setPixelRatio(pixelRatio);
       this.renderer.setSize(width, height, false);
+      if (this.composer) {
+        this.composer.setPixelRatio(pixelRatio);
+        this.composer.setSize(width, height);
+      }
       this.lastViewportW = width;
       this.lastViewportH = height;
     }
@@ -1231,9 +1360,21 @@ export class RaceRenderer3D {
       parts.badgeSprite.visible = engine.phase !== "start" || r.remote;
 
       const worldX = laneToWorldX(r.lane);
-      const bob = Math.sin(r.bobPhase) * 0.032;
+      // Spring suspension: chassis bounces/settles in response to surges,
+      // typo hits and nitro kicks (driven by longitudinal acceleration).
+      const dtS = Math.min(0.05, Math.max(0.001, engine.worldTime - this.prevTime));
+      const accelS = dtS > 0 ? (r.vx - parts.prevVx) / dtS : 0;
+      parts.prevVx = r.vx;
+      const springK = 90;
+      const dampK = 13;
+      const lift = THREE.MathUtils.clamp(-accelS * 0.0009, -0.05, 0.06);
+      parts.suspensionVel += (-springK * parts.suspension - dampK * parts.suspensionVel) * dtS + lift * 22 * dtS;
+      parts.suspension += parts.suspensionVel * dtS;
+      parts.suspension = THREE.MathUtils.clamp(parts.suspension, -0.09, 0.09);
+      const bob = Math.sin(r.bobPhase) * 0.02 + parts.suspension;
       parts.root.position.set(worldX, bob, -r.x);
-      parts.chassis.rotation.x = -r.pitch * 1.15;
+      parts.chassis.rotation.x = -r.pitch * 1.15 - parts.suspensionVel * 0.06;
+      parts.chassis.rotation.z = THREE.MathUtils.clamp(-accelS * 0.0012, -0.035, 0.035) + Math.sin(r.bobPhase * 0.7) * 0.006;
 
       // Wheel rotation
       const wheelSpin = engine.cameraX * 0.65 + r.x * 1.8;
@@ -1300,8 +1441,22 @@ export class RaceRenderer3D {
     // Update pooled 3D particles
     this.syncParticles(engine.particles);
 
-    // Render WebGL frame
-    this.renderer.render(this.scene, this.camera);
+    // Keep the shadow frustum centred on the player so contact shadows stay crisp
+    this.dirLight.target.position.set(laneToWorldX(player.lane), 0, -player.x);
+    this.dirLight.position.set(laneToWorldX(player.lane) + 14, 24, -player.x + 10);
+
+    // Motion blur: afterimage trails fade in with speed / nitro
+    if (this.afterimagePass) {
+      const blurAmt = engine.phase === "racing" || engine.phase === "finished"
+        ? Math.min(0.9, Math.max(0, player.displayVx / 46) * 0.55 + engine.nitroVisual * 0.38)
+        : 0;
+      this.afterimagePass.uniforms["damp"].value += (blurAmt - this.afterimagePass.uniforms["damp"].value) * 0.12;
+    }
+
+    // Render WebGL frame (through the motion-blur composer when available)
+    if (this.composer) this.composer.render();
+    else this.renderer.render(this.scene, this.camera);
+    this.prevTime = engine.worldTime;
 
     // Crisp 2D HUD overlay for projected callouts & screen-space speed lines
     if (overlayCtx) {
@@ -1441,9 +1596,14 @@ export class RaceRenderer3D {
   dispose(): void {
     this.scene.environment?.dispose();
     this.scene.environment = null;
+    this.composer?.dispose();
+    this.composer = null;
+    this.afterimagePass = null;
     this.disposeObject(this.scene);
     this.skyTex?.dispose();
     this.roadTex?.dispose();
+    this.roadNormalTex?.dispose();
+    this.envTex?.dispose();
     this.carMap.clear();
     this.gantries = [];
     this.particlePool = [];

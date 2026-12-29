@@ -1,6 +1,10 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import * as THREE from "three";
-import { RoomEnvironment } from "three/examples/jsm/environments/RoomEnvironment.js";
+import { EffectComposer } from "three/examples/jsm/postprocessing/EffectComposer.js";
+import { RenderPass } from "three/examples/jsm/postprocessing/RenderPass.js";
+import { AfterimagePass } from "three/examples/jsm/postprocessing/AfterimagePass.js";
+import { OutputPass } from "three/examples/jsm/postprocessing/OutputPass.js";
+import { createEnvironmentTexture, createNoiseNormalTexture } from "../game/visualFx";
 import {
   ChevronLeft, ChevronRight, Coins, Crown, Flag, Gauge, Home, Pause, Play,
   RotateCcw, RotateCw, Timer, Trophy, Users, Volume2, VolumeX, Wifi, Wrench, X, Zap,
@@ -161,6 +165,10 @@ export function DriveGame(props: DriveGameProps) {
   const camPosRef = useRef(new THREE.Vector3(0, 6, 14));
   const camLookRef = useRef(new THREE.Vector3());
   const prevSpeeds = useRef(new Map<string, number>());
+  const suspState = useRef(new Map<string, { y: number; v: number }>());
+  const composerRef = useRef<EffectComposer | null>(null);
+  const afterimageRef = useRef<AfterimagePass | null>(null);
+  const renderPassRef = useRef<RenderPass | null>(null);
 
   const inputRef = useRef({
     left: false, right: false, gas: false, brake: false, nitro: false,
@@ -299,8 +307,13 @@ export function DriveGame(props: DriveGameProps) {
       const mesh = obj as THREE.Mesh;
       if (mesh.geometry) mesh.geometry.dispose();
       const mat = (mesh as THREE.Mesh).material as THREE.Material | THREE.Material[] | undefined;
-      if (Array.isArray(mat)) mat.forEach((m) => { (m as THREE.MeshBasicMaterial).map?.dispose(); m.dispose(); });
-      else if (mat) { (mat as THREE.MeshBasicMaterial).map?.dispose(); mat.dispose(); }
+      const disposeMat = (m: THREE.Material) => {
+        const map = (m as THREE.MeshBasicMaterial).map;
+        if (map && !map.userData.keep) map.dispose();
+        m.dispose();
+      };
+      if (Array.isArray(mat)) mat.forEach(disposeMat);
+      else if (mat) disposeMat(mat);
     });
   }, []);
 
@@ -316,10 +329,21 @@ export function DriveGame(props: DriveGameProps) {
       scene.background = new THREE.Color(def.colors.fog);
       scene.fog = new THREE.Fog(def.colors.fog, 95, 560);
       if (renderer) {
+        // HDRI-style painted environment matched to this circuit's sky/sun
+        const envTex = createEnvironmentTexture({
+          skyTop: def.colors.skyTop,
+          skyMid: def.colors.skyMid,
+          horizon: def.colors.skyHorizon,
+          sunColor: def.colors.sun,
+          sunGlow: def.colors.sun,
+          ground: `#${def.colors.ground.toString(16).padStart(6, "0")}`,
+        });
         const pmrem = new THREE.PMREMGenerator(renderer);
-        scene.environment = pmrem.fromScene(new RoomEnvironment(), 0.04).texture;
+        scene.environment = pmrem.fromEquirectangular(envTex).texture;
+        envTex.dispose();
         pmrem.dispose();
-        scene.environmentIntensity = 0.32;
+        scene.environmentIntensity = 0.5;
+        if (renderPassRef.current) renderPassRef.current.scene = scene;
       }
       sceneRef.current = scene;
       carsGroupRef.current = new THREE.Group();
@@ -335,6 +359,16 @@ export function DriveGame(props: DriveGameProps) {
       scene.add(hemi);
       const sun = new THREE.DirectionalLight(def.colors.dir, def.colors.dirIntensity);
       sun.name = "sun";
+      sun.castShadow = true;
+      sun.shadow.mapSize.set(2048, 2048);
+      sun.shadow.camera.near = 10;
+      sun.shadow.camera.far = 320;
+      sun.shadow.camera.left = -48;
+      sun.shadow.camera.right = 48;
+      sun.shadow.camera.top = 48;
+      sun.shadow.camera.bottom = -48;
+      sun.shadow.bias = -0.0005;
+      sun.shadow.camera.updateProjectionMatrix();
       scene.add(sun);
       scene.add(sun.target);
 
@@ -375,6 +409,7 @@ export function DriveGame(props: DriveGameProps) {
       );
       ground.rotation.x = -Math.PI / 2;
       ground.position.y = -0.09;
+      ground.receiveShadow = true;
       scene.add(ground);
 
       // Road ribbon
@@ -448,7 +483,19 @@ export function DriveGame(props: DriveGameProps) {
         tex.anisotropy = 4;
         return tex;
       })();
-      buildRibbon(-halfW, halfW, 0, new THREE.MeshStandardMaterial({ map: roadTex, roughness: 0.94, metalness: 0.02 }));
+      const roadNormalTex = createNoiseNormalTexture(256, 2.0);
+      roadNormalTex.repeat.set(3, 40);
+      const roadMesh = buildRibbon(
+        -halfW, halfW, 0,
+        new THREE.MeshStandardMaterial({
+          map: roadTex,
+          normalMap: roadNormalTex,
+          normalScale: new THREE.Vector2(0.5, 0.5),
+          roughness: 0.94,
+          metalness: 0.02,
+        })
+      );
+      roadMesh.receiveShadow = true;
 
       // Kerbs with alternating vertex colours
       const kerbMat = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.72 });
@@ -749,6 +796,7 @@ export function DriveGame(props: DriveGameProps) {
     awardedRef.current = false;
     setResult(null);
     prevSpeeds.current.clear();
+    suspState.current.clear();
     const p = sim.player;
     const pose = sim.poseOf(p);
     camPosRef.current.set(pose.x - pose.tx * 10, 4.2, pose.z - pose.tz * 10);
@@ -881,6 +929,8 @@ export function DriveGame(props: DriveGameProps) {
       renderer.outputColorSpace = THREE.SRGBColorSpace;
       renderer.toneMapping = THREE.ACESFilmicToneMapping;
       renderer.toneMappingExposure = 1.12;
+      renderer.shadowMap.enabled = true;
+      renderer.shadowMap.type = THREE.PCFSoftShadowMap;
     } catch {
       setWebglOk(false);
       return;
@@ -892,6 +942,21 @@ export function DriveGame(props: DriveGameProps) {
     const sim = buildSim(getTrackById(trackId));
     buildTrackScene(getTrackById(trackId), sim.curve);
     resetRace();
+
+    // Motion-blur post pass (afterimage trails scaled by speed/nitro)
+    try {
+      const composer = new EffectComposer(renderer);
+      const renderPass = new RenderPass(sceneRef.current!, cameraRef.current!);
+      composer.addPass(renderPass);
+      const afterimage = new AfterimagePass(0.0);
+      composer.addPass(afterimage);
+      composer.addPass(new OutputPass());
+      composerRef.current = composer;
+      afterimageRef.current = afterimage;
+      renderPassRef.current = renderPass;
+    } catch {
+      composerRef.current = null;
+    }
 
     let raf = 0;
     let last = performance.now();
@@ -907,6 +972,10 @@ export function DriveGame(props: DriveGameProps) {
       const h = Math.max(1, Math.floor(rect.height));
       renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
       renderer.setSize(w, h, false);
+      if (composerRef.current) {
+        composerRef.current.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
+        composerRef.current.setSize(w, h);
+      }
       const cam = cameraRef.current;
       if (cam) {
         cam.aspect = w / h;
@@ -1092,6 +1161,19 @@ export function DriveGame(props: DriveGameProps) {
           yaw,
           THREE.MathUtils.clamp(-r.steerVisual * 0.05 - r.latVel * 0.007, -0.13, 0.13)
         );
+        // Spring suspension on the inner chassis: compresses under braking,
+        // lifts under acceleration, and jiggles over rough off-road ground.
+        {
+          let st = suspState.current.get(r.id);
+          if (!st) { st = { y: 0, v: 0 }; suspState.current.set(r.id, st); }
+          const load = THREE.MathUtils.clamp(-accel * 0.004, -0.05, 0.07);
+          const rough = r.isPlayer && r.offroad && r.speed > 4 ? Math.sin(now * 0.035 + i) * 0.02 : 0;
+          const target = rough - load;
+          st.v += ((target - st.y) * 120 - st.v * 14) * dt;
+          st.y += st.v * dt;
+          build.body.position.y = THREE.MathUtils.clamp(st.y, -0.06, 0.08);
+          build.body.rotation.z = THREE.MathUtils.clamp(-r.steerVisual * 0.035, -0.05, 0.05);
+        }
         for (const spin of build.spinners) spin.rotation.x += (r.speed * dt) / 0.34;
         for (const pivot of build.steerPivots) pivot.rotation.y = -r.steerVisual * 0.4;
         const isNitroCar = r.isPlayer && s.nitroActive;
@@ -1162,7 +1244,15 @@ export function DriveGame(props: DriveGameProps) {
       }
 
       updateParticles(dt);
-      renderer.render(scene, cam);
+      if (afterimageRef.current) {
+        const blurAmt = screenRef.current === "racing"
+          ? Math.min(0.88, speedFactor * 0.5 + nitroBoost * 0.38)
+          : 0;
+        const dampUniform = afterimageRef.current.uniforms["damp"];
+        dampUniform.value += (blurAmt - dampUniform.value) * 0.1;
+      }
+      if (composerRef.current) composerRef.current.render();
+      else renderer.render(scene, cam);
 
       // Engine audio
       const audio = audioRef.current;
@@ -1200,6 +1290,10 @@ export function DriveGame(props: DriveGameProps) {
       ro.disconnect();
       if (sceneRef.current) disposeScene(sceneRef.current);
       sceneRef.current = null;
+      composerRef.current?.dispose?.();
+      composerRef.current = null;
+      afterimageRef.current = null;
+      renderPassRef.current = null;
       renderer.dispose();
       rendererRef.current = null;
     };
