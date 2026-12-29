@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from "react";
-import { Car as CarIcon, ChevronRight, Coins, Flag, Gift, Keyboard, Loader2, Play, RotateCw, SlidersHorizontal, Trophy, Volume2, VolumeX, Wifi, WifiOff } from "lucide-react";
+import { Car as CarIcon, ChevronRight, Coins, Flag, Gift, Keyboard, LayoutDashboard, Loader2, Play, RotateCw, SlidersHorizontal, Trophy, Volume2, VolumeX, Wifi, WifiOff } from "lucide-react";
 import { DIFFICULTIES, DIFFICULTY_ORDER, TRACK_THEMES, WORD_PACKS, getCarById, getCarMeta } from "../game/constants";
 import { DRIVE_TRACKS, TrackCurve, getTrackById } from "../drive/tracks";
 import type { CarLivery, DifficultyId, GameMode, RenderMode, TrackThemeId, WordPackId } from "../game/types";
@@ -31,6 +31,7 @@ interface StartOverlayProps {
   onSelectDifficulty: (difficulty: DifficultyId) => void;
   onStart: () => void;
   onOpenScores: () => void;
+  onOpenDashboard: () => void;
   onToggleMute: () => void;
   coins?: number;
   dailyAvailable?: boolean;
@@ -111,6 +112,7 @@ export function StartOverlay({
   onSelectDifficulty,
   onStart,
   onOpenScores,
+  onOpenDashboard,
   onToggleMute,
   coins = 0,
   dailyAvailable = false,
@@ -172,6 +174,14 @@ export function StartOverlay({
           </div>
 
           <div className="flex items-center gap-1.5">
+            <button
+              type="button"
+              onClick={onOpenDashboard}
+              aria-label="Open user dashboard — stats, high records and global leaderboard"
+              className="tap-icon btn flex h-8 w-8 cursor-pointer items-center justify-center text-[#f8f4e6]"
+            >
+              <LayoutDashboard className="h-3.5 w-3.5" />
+            </button>
             <button
               type="button"
               onClick={onOpenGarage}

@@ -624,3 +624,73 @@ export function saveDriveResult(
   safeSet(DRIVE_KEY, JSON.stringify(map));
   return { records: map, isBest, record };
 }
+
+/* ------------------------------------------------------------------ */
+/* Recent race history (dashboard feed)                                */
+/* ------------------------------------------------------------------ */
+
+const HISTORY_KEY = "slipstream_race_history_v1";
+const MAX_HISTORY_ENTRIES = 60;
+
+export interface RaceHistoryEntry {
+  id: string;
+  ts: number;
+  kind: "typing" | "drive";
+  title: string;
+  detail: string;
+  result: string;
+}
+
+function cleanHistoryText(value: unknown, maxLength: number): string {
+  return typeof value === "string" ? value.replace(/\s+/g, " ").trim().slice(0, maxLength) : "";
+}
+
+function sanitizeRaceHistoryEntry(value: unknown): RaceHistoryEntry | null {
+  if (!isRecord(value)) return null;
+  if (value.kind !== "typing" && value.kind !== "drive") return null;
+  const ts = finiteNumber(value.ts, 0);
+  const title = cleanHistoryText(value.title, 48);
+  if (!Number.isFinite(ts) || ts <= 0 || !title) return null;
+  return {
+    id: typeof value.id === "string" && value.id ? value.id.slice(0, 48) : `run-${ts}`,
+    ts: Math.min(Math.round(ts), Date.now() + 86_400_000),
+    kind: value.kind,
+    title,
+    detail: cleanHistoryText(value.detail, 120),
+    result: cleanHistoryText(value.result, 32) || "Finished",
+  };
+}
+
+export function loadRaceHistory(): RaceHistoryEntry[] {
+  const raw = safeGet(HISTORY_KEY);
+  if (!raw) return [];
+  try {
+    const parsed = JSON.parse(raw) as unknown;
+    if (!Array.isArray(parsed)) return [];
+    return parsed
+      .map(sanitizeRaceHistoryEntry)
+      .filter((e): e is RaceHistoryEntry => e !== null)
+      .sort((a, b) => b.ts - a.ts)
+      .slice(0, MAX_HISTORY_ENTRIES);
+  } catch {
+    return [];
+  }
+}
+
+export function recordRaceHistory(
+  input: Omit<RaceHistoryEntry, "id" | "ts">
+): RaceHistoryEntry[] {
+  const entry: RaceHistoryEntry = {
+    ...input,
+    id: `run-${Date.now()}-${Math.random().toString(36).slice(2, 7)}`,
+    ts: Date.now(),
+    detail: cleanHistoryText(input.detail, 120),
+    result: cleanHistoryText(input.result, 32) || "Finished",
+  };
+  const merged = [entry, ...loadRaceHistory().filter((e) => e.id !== entry.id)].slice(
+    0,
+    MAX_HISTORY_ENTRIES
+  );
+  safeSet(HISTORY_KEY, JSON.stringify(merged));
+  return merged;
+}

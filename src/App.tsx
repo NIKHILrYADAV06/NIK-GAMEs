@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { CountdownOverlay } from "./components/CountdownOverlay";
 import { HighScoresModal } from "./components/HighScoresModal";
+import { DashboardModal } from "./components/DashboardModal";
 import { GarageModal } from "./components/GarageModal";
 import { HudBar } from "./components/HudBar";
 import { LoadingScreen } from "./components/LoadingScreen";
@@ -33,6 +34,7 @@ import {
   loadHighScores,
   loadPrefs,
   loadWallet,
+  recordRaceHistory,
   renameHighScore,
   sanitizeDriverName,
   saveCustomization,
@@ -41,6 +43,7 @@ import {
   saveHighScore,
   savePrefs,
 } from "./game/storage";
+import { submitDriveScore, submitTypingScore } from "./cloud/supabase";
 import type {
   CarCustomization,
   DifficultyId,
@@ -125,6 +128,7 @@ export function App() {
   const [muted, setMuted] = useState<boolean>(initialPrefs.muted);
   const [highScores, setHighScores] = useState<HighScoreEntry[]>(() => loadHighScores());
   const [showScores, setShowScores] = useState(false);
+  const [showDashboard, setShowDashboard] = useState(false);
   const [lastSavedId, setLastSavedId] = useState<string | null>(null);
   const [isNewRecord, setIsNewRecord] = useState(false);
   const [showTouchKeyboard, setShowTouchKeyboard] = useState<boolean>(() => detectPreferTouchPad());
@@ -294,6 +298,24 @@ export function App() {
           setHighScores(result.all);
           setLastSavedId(result.saved.id);
           setIsNewRecord(result.isNewRecord);
+          recordRaceHistory({
+            kind: "typing",
+            title: `${snapshot.mode === "gp" ? "Grand Prix" : "Blitz"} · ${snapshot.difficulty.toUpperCase()}`,
+            detail: `${result.saved.score.toLocaleString()} pts · ${Math.round(result.saved.wpm)} WPM · ${Math.round(result.saved.accuracy)}% acc · ${result.saved.wordsCompleted} words`,
+            result: snapshot.mode === "gp" ? `P${snapshot.placement}` : "Finished",
+          });
+          void submitTypingScore({
+            mode: result.saved.mode,
+            difficulty: result.saved.difficulty,
+            score: result.saved.score,
+            wpm: result.saved.wpm,
+            accuracy: result.saved.accuracy,
+            timeSeconds: result.saved.timeSeconds,
+            distanceMeters: result.saved.distanceMeters,
+            placement: result.saved.placement,
+            carId: prefsRef.current.carId,
+            driverName: driverNameRef.current,
+          });
         } else {
           setLastSavedId(null);
           setIsNewRecord(false);
@@ -892,6 +914,19 @@ export function App() {
     setWallet(awardCoins(res.coinsEarned, { win: res.placement === 1 }));
     const { records, isBest } = saveDriveResult(res.trackId, res.timeSeconds, res.placement);
     setDriveRecords(records);
+    recordRaceHistory({
+      kind: "drive",
+      title: res.trackId.replace(/-/g, " ").toUpperCase(),
+      detail: `${res.timeSeconds.toFixed(1)}s · ${res.overtakes} overtakes · ${res.nearMisses} near misses · +${res.coinsEarned} coins`,
+      result: `P${res.placement}`,
+    });
+    void submitDriveScore({
+      trackId: res.trackId,
+      totalTimeSeconds: res.timeSeconds,
+      placement: res.placement,
+      carId: prefsRef.current.carId,
+      driverName: driverNameRef.current,
+    });
     return { isBest };
   }, []);
 
@@ -1100,6 +1135,10 @@ export function App() {
               setScoresInitialTab(undefined);
               setShowScores(true);
             }}
+            onOpenDashboard={() => {
+              audioRef.current?.unlock();
+              setShowDashboard(true);
+            }}
             onToggleMute={handleToggleMute}
             coins={wallet.coins}
             dailyAvailable={dailyRewardAvailable(wallet)}
@@ -1194,6 +1233,15 @@ export function App() {
           highlightId={lastSavedId}
           onClear={handleClearScores}
           onClose={() => setShowScores(false)}
+        />
+      )}
+
+      {/* User dashboard: stats, records, global leaderboard, account */}
+      {showDashboard && (
+        <DashboardModal
+          driverName={driverName}
+          onDriverNameChange={handleDriverNameChange}
+          onClose={() => setShowDashboard(false)}
         />
       )}
 

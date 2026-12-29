@@ -140,6 +140,22 @@ npm run preview
 
 ---
 
+## Accounts, Dashboard & Global Records
+
+- **User dashboard** (button on the start screen): profile card, lifetime stats
+  (races, wins, coins, best WPM/accuracy), personal bests per mode/difficulty
+  with PB-ghost status, Drive GP records per track, and recent race history.
+  Works fully on-device with no setup.
+- **Accounts & global leaderboard (optional, Supabase):** sign in with
+  email + password to publish your results to worldwide boards — best score
+  per mode/difficulty for Typing GP and best times per track for Drive GP.
+  Records are append-only and protected by Postgres Row Level Security, so
+  players can only submit their own results.
+- Setup is a one-time, free-tier Supabase project: create the project, run
+  [`supabase/schema.sql`](supabase/schema.sql), then set the
+  `VITE_SUPABASE_URL` / `VITE_SUPABASE_ANON_KEY` build environment variables.
+  Full walkthrough: [`docs/supabase-setup.md`](docs/supabase-setup.md).
+
 ## Deployment
 
 Preconfigured for static hosting (output directory: `dist`, build command: `npm run build`):
