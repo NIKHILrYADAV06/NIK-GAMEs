@@ -110,6 +110,9 @@ const THEME_PALETTES: Record<TrackThemeId, ThemePalette> = {
 // identity for the whole race (and season).
 const RIVAL_NUMBERS: Record<number, string> = { 0: "07", 1: "11", 3: "23" };
 
+const SANS_FONT =
+  'system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif';
+
 function withAlpha(hex: string, alpha: number): string {
   const clean = hex.replace("#", "");
   const full =
@@ -144,26 +147,6 @@ export class RaceRenderer {
   private asphaltTile: HTMLCanvasElement | null = null;
   private asphaltPattern: CanvasPattern | null = null;
   private patternCtx: CanvasRenderingContext2D | null = null;
-  private pixelCanvas: HTMLCanvasElement | null = null;
-  private pixelCtx: CanvasRenderingContext2D | null = null;
-
-  private ensurePixelBuffer(lw: number, lh: number): CanvasRenderingContext2D | null {
-    if (typeof document === "undefined") return null;
-    if (!this.pixelCanvas) {
-      this.pixelCanvas = document.createElement("canvas");
-      this.pixelCtx = this.pixelCanvas.getContext("2d");
-    }
-    if (this.pixelCanvas.width !== lw || this.pixelCanvas.height !== lh) {
-      this.pixelCanvas.width = lw;
-      this.pixelCanvas.height = lh;
-      this.asphaltPattern = null;
-    }
-    if (this.pixelCtx) {
-      this.pixelCtx.imageSmoothingEnabled = false;
-    }
-    return this.pixelCtx;
-  }
-
   private ensureAsphaltPattern(ctx: CanvasRenderingContext2D): CanvasPattern | null {
     if (this.asphaltPattern && this.patternCtx === ctx) {
       return this.asphaltPattern;
@@ -182,11 +165,11 @@ export class RaceRenderer {
           seed = (seed * 16807) % 2147483647;
           return (seed - 1) / 2147483646;
         };
-        for (let i = 0; i < 620; i++) {
+        for (let i = 0; i < 420; i++) {
           const x = Math.floor(rand() * 128);
           const y = Math.floor(rand() * 128);
           const bright = rand() > 0.5;
-          const alpha = 0.035 + rand() * 0.055;
+          const alpha = 0.02 + rand() * 0.04;
           tctx.fillStyle = bright
             ? `rgba(255, 244, 224, ${alpha})`
             : `rgba(8, 10, 15, ${alpha + 0.03})`;
@@ -271,80 +254,61 @@ export class RaceRenderer {
   ): void {
     if (width <= 0 || height <= 0) return;
 
-    // Choose authentic 16-bit pixel block size (~200-440 logical px wide)
-    const pixelScale = width < 480 ? 2 : width < 960 ? 3 : 3.5;
-    const lw = Math.max(180, Math.round(width / pixelScale));
-    const lh = Math.max(110, Math.round(height / pixelScale));
-    const pctx = this.ensurePixelBuffer(lw, lh);
-
-    const targetCtx = pctx ?? ctx;
-    const m = this.computeMetrics(lw, lh, engine);
-    const nativeM = this.computeMetrics(width, height, engine);
+    const m = this.computeMetrics(width, height, engine);
     const palette = THEME_PALETTES[engine.trackTheme] ?? THEME_PALETTES.sunset;
     const scrollX = engine.cameraX;
     const player = engine.getPlayer();
 
-    targetCtx.save();
-    targetCtx.clearRect(0, 0, lw, lh);
-    targetCtx.imageSmoothingEnabled = false;
+    ctx.save();
+    ctx.clearRect(0, 0, width, height);
+    ctx.imageSmoothingEnabled = true;
 
-    // Apply bounded integer-snapped screen shake for crisp pixel motion
+    // Bounded screen shake
     if (engine.shakeIntensity > 0.05) {
-      const sx = Math.round(engine.shakeX / pixelScale);
-      const sy = Math.round(engine.shakeY / pixelScale);
-      targetCtx.translate(Math.round(lw / 2) + sx, Math.round(lh / 2) + sy);
-      targetCtx.translate(-Math.round(lw / 2), -Math.round(lh / 2));
+      ctx.translate(width / 2 + engine.shakeX, height / 2 + engine.shakeY);
+      ctx.translate(-width / 2, -height / 2);
     }
 
-    this.drawSkyAndSun(targetCtx, m, engine, palette);
-    this.drawClouds(targetCtx, m, scrollX, engine.worldTime, palette);
-    this.drawMountainsAndBay(targetCtx, m, scrollX, engine.worldTime, palette);
-    this.drawTracksideFurniture(targetCtx, m, scrollX, engine.worldTime, palette);
-    this.drawRoadSurface(targetCtx, m, scrollX, engine, palette);
-    this.drawStartAndMilestones(targetCtx, m, engine, "ground");
-    this.drawSkidMarks(targetCtx, m, engine);
-    this.drawSlipstreamRibbon(targetCtx, m, engine, player);
+    this.drawSkyAndSun(ctx, m, engine, palette);
+    this.drawClouds(ctx, m, scrollX, engine.worldTime, palette);
+    this.drawMountainsAndBay(ctx, m, scrollX, engine.worldTime, palette);
+    this.drawTracksideFurniture(ctx, m, scrollX, engine.worldTime, palette);
+    this.drawRoadSurface(ctx, m, scrollX, engine, palette);
+    this.drawStartAndMilestones(ctx, m, engine, "ground");
+    this.drawSkidMarks(ctx, m, engine);
+    this.drawSlipstreamRibbon(ctx, m, engine, player);
 
     // Draw ground-level particles (rings, smoke)
-    this.drawParticlesByLayer(targetCtx, m, engine, "under");
+    this.drawParticlesByLayer(ctx, m, engine, "under");
 
     // Draw Personal Best ghost car behind live cars on the player's lane
     if (engine.phase === "racing" && engine.ghostX !== null) {
-      this.drawGhostCar(targetCtx, m, engine, engine.ghostX);
+      this.drawGhostCar(ctx, m, engine, engine.ghostX);
     }
 
     // Draw GT cars ordered cleanly top lane to bottom lane for natural slight perspective overlap
     const ordered = engine.racers.slice().sort((a, b) => a.lane - b.lane);
     for (const car of ordered) {
-      this.drawCar(targetCtx, m, engine, car);
+      this.drawCar(ctx, m, engine, car);
     }
 
     // Draw bright spark/nitro/confetti layers above chassis
-    this.drawParticlesByLayer(targetCtx, m, engine, "over");
+    this.drawParticlesByLayer(ctx, m, engine, "over");
 
     // Foreground overhead gantry crossbeams & flags
-    this.drawStartAndMilestones(targetCtx, m, engine, "overhead");
+    this.drawStartAndMilestones(ctx, m, engine, "overhead");
 
     // Lower trackside shoulder
-    this.drawLowerApron(targetCtx, m, scrollX, palette);
+    this.drawLowerApron(ctx, m, scrollX, palette);
 
     // Screen-space atmospheric velocity lines, nitro rim vignette & finish gleam
-    this.drawSpeedEffects(targetCtx, lw, lh, engine, player);
+    this.drawSpeedEffects(ctx, width, height, engine, player);
 
-    targetCtx.restore();
+    ctx.restore();
 
-    // Nearest-neighbor blit to full canvas for genuine 16-bit pixel-art look
-    if (pctx && this.pixelCanvas) {
-      ctx.save();
-      ctx.imageSmoothingEnabled = false;
-      ctx.clearRect(0, 0, width, height);
-      ctx.drawImage(this.pixelCanvas, 0, 0, lw, lh, 0, 0, width, height);
-      ctx.restore();
-    }
-
-    // Crisp native-res pixel-font driver badges & rising world callouts
-    this.drawCarBadges(ctx, nativeM, engine);
-    this.drawCallouts(ctx, nativeM, engine);
+    // Native-resolution driver badges & rising world callouts
+    this.drawCarBadges(ctx, m, engine);
+    this.drawCallouts(ctx, m, engine);
   }
 
   private drawCarBadges(
@@ -360,25 +324,27 @@ export class RaceRenderer {
       const sy = Math.round(this.laneToScreenY(car.lane + 0.5, m));
       const s = m.carScale;
       const label = car.name;
-      const fontSize = Math.max(8, Math.round(8.5 * Math.max(0.85, s)));
+      const fontSize = Math.max(10, Math.round(11 * Math.max(0.85, s)));
       ctx.save();
-      ctx.font = `700 ${fontSize}px "Silkscreen", "Press Start 2P", monospace`;
+      ctx.font = `800 ${fontSize}px ${SANS_FONT}`;
       const textW = ctx.measureText(label).width;
-      const bw = Math.ceil(Math.max(30, textW + 10));
-      const bh = Math.ceil(fontSize + 6);
+      const bw = Math.ceil(Math.max(34, textW + 14));
+      const bh = Math.ceil(fontSize + 8);
       const bx = Math.round(sx - bw / 2 - 4 * s);
       const by = Math.round(sy - 28 * s - bh * 0.45);
 
-      // Hard pixel offset shadow
-      ctx.fillStyle = "rgba(4, 3, 8, 0.9)";
-      ctx.fillRect(bx + 2, by + 2, bw, bh);
+      // Soft offset shadow
+      ctx.fillStyle = "rgba(4, 3, 8, 0.35)";
+      this.roundRect(ctx, bx + 1, by + 3, bw, bh, 6);
+      ctx.fill();
 
       ctx.fillStyle = car.livery.badgeBg;
-      ctx.fillRect(bx, by, bw, bh);
+      this.roundRect(ctx, bx, by, bw, bh, 6);
+      ctx.fill();
 
-      ctx.strokeStyle = car.isPlayer ? "#fef08a" : "#0b0914";
+      ctx.strokeStyle = car.isPlayer ? "#fef08a" : "rgba(11, 9, 20, 0.6)";
       ctx.lineWidth = car.isPlayer ? 2 : 1.5;
-      ctx.strokeRect(bx, by, bw, bh);
+      ctx.stroke();
 
       ctx.fillStyle = car.isPlayer ? "#fef08a" : car.livery.badgeText;
       ctx.textAlign = "center";
@@ -617,8 +583,8 @@ export class RaceRenderer {
       const wx = idx * boardEveryMeters + 12;
       const sx = m.playerScreenX + (wx - scrollX) * m.pxPerMeter;
       if (sx < -80 || sx > m.width + 80) continue;
-      const bw = Math.max(46, Math.min(72, m.pxPerMeter * 3.1));
-      const bh = 15;
+      const bw = Math.max(52, Math.min(80, m.pxPerMeter * 3.1));
+      const bh = 19;
       const by = m.skyBottom - bh - 3;
 
       ctx.fillStyle = "#161821";
@@ -630,7 +596,7 @@ export class RaceRenderer {
       ctx.strokeRect(sx - bw / 2, by, bw, bh);
 
       ctx.fillStyle = "rgba(247, 243, 232, 0.85)";
-      ctx.font = '700 8px "Silkscreen", monospace';
+      ctx.font = `800 11px ${SANS_FONT}`;
       ctx.textAlign = "center";
       ctx.textBaseline = "middle";
       ctx.fillText(labels[Math.abs(idx) % labels.length], sx + 2, by + bh / 2 + 0.5);
@@ -967,7 +933,7 @@ export class RaceRenderer {
     }
 
     ctx.fillStyle = "#FAF6EE";
-    ctx.font = `700 ${isFinish ? 9 : 8}px "Press Start 2P", "Silkscreen", monospace`;
+    ctx.font = `800 ${isFinish ? 13 : 12}px ${SANS_FONT}`;
     ctx.textAlign = "center";
     ctx.textBaseline = "middle";
     ctx.fillText(label, sx, by + beamH / 2 + 2.5);
@@ -1074,7 +1040,7 @@ export class RaceRenderer {
     // PB badge above ghost
     ctx.globalAlpha = 0.72;
     ctx.fillStyle = "#FFFFFF";
-    ctx.font = `700 ${Math.round(8 * Math.max(0.85, s))}px "Silkscreen", monospace`;
+    ctx.font = `800 ${Math.round(11 * Math.max(0.85, s))}px ${SANS_FONT}`;
     ctx.textAlign = "center";
     ctx.textBaseline = "middle";
     ctx.fillText("PB GHOST", 0, -24 * s);
@@ -1317,7 +1283,7 @@ export class RaceRenderer {
     if (!car.isPlayer && s > 0.6) {
       const num = RIVAL_NUMBERS[car.lane] ?? "08";
       ctx.fillStyle = withAlpha(car.livery.badgeText, 0.85);
-      ctx.font = `700 ${Math.round(8 * s)}px "Silkscreen", monospace`;
+      ctx.font = `800 ${Math.max(9, Math.round(10 * s))}px ${SANS_FONT}`;
       ctx.textAlign = "center";
       ctx.textBaseline = "middle";
       ctx.fillText(num, -3.6 * s, 0.2 * s);
@@ -1478,13 +1444,13 @@ export class RaceRenderer {
       ctx.globalAlpha = alpha;
       ctx.translate(Math.round(sx), Math.round(sy));
       ctx.scale(c.scale * pop, c.scale * pop);
-      ctx.font = '700 10px "Press Start 2P", "Silkscreen", monospace';
+      ctx.font = `800 16px ${SANS_FONT}`;
       ctx.textAlign = "center";
       ctx.textBaseline = "middle";
 
-      // Hard stepped pixel outline shadow for arcade legibility
+      // Soft outline shadow for legibility
       ctx.fillStyle = "#040308";
-      ctx.fillText(c.text, 2, 2);
+      ctx.fillText(c.text, 0, 2);
       ctx.lineWidth = 3;
       ctx.strokeStyle = "#040308";
       ctx.strokeText(c.text, 0, 0);
@@ -1492,9 +1458,9 @@ export class RaceRenderer {
       ctx.fillText(c.text, 0, 0);
 
       if (c.subtext) {
-        ctx.font = '700 9px "Silkscreen", monospace';
+ctx.font = `700 12px ${SANS_FONT}`;
         ctx.fillStyle = "#040308";
-        ctx.fillText(c.subtext, 1, 16);
+        ctx.fillText(c.subtext, 0, 16);
         ctx.lineWidth = 2.5;
         ctx.strokeText(c.subtext, 0, 15);
         ctx.fillStyle = c.accent;
@@ -1536,7 +1502,7 @@ export class RaceRenderer {
       ctx.restore();
     }
 
-    // Crisp pixel nitro border pulse
+    // Nitro border pulse
     if (engine.nitroVisual > 0.08) {
       ctx.strokeStyle = `rgba(56, 189, 248, ${engine.nitroVisual * 0.55})`;
       ctx.lineWidth = 3;
@@ -1556,11 +1522,12 @@ export class RaceRenderer {
     y: number,
     w: number,
     h: number,
-    _r: number
+    radius: number
   ): void {
-    // Crisp sharp pixel-art rectangle (no rounded corners)
+    // Smooth rounded rectangle path with the radius clamped to fit
+    const r = Math.max(0, Math.min(radius, w / 2, h / 2));
     ctx.beginPath();
-    ctx.rect(Math.round(x), Math.round(y), Math.max(1, Math.round(w)), Math.max(1, Math.round(h)));
+    ctx.roundRect(x, y, w, h, r);
     ctx.closePath();
   }
 }
