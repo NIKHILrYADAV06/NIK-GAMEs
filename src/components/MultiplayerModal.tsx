@@ -114,20 +114,20 @@ export function MultiplayerModal({
             {player || isSelfSlot ? (
               <CarPreview livery={car.livery} idSuffix={`lobby-${slot}`} />
             ) : (
-              <span className="font-mono-race flex h-full w-full items-center justify-center text-[8px] text-[#6c6487]">
+              <span className="font-data flex h-full w-full items-center justify-center text-[10px] text-[#6c6487]">
                 CPU
               </span>
             )}
           </span>
-          <span className="font-mono-race min-w-0 flex-1 truncate text-[10px] font-bold text-[#f8f4e6] uppercase">
+          <span className="font-data min-w-0 flex-1 truncate text-[12px] font-bold text-[#f8f4e6] uppercase">
             {isSelfSlot ? "YOU" : player ? player.name : "CPU RIVAL"}
           </span>
           {isSelfSlot && (
-            <span className="font-mono-race border border-[#fef08a] bg-[#fbbf24] px-1.5 py-0.5 text-[8px] font-bold text-[#0b0914]">
+            <span className="font-data border border-[#fef08a] bg-[#fbbf24] px-1.5 py-0.5 text-[10px] font-bold text-[#0b0914]">
               P1
             </span>
           )}
-          {player && snapshot.isHost && <span className="font-mono-race text-[8px] text-[#34d399]">OK</span>}
+          {player && snapshot.isHost && <span className="font-data text-[10px] text-[#34d399]">OK</span>}
           {player?.id === snapshot.hostId && <Crown className="h-3.5 w-3.5 text-[#fbbf24]" />}
         </li>
       );
@@ -142,26 +142,26 @@ export function MultiplayerModal({
       aria-label="Online race"
       className="fixed inset-0 z-40 flex items-center justify-center bg-[#0b0914]/84 px-3 py-4 sm:px-6"
     >
-      <div className="pixel-panel animate-modal-rise relative flex max-h-full w-full max-w-md flex-col overflow-hidden">
-        <div className="checkered-strip h-2.5 w-full shrink-0 border-b-2 border-[#f8f4e6]" />
+      <div className="panel animate-modal-rise relative flex max-h-full w-full max-w-md flex-col overflow-hidden">
+        <div className="checkered-flag h-2.5 w-full shrink-0 border-b-2 border-[#f8f4e6]" />
         {/* Header */}
         <div className="flex items-center justify-between gap-2 border-b-2 border-[#3a3258] bg-[#1b162d] px-4 py-3">
           <div className="flex items-center gap-2">
-            <span className="pixel-well flex h-8 w-8 items-center justify-center text-[#34d399]">
+            <span className="inset-panel flex h-8 w-8 items-center justify-center text-[#34d399]">
               <Users className="h-4 w-4" />
             </span>
             <div>
               <p className="font-display text-xs font-bold text-[#fef08a] uppercase">
                 LINK PLAY
               </p>
-              <p className="font-mono-race mt-0.5 text-[8.5px] text-[#a89fc4]">
+              <p className="font-data mt-0.5 text-[10px] text-[#a89fc4]">
                 {mode === "gp" ? "GP" : "BLITZ"} * {DIFFICULTIES[difficulty].label} * 4P
               </p>
             </div>
           </div>
           <div className="flex items-center gap-1.5">
             <span
-              className={`font-mono-race flex items-center gap-1 border-2 px-2 py-0.5 text-[8.5px] font-bold ${statusPill.cls}`}
+              className={`font-data flex items-center gap-1 border-2 px-2 py-0.5 text-[10px] font-bold ${statusPill.cls}`}
             >
               <statusPill.Icon className={`h-3 w-3 ${busy ? "animate-spin" : ""}`} />
               {statusPill.label}
@@ -170,7 +170,7 @@ export function MultiplayerModal({
               type="button"
               onClick={onClose}
               aria-label="Close online panel"
-              className="tap-icon-sm pixel-btn flex h-8 w-8 cursor-pointer items-center justify-center"
+              className="tap-icon-sm btn flex h-8 w-8 cursor-pointer items-center justify-center"
             >
               <X className="h-4 w-4" />
             </button>
@@ -179,24 +179,24 @@ export function MultiplayerModal({
 
         <div className="min-h-0 flex-1 overflow-y-auto px-4 py-3">
           {!online && (
-            <div className="font-mono-race mb-3 flex items-start gap-2 border-2 border-[#fbbf24] bg-[#2a1f0b] px-3 py-2 text-[9.5px] leading-snug text-[#fef08a]">
+            <div className="font-data mb-3 flex items-start gap-2 border-2 border-[#fbbf24] bg-[#2a1f0b] px-3 py-2 text-[11px] leading-snug text-[#fef08a]">
               <WifiOff className="mt-0.5 h-3.5 w-3.5 shrink-0" />
               <span>Offline mode. Solo and same-device tab rooms still work.</span>
             </div>
           )}
 
           {snapshot.phase === "error" && (
-            <div className="font-mono-race mb-3 border-2 border-[#ef4444] bg-[#2e0e14] px-3 py-2 text-[9.5px] leading-snug text-[#fecaca]">
+            <div className="font-data mb-3 border-2 border-[#ef4444] bg-[#2e0e14] px-3 py-2 text-[11px] leading-snug text-[#fecaca]">
               {snapshot.error}
             </div>
           )}
 
           {inRoom || busy ? (
             <div className="flex flex-col gap-3">
-              <div className="pixel-well p-3">
+              <div className="inset-panel p-3">
                 <div className="flex items-center justify-between">
-                  <span className="font-mono-race text-[9px] text-[#a89fc4]">ROOM CODE</span>
-                  <span className="font-mono-race text-[8.5px] text-[#6c6487]">
+                  <span className="font-data text-[11px] text-[#a89fc4]">ROOM CODE</span>
+                  <span className="font-data text-[10px] text-[#6c6487]">
                     {snapshot.transportKind === "relay" ? "RELAY" : "LOCAL"}
                   </span>
                 </div>
@@ -208,7 +208,7 @@ export function MultiplayerModal({
                     type="button"
                     onClick={() => void copy(snapshot.roomCode, "code")}
                     disabled={!snapshot.roomCode}
-                    className="pixel-btn font-mono-race flex h-8 cursor-pointer items-center gap-1 px-2 text-[9px] font-bold disabled:opacity-40"
+                    className="btn font-data flex h-8 cursor-pointer items-center gap-1 px-2 text-[11px] font-bold disabled:opacity-40"
                   >
                     {copied === "code" ? <Check className="h-3 w-3 text-[#34d399]" /> : <Copy className="h-3 w-3" />}
                     {copied === "code" ? "OK" : "CODE"}
@@ -217,7 +217,7 @@ export function MultiplayerModal({
                     type="button"
                     onClick={copyLink}
                     disabled={!snapshot.roomCode || snapshot.transportKind !== "relay"}
-                    className="pixel-btn font-mono-race flex h-8 cursor-pointer items-center gap-1 px-2 text-[9px] font-bold disabled:opacity-40"
+                    className="btn font-data flex h-8 cursor-pointer items-center gap-1 px-2 text-[11px] font-bold disabled:opacity-40"
                   >
                     {copied === "link" ? <Check className="h-3 w-3 text-[#34d399]" /> : <Link2 className="h-3 w-3" />}
                     {copied === "link" ? "OK" : "LINK"}
@@ -227,10 +227,10 @@ export function MultiplayerModal({
 
               <div>
                 <div className="mb-1 flex items-center justify-between px-0.5">
-                  <span className="font-mono-race text-[9px] text-[#a89fc4]">
+                  <span className="font-data text-[11px] text-[#a89fc4]">
                     GRID * {snapshot.players.length}/4
                   </span>
-                  <span className="font-mono-race text-[8.5px] text-[#6c6487]">
+                  <span className="font-data text-[10px] text-[#6c6487]">
                     {snapshot.players.length < 4 ? "CPU FILLS EMPTY" : "FULL"}
                   </span>
                 </div>
@@ -238,7 +238,7 @@ export function MultiplayerModal({
               </div>
 
               {snapshot.statusDetail && (
-                <p className="pixel-well font-mono-race px-2.5 py-2 text-[9.5px] text-[#f8f4e6]">
+                <p className="inset-panel font-data px-2.5 py-2 text-[11px] text-[#f8f4e6]">
                   {snapshot.statusDetail}
                 </p>
               )}
@@ -246,13 +246,13 @@ export function MultiplayerModal({
           ) : (
             <div className="flex flex-col gap-3">
               <div>
-                <p className="font-mono-race mb-1.5 text-[9px] text-[#a89fc4]">CONNECTION</p>
-                <div className="pixel-well grid grid-cols-2 gap-1.5 p-1.5">
+                <p className="font-data mb-1.5 text-[11px] text-[#a89fc4]">CONNECTION</p>
+                <div className="inset-panel grid grid-cols-2 gap-1.5 p-1.5">
                   <button
                     type="button"
                     onClick={() => setKind("relay")}
                     disabled={!online}
-                    className={`font-mono-race flex cursor-pointer items-center justify-center gap-1.5 border-2 px-2 py-2 text-[10px] font-bold uppercase disabled:opacity-40 ${
+                    className={`font-data flex cursor-pointer items-center justify-center gap-1.5 border-2 px-2 py-2 text-[12px] font-bold uppercase disabled:opacity-40 ${
                       kind === "relay" ? "border-[#fef08a] bg-[#fbbf24] text-[#0b0914]" : "border-transparent bg-[#141122] text-[#a89fc4]"
                     }`}
                   >
@@ -262,7 +262,7 @@ export function MultiplayerModal({
                   <button
                     type="button"
                     onClick={() => setKind("local")}
-                    className={`font-mono-race flex cursor-pointer items-center justify-center gap-1.5 border-2 px-2 py-2 text-[10px] font-bold uppercase ${
+                    className={`font-data flex cursor-pointer items-center justify-center gap-1.5 border-2 px-2 py-2 text-[12px] font-bold uppercase ${
                       kind === "local" ? "border-[#fef08a] bg-[#fbbf24] text-[#0b0914]" : "border-transparent bg-[#141122] text-[#a89fc4]"
                     }`}
                   >
@@ -270,7 +270,7 @@ export function MultiplayerModal({
                     LOCAL
                   </button>
                 </div>
-                <p className="font-mono-race mt-1 px-1 text-[8.5px] leading-snug text-[#6c6487]">
+                <p className="font-data mt-1 px-1 text-[10px] leading-snug text-[#6c6487]">
                   {kind === "relay"
                     ? "Public relay — cross-device play with room code."
                     : "Same browser tabs — works 100% offline."}
@@ -281,14 +281,14 @@ export function MultiplayerModal({
                 type="button"
                 onClick={() => onCreate(kind)}
                 disabled={busy}
-                className="pixel-btn-gold font-display flex w-full cursor-pointer items-center justify-center gap-2 px-4 py-3 text-xs font-bold uppercase disabled:opacity-60"
+                className="btn-gold font-display flex w-full cursor-pointer items-center justify-center gap-2 px-4 py-3 text-xs font-bold uppercase disabled:opacity-60"
               >
                 <Play className="h-4 w-4 fill-current" />
                 CREATE ROOM
               </button>
 
               <div className="relative py-0.5 text-center">
-                <span className="font-mono-race relative z-10 bg-[#141122] px-2 text-[9px] text-[#6c6487]">
+                <span className="font-data relative z-10 bg-[#141122] px-2 text-[11px] text-[#6c6487]">
                   OR JOIN CODE
                 </span>
                 <span className="absolute inset-x-0 top-1/2 h-[2px] bg-[#3a3258]" />
@@ -309,12 +309,12 @@ export function MultiplayerModal({
                   inputMode="text"
                   autoCapitalize="characters"
                   aria-label="Room code"
-                  className="no-zoom pixel-well font-display min-w-0 flex-1 px-3 py-2.5 text-sm font-bold tracking-[0.18em] text-[#fef08a] uppercase outline-none placeholder:text-[#6c6487] focus:border-[#fef08a]"
+                  className="no-zoom inset-panel font-display min-w-0 flex-1 px-3 py-2.5 text-sm font-bold tracking-[0.18em] text-[#fef08a] uppercase outline-none placeholder:text-[#6c6487] focus:border-[#fef08a]"
                 />
                 <button
                   type="submit"
                   disabled={code.length < 4 || snapshot.phase === "connecting"}
-                  className="pixel-btn font-mono-race cursor-pointer px-4 text-[10px] font-bold uppercase disabled:opacity-40"
+                  className="btn font-data cursor-pointer px-4 text-[12px] font-bold uppercase disabled:opacity-40"
                 >
                   JOIN
                 </button>
@@ -328,7 +328,7 @@ export function MultiplayerModal({
             <button
               type="button"
               onClick={onLeave}
-              className="pixel-btn font-mono-race flex cursor-pointer items-center gap-1.5 px-3 py-2 text-[9.5px] font-bold text-[#fecaca]"
+              className="btn font-data flex cursor-pointer items-center gap-1.5 px-3 py-2 text-[11px] font-bold text-[#fecaca]"
             >
               <LogOut className="h-3.5 w-3.5" />
               LEAVE
@@ -337,13 +337,13 @@ export function MultiplayerModal({
               <button
                 type="button"
                 onClick={onStart}
-                className="pixel-btn-gold font-display flex flex-1 cursor-pointer items-center justify-center gap-2 px-3 py-2 text-[10px] font-bold uppercase"
+                className="btn-gold font-display flex flex-1 cursor-pointer items-center justify-center gap-2 px-3 py-2 text-[12px] font-bold uppercase"
               >
                 <Play className="h-3.5 w-3.5 fill-current" />
                 {snapshot.phase === "racing" ? "RESTART" : "START"}
               </button>
             ) : (
-              <div className="pixel-well font-mono-race flex flex-1 items-center justify-center gap-1.5 px-3 py-2 text-[9.5px] text-[#a89fc4]">
+              <div className="inset-panel font-data flex flex-1 items-center justify-center gap-1.5 px-3 py-2 text-[11px] text-[#a89fc4]">
                 <Loader2 className="h-3.5 w-3.5 animate-spin" />
                 WAIT HOST
               </div>

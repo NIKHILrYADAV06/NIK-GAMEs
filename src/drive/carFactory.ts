@@ -386,9 +386,11 @@ export function buildDriveCar(opts: {
         ctx.stroke();
       }
       ctx.fillStyle = livery.badgeText;
-      ctx.font = '700 22px "Silkscreen", monospace';
+      ctx.font =
+        '800 24px system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif';
       ctx.textAlign = "center";
-      ctx.fillText(label, 128, 42);
+      ctx.textBaseline = "middle";
+      ctx.fillText(label, 128, 32);
       badgeTex.needsUpdate = true;
     }
   }

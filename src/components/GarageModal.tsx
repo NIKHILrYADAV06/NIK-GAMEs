@@ -32,11 +32,11 @@ function StatBar({ label, value, tone }: { label: string; value: number; tone: s
   const pct = Math.max(8, Math.min(100, value));
   return (
     <div className="flex items-center gap-2">
-      <span className="font-mono-race w-8 text-[9px] font-bold text-[#a89fc4] uppercase">{label}</span>
-      <div className="pixel-well h-3 flex-1 overflow-hidden p-0.5">
-        <div className="pixel-seg-bar h-full transition-all duration-200" style={{ width: `${pct}%`, color: tone }} />
+      <span className="font-data w-8 text-[11px] font-bold text-[#a89fc4] uppercase">{label}</span>
+      <div className="inset-panel h-3 flex-1 overflow-hidden p-0.5">
+        <div className="progress-fill h-full transition-all duration-200" style={{ width: `${pct}%`, color: tone }} />
       </div>
-      <span className="font-mono-race w-7 text-right text-[9px] font-bold text-[#f8f4e6]">{Math.round(value)}</span>
+      <span className="font-data w-7 text-right text-[11px] font-bold text-[#f8f4e6]">{Math.round(value)}</span>
     </div>
   );
 }
@@ -44,7 +44,7 @@ function StatBar({ label, value, tone }: { label: string; value: number; tone: s
 function SwatchRow({ label, children }: { label: string; children: React.ReactNode }) {
   return (
     <div>
-      <p className="font-mono-race text-[9px] font-bold tracking-[0.12em] text-[#a89fc4] uppercase">{label}</p>
+      <p className="font-data text-[11px] font-bold tracking-[0.12em] text-[#a89fc4] uppercase">{label}</p>
       <div className="mt-1.5 flex flex-wrap gap-1.5">{children}</div>
     </div>
   );
@@ -83,23 +83,23 @@ export function GarageModal({
       aria-label="Car garage and paint shop"
       className="fixed inset-0 z-50 flex items-center justify-center bg-[#0b0914]/84 px-3 py-4 sm:px-6"
     >
-      <div className="pixel-panel animate-modal-rise flex max-h-[94dvh] w-full max-w-lg flex-col overflow-hidden">
-        <div className="checkered-strip h-2.5 w-full shrink-0 border-b-2 border-[#f8f4e6]" />
+      <div className="panel animate-modal-rise flex max-h-[94dvh] w-full max-w-lg flex-col overflow-hidden">
+        <div className="checkered-flag h-2.5 w-full shrink-0 border-b-2 border-[#f8f4e6]" />
         {/* Header */}
         <div className="flex items-center justify-between gap-2 border-b-2 border-[#3a3258] bg-[#1b162d] px-4 py-3">
           <div>
             <p className="font-display text-xs font-bold text-[#fef08a] uppercase sm:text-sm">PIT GARAGE</p>
-            <p className="font-mono-race mt-0.5 text-[8.5px] text-[#a89fc4]">WIN RACES * BUY CARS * PAINT</p>
+            <p className="font-data mt-0.5 text-[10px] text-[#a89fc4]">WIN RACES * BUY CARS * PAINT</p>
           </div>
           <div className="flex items-center gap-1.5">
-            <span className="font-mono-race flex items-center gap-1.5 border-2 border-[#fbbf24] bg-[#2a1f0b] px-2.5 py-1 text-[10px] font-bold text-[#fef08a]">
+            <span className="font-data flex items-center gap-1.5 border-2 border-[#fbbf24] bg-[#2a1f0b] px-2.5 py-1 text-[12px] font-bold text-[#fef08a]">
               <Coins className="h-3.5 w-3.5 text-[#fbbf24]" /> {coins.toLocaleString()}
             </span>
             <button
               type="button"
               onClick={onClose}
               aria-label="Close garage"
-              className="tap-icon-sm pixel-btn flex h-8 w-8 cursor-pointer items-center justify-center"
+              className="tap-icon-sm btn flex h-8 w-8 cursor-pointer items-center justify-center"
             >
               <X className="h-4 w-4" />
             </button>
@@ -108,14 +108,14 @@ export function GarageModal({
 
         <div className="min-h-0 flex-1 overflow-y-auto px-4 py-3">
           {/* Showcase */}
-          <div className="pixel-well relative overflow-hidden p-3">
+          <div className="inset-panel relative overflow-hidden p-3">
             <div className="relative flex items-center gap-3">
               <div className="h-16 w-32 shrink-0 sm:h-20 sm:w-40">
                 <CarPreview livery={effective} idSuffix="garage-hero" />
               </div>
               <div className="min-w-0 flex-1">
                 <p className="font-display truncate text-xs font-bold text-[#fef08a] uppercase sm:text-sm">{activeCar.name}</p>
-                <p className="font-mono-race truncate text-[8.5px] text-[#a89fc4] uppercase">
+                <p className="font-data truncate text-[10px] text-[#a89fc4] uppercase">
                   {meta.classLabel}
                 </p>
                 <div className="mt-2 space-y-1.5">
@@ -130,7 +130,7 @@ export function GarageModal({
                 type="button"
                 onClick={() => onBuyCar(activeCar.id)}
                 disabled={coins < meta.price}
-                className="pixel-btn-gold font-display relative mt-3 flex w-full cursor-pointer items-center justify-center gap-2 py-2.5 text-[10px] font-bold uppercase disabled:cursor-not-allowed disabled:border-[#3a3258] disabled:bg-[#1d1831] disabled:text-[#6c6487] disabled:shadow-none"
+                className="btn-gold font-display relative mt-3 flex w-full cursor-pointer items-center justify-center gap-2 py-2.5 text-[12px] font-bold uppercase disabled:cursor-not-allowed disabled:border-[#3a3258] disabled:bg-[#1d1831] disabled:text-[#6c6487] disabled:shadow-none"
               >
                 <Coins className="h-4 w-4" />
                 {coins >= meta.price ? `BUY ${meta.price.toLocaleString()} COINS` : `NEED ${meta.price.toLocaleString()}`}
@@ -165,13 +165,13 @@ export function GarageModal({
                   <span className={cn("h-9 w-full sm:h-11", !carOwned && "opacity-50")}>
                     <CarPreview livery={previewLivery} idSuffix={`garage-${car.id}`} />
                   </span>
-                  <span className={cn("font-mono-race w-full truncate text-center text-[9px] font-bold uppercase", selected ? "text-[#fef08a]" : "text-[#f8f4e6]")}>
+                  <span className={cn("font-data w-full truncate text-center text-[11px] font-bold uppercase", selected ? "text-[#fef08a]" : "text-[#f8f4e6]")}>
                     {car.name}
                   </span>
                   {carOwned ? (
-                    <span className="font-mono-race w-full truncate text-center text-[7.5px] text-[#a89fc4]">{carMeta.classLabel.split("·")[1]?.trim() ?? ""}</span>
+                    <span className="font-data w-full truncate text-center text-[9px] text-[#a89fc4]">{carMeta.classLabel.split("·")[1]?.trim() ?? ""}</span>
                   ) : (
-                    <span className="font-mono-race flex w-full items-center justify-center gap-1 text-[8px] text-[#fbbf24]">
+                    <span className="font-data flex w-full items-center justify-center gap-1 text-[10px] text-[#fbbf24]">
                       <Lock className="h-2.5 w-2.5" /> {carMeta.price.toLocaleString()}
                     </span>
                   )}
@@ -186,8 +186,8 @@ export function GarageModal({
           </div>
 
           {/* Paint Shop */}
-          <div className={cn("pixel-panel-dim mt-4 space-y-3 p-3", !owned && "pointer-events-none opacity-40")}>
-            <p className="font-mono-race text-[10px] font-bold tracking-[0.14em] text-[#fef08a] uppercase">
+          <div className={cn("panel-dim mt-4 space-y-3 p-3", !owned && "pointer-events-none opacity-40")}>
+            <p className="font-data text-[12px] font-bold tracking-[0.14em] text-[#fef08a] uppercase">
               PAINT SHOP * {activeCar.name}
             </p>
             <SwatchRow label="BODY PAINT">
@@ -197,7 +197,7 @@ export function GarageModal({
                 onClick={() => set({ paint: null })}
                 aria-pressed={customization.paint === null}
                 className={cn(
-                  "font-mono-race h-8 cursor-pointer border-2 px-2.5 text-[9px] font-bold uppercase",
+                  "font-data h-8 cursor-pointer border-2 px-2.5 text-[11px] font-bold uppercase",
                   customization.paint === null ? "border-[#fef08a] bg-[#fbbf24] text-[#0b0914]" : "border-[#3a3258] bg-[#141122] text-[#a89fc4] hover:border-[#f8f4e6]"
                 )}
               >
@@ -216,7 +216,7 @@ export function GarageModal({
                       onClick={() => set({ stripeStyle: s })}
                       aria-pressed={active}
                       className={cn(
-                        "font-mono-race cursor-pointer border-2 px-2 py-1 text-[9px] font-bold uppercase",
+                        "font-data cursor-pointer border-2 px-2 py-1 text-[11px] font-bold uppercase",
                         active ? "border-[#fef08a] bg-[#fbbf24] text-[#0b0914]" : "border-[#3a3258] bg-[#141122] text-[#a89fc4] hover:border-[#f8f4e6]"
                       )}
                     >
@@ -235,7 +235,7 @@ export function GarageModal({
                       onClick={() => set({ wingStyle: w })}
                       aria-pressed={active}
                       className={cn(
-                        "font-mono-race cursor-pointer border-2 px-2 py-1 text-[9px] font-bold uppercase",
+                        "font-data cursor-pointer border-2 px-2 py-1 text-[11px] font-bold uppercase",
                         active ? "border-[#fef08a] bg-[#fbbf24] text-[#0b0914]" : "border-[#3a3258] bg-[#141122] text-[#a89fc4] hover:border-[#f8f4e6]"
                       )}
                     >
@@ -259,13 +259,13 @@ export function GarageModal({
 
         {/* Footer */}
         <div className="flex items-center gap-2 border-t-2 border-[#3a3258] bg-[#1b162d] px-4 py-3">
-          <span className="font-mono-race min-w-0 flex-1 truncate text-[9px] text-[#a89fc4]">
+          <span className="font-data min-w-0 flex-1 truncate text-[11px] text-[#a89fc4]">
             <span className="text-[#fef08a]">{activeCar.name}</span> * {owned ? "READY" : "LOCKED"}
           </span>
           <button
             type="button"
             onClick={onClose}
-            className="pixel-btn-gold font-display cursor-pointer px-4 py-2 text-[10px] font-bold uppercase"
+            className="btn-gold font-display cursor-pointer px-4 py-2 text-[12px] font-bold uppercase"
           >
             DONE
           </button>

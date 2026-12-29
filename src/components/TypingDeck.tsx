@@ -40,13 +40,13 @@ export function TypingDeck({ hud, compactForTouch, onActivateNitro }: TypingDeck
       } ${compactForTouch ? "px-2 pt-1.5 pb-1.5 sm:px-3" : "px-3 py-2.5 sm:px-6 sm:py-4"}`}
     >
       <div className="mx-auto flex w-full max-w-4xl flex-col gap-1.5 sm:gap-2.5 xl:max-w-5xl">
-        {/* Arcade modifier chips */}
-        <div className="flex h-6 items-center justify-between gap-2 text-[10px]">
+        {/* Modifier chips */}
+        <div className="flex h-6 items-center justify-between gap-2 text-[12px]">
           {/* Combo Multiplier Badge */}
           <div className="flex items-center gap-2">
             <div
               key={`combo-${hud.comboSeq}`}
-              className={`font-display animate-combo-pop inline-flex items-center gap-1 border-2 px-1.5 py-0.5 text-[10px] font-bold leading-none ${
+              className={`font-display animate-combo-pop inline-flex items-center gap-1 border-2 px-1.5 py-0.5 text-[12px] font-bold leading-none ${
                 hud.multiplier >= 5
                   ? "border-[#fef08a] bg-[#fbbf24] text-[#0b0914]"
                   : hud.multiplier >= 3
@@ -58,15 +58,15 @@ export function TypingDeck({ hud, compactForTouch, onActivateNitro }: TypingDeck
             >
               <span>x{hud.multiplier}</span>
               {hud.streak >= 3 && (
-                <span className="font-mono-race text-[9px] opacity-90">
+                <span className="font-data text-[11px] opacity-90">
                   {hud.streak}
                 </span>
               )}
             </div>
             {/* Segmented multiplier charge */}
-            <div className="pixel-well hidden h-2.5 w-16 overflow-hidden p-0.5 sm:block">
+            <div className="inset-panel hidden h-2.5 w-16 overflow-hidden p-0.5 sm:block">
               <div
-                className="pixel-seg-bar h-full text-[#fef08a] transition-[width] duration-100"
+                className="progress-fill h-full text-[#fef08a] transition-[width] duration-100"
                 style={{ width: `${Math.round(hud.multiplierProgress * 100)}%` }}
               />
             </div>
@@ -75,18 +75,18 @@ export function TypingDeck({ hud, compactForTouch, onActivateNitro }: TypingDeck
           {/* Center Dynamic Status */}
           <div className="flex items-center justify-center gap-1.5">
             {isCountingDown && (
-              <span className="font-mono-race animate-pixel-blink border-2 border-[#fbbf24] bg-[#2a1f0b] px-2 py-0.5 text-[9px] font-bold text-[#fef08a] uppercase">
+              <span className="font-data animate-soft-blink border-2 border-[#fbbf24] bg-[#2a1f0b] px-2 py-0.5 text-[11px] font-bold text-[#fef08a] uppercase">
                 GET READY
               </span>
             )}
             {!isCountingDown && activeWord.isTurbo && (
-              <span className="font-mono-race inline-flex items-center gap-1 border-2 border-[#fef08a] bg-[#fbbf24] px-2 py-0.5 text-[9px] font-bold text-[#0b0914] uppercase">
+              <span className="font-data inline-flex items-center gap-1 border-2 border-[#fef08a] bg-[#fbbf24] px-2 py-0.5 text-[11px] font-bold text-[#0b0914] uppercase">
                 <Sparkles className="h-3 w-3" />
                 TURBO x2{hud.mode === "blitz" ? " +1.5S" : ""}
               </span>
             )}
             {!isCountingDown && hud.drafting && (
-              <span className="font-mono-race inline-flex items-center gap-1 border-2 border-[#34d399] bg-[#06291f] px-2 py-0.5 text-[9px] font-bold text-[#6ee7b7] uppercase">
+              <span className="font-data inline-flex items-center gap-1 border-2 border-[#34d399] bg-[#06291f] px-2 py-0.5 text-[11px] font-bold text-[#6ee7b7] uppercase">
                 <Wind className="h-3 w-3" />
                 {hud.draftTargetName ? `DRAFT ${hud.draftTargetName}` : "SLIPSTREAM"}
               </span>
@@ -94,20 +94,20 @@ export function TypingDeck({ hud, compactForTouch, onActivateNitro }: TypingDeck
           </div>
 
           {/* Speed Readout */}
-          <div className="font-mono-race flex items-center gap-2 text-[10px] font-bold text-[#a89fc4]">
-            <span className="hidden text-[9px] text-[#6c6487] md:inline">
+          <div className="font-data flex items-center gap-2 text-[12px] font-bold text-[#a89fc4]">
+            <span className="hidden text-[11px] text-[#6c6487] md:inline">
               PACE {tierPace}
             </span>
             <span className="sm:hidden text-[#34d399]">{hud.accuracy}%</span>
             <span className={hud.nitroActive ? "text-[#7dd3fc]" : "text-[#fef08a]"}>
-              {hud.speedKmh} <span className="text-[8px] text-[#a89fc4]">KM/H</span>
+              {hud.speedKmh} <span className="text-[10px] text-[#a89fc4]">KM/H</span>
             </span>
           </div>
         </div>
 
-        {/* Recessed Retro Terminal Word Strip */}
+        {/* Recessed word strip */}
         <div
-          className={`pixel-well relative flex items-center justify-center overflow-hidden border-2 ${
+          className={`inset-panel relative flex items-center justify-center overflow-hidden border-2 ${
             typoFlash
               ? "border-[#ef4444] bg-[#2e0e14]"
               : hud.nitroActive
@@ -122,7 +122,7 @@ export function TypingDeck({ hud, compactForTouch, onActivateNitro }: TypingDeck
             {lastCompleted && (
               <span
                 key={`done-${lastCompleted.id}`}
-                className={`font-mono-race animate-word-exit whitespace-nowrap font-bold tracking-[0.06em] uppercase ${
+                className={`font-data animate-word-exit whitespace-nowrap font-bold tracking-[0.06em] uppercase ${
                   compactForTouch ? "text-xs sm:text-sm" : "text-sm sm:text-xl"
                 } ${
                   lastCompleted.isTurbo
@@ -144,7 +144,7 @@ export function TypingDeck({ hud, compactForTouch, onActivateNitro }: TypingDeck
           >
             <div
               key={`word-${activeWord.id}`}
-              className={`font-mono-race animate-word-enter flex items-center whitespace-nowrap px-2 py-1 font-bold tracking-[0.08em] ${
+              className={`font-data animate-word-enter flex items-center whitespace-nowrap px-2 py-1 font-bold tracking-[0.08em] ${
                 compactForTouch
                   ? "text-[clamp(1.2rem,5.2vw,1.7rem)] leading-none"
                   : "text-[clamp(1.45rem,4.2vw,2.25rem)] leading-none"
@@ -173,7 +173,7 @@ export function TypingDeck({ hud, compactForTouch, onActivateNitro }: TypingDeck
                     {ch}
                     {isCurrent && !isCountingDown && (
                       <span
-                        className={`animate-pixel-blink absolute inset-x-0 -bottom-[4px] h-[3px] ${
+                        className={`animate-soft-blink absolute inset-x-0 -bottom-[4px] h-[3px] ${
                           typoFlash ? "bg-[#fef08a]" : "bg-[#fef08a]"
                         }`}
                       />
@@ -189,7 +189,7 @@ export function TypingDeck({ hud, compactForTouch, onActivateNitro }: TypingDeck
             {queue.map((entry, idx) => (
               <span
                 key={entry.id}
-                className={`font-mono-race whitespace-nowrap font-bold tracking-[0.06em] ${
+                className={`font-data whitespace-nowrap font-bold tracking-[0.06em] ${
                   compactForTouch ? "text-xs sm:text-sm" : "text-sm sm:text-xl"
                 } ${
                   entry.isTurbo
@@ -222,21 +222,21 @@ export function TypingDeck({ hud, compactForTouch, onActivateNitro }: TypingDeck
               disabled={!nitroReady}
               className={`group relative flex h-10 flex-1 items-center justify-between overflow-hidden px-4 ${
                 hud.nitroActive
-                  ? "pixel-btn-cyan cursor-default"
+                  ? "btn-cyan cursor-default"
                   : nitroReady
-                    ? "pixel-btn-gold cursor-pointer"
-                    : "pixel-well cursor-default text-[#f8f4e6]"
+                    ? "btn-gold cursor-pointer"
+                    : "inset-panel cursor-default text-[#f8f4e6]"
               }`}
             >
               {!nitroReady && !hud.nitroActive && (
                 <div
-                  className="pixel-seg-bar absolute inset-y-0.5 left-0.5 text-[#38bdf8] opacity-85 transition-[width] duration-100"
+                  className="progress-fill absolute inset-y-0.5 left-0.5 text-[#38bdf8] opacity-85 transition-[width] duration-100"
                   style={{ width: `calc(${nitroFillPct}% - 4px)` }}
                 />
               )}
               {hud.nitroActive && (
                 <div
-                  className="pixel-seg-bar absolute inset-y-0.5 left-0.5 text-[#fef9c3] opacity-55 transition-[width] duration-100"
+                  className="progress-fill absolute inset-y-0.5 left-0.5 text-[#fef9c3] opacity-55 transition-[width] duration-100"
                   style={{ width: `calc(${nitroFillPct}% - 4px)` }}
                 />
               )}
@@ -244,7 +244,7 @@ export function TypingDeck({ hud, compactForTouch, onActivateNitro }: TypingDeck
                 <span className="animate-nitro-shimmer pointer-events-none absolute inset-y-0 w-16 bg-white/25" />
               )}
 
-              <span className="font-display relative z-10 flex items-center gap-2 text-[10px] font-bold tracking-[0.08em] uppercase sm:text-[11px]">
+              <span className="font-display relative z-10 flex items-center gap-2 text-[12px] font-bold tracking-[0.08em] uppercase sm:text-[11px]">
                 <Zap className={`h-4 w-4 ${nitroReady || hud.nitroActive ? "fill-current" : "text-[#38bdf8]"}`} />
                 {hud.nitroActive
                   ? `OVERDRIVE x2 * ${hud.nitroTimeLeft.toFixed(1)}S`
@@ -253,11 +253,11 @@ export function TypingDeck({ hud, compactForTouch, onActivateNitro }: TypingDeck
                     : "NITRO GAUGE"}
               </span>
 
-              <span className="font-mono-race relative z-10 text-[10px] font-bold">
+              <span className="font-data relative z-10 text-[12px] font-bold">
                 {hud.nitroActive ? (
                   "ACTIVE"
                 ) : nitroReady ? (
-                  <span className="border-2 border-[#0b0914] bg-[#0b0914] px-2 py-0.5 text-[9px] text-[#fef08a]">
+                  <span className="border-2 border-[#0b0914] bg-[#0b0914] px-2 py-0.5 text-[11px] text-[#fef08a]">
                     SHIFT / ENT
                   </span>
                 ) : (

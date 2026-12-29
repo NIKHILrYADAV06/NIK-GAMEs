@@ -502,7 +502,7 @@ export function DriveGame(props: DriveGameProps) {
         bctx.fillStyle = def.colors.accent;
         bctx.fillRect(0, 30, 1024, 6);
         bctx.fillStyle = "#FEF08A";
-        bctx.font = '700 48px "Press Start 2P", "Silkscreen", monospace';
+        bctx.font = '800 52px system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif';
         bctx.textAlign = "center";
         bctx.fillText(def.name, 512, 104);
         const btex = new THREE.CanvasTexture(bc);
@@ -877,7 +877,7 @@ export function DriveGame(props: DriveGameProps) {
     if (!canvas || !container) return;
     let renderer: THREE.WebGLRenderer;
     try {
-      renderer = new THREE.WebGLRenderer({ canvas, antialias: false, powerPreference: "high-performance" });
+      renderer = new THREE.WebGLRenderer({ canvas, antialias: true, powerPreference: "high-performance" });
       renderer.outputColorSpace = THREE.SRGBColorSpace;
       renderer.toneMapping = THREE.ACESFilmicToneMapping;
       renderer.toneMappingExposure = 1.12;
@@ -905,9 +905,8 @@ export function DriveGame(props: DriveGameProps) {
       const rect = container.getBoundingClientRect();
       const w = Math.max(1, Math.floor(rect.width));
       const h = Math.max(1, Math.floor(rect.height));
-      const pixelScale = w < 480 ? 2 : w < 960 ? 2.6 : 3.2;
-      renderer.setPixelRatio(1);
-      renderer.setSize(Math.max(180, Math.round(w / pixelScale)), Math.max(110, Math.round(h / pixelScale)), false);
+      renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
+      renderer.setSize(w, h, false);
       const cam = cameraRef.current;
       if (cam) {
         cam.aspect = w / h;
@@ -1328,17 +1327,16 @@ export function DriveGame(props: DriveGameProps) {
 
   return (
     <div ref={containerRef} className="fixed inset-0 z-30 overflow-hidden bg-[#0b0914] text-[#f8f4e6] select-none">
-      <canvas ref={canvasRef} className="pixel-canvas absolute inset-0 block h-full w-full" />
-      <div aria-hidden className="crt-scanlines pointer-events-none absolute inset-0 z-[5]" />
+      <canvas ref={canvasRef} className="absolute inset-0 block h-full w-full" />
       {!webglOk && (
         <div className="absolute inset-0 z-50 flex items-center justify-center bg-[#0b0914]/92 px-6 text-center">
-          <p className="pixel-panel font-mono-race px-5 py-4 text-xs text-[#fef08a] uppercase">
-            WebGL unavailable — play Typing GP 2D pixel mode instead!
+          <p className="panel font-data px-5 py-4 text-xs text-[#fef08a] uppercase">
+            WebGL unavailable — play Typing GP instead!
           </p>
         </div>
       )}
 
-      {/* Pixel Nitro Border */}
+      {/* Nitro border glow */}
       {hud?.nitroActive && (
         <div className="pointer-events-none absolute inset-0 z-10 border-4 border-[#38bdf8]" />
       )}
@@ -1347,34 +1345,34 @@ export function DriveGame(props: DriveGameProps) {
       {inRace && hud && (
         <>
           <div className="pt-safe edge-safe-hud absolute top-0 left-0 z-20 p-3 sm:p-4">
-            <div className="pixel-panel-dim flex items-center gap-2 px-2.5 py-1.5">
+            <div className="panel-dim flex items-center gap-2 px-2.5 py-1.5">
               <Gauge className="h-5 w-5 text-[#fbbf24]" />
               <div>
                 <p className="font-display text-lg leading-none font-bold text-[#fef08a] sm:text-2xl">
                   {hud.speedKmh}
-                  <span className="font-mono-race ml-1 text-[9px] text-[#a89fc4]">KM/H</span>
+                  <span className="font-data ml-1 text-[11px] text-[#a89fc4]">KM/H</span>
                 </p>
-                <div className="pixel-well mt-1.5 h-2.5 w-32 overflow-hidden p-0.5 sm:w-40">
+                <div className="inset-panel mt-1.5 h-2.5 w-32 overflow-hidden p-0.5 sm:w-40">
                   <div
-                    className={cn("pixel-seg-bar h-full transition-[width] duration-100", hud.nitroActive ? "text-[#38bdf8]" : "text-[#fbbf24]")}
+                    className={cn("progress-fill h-full transition-[width] duration-100", hud.nitroActive ? "text-[#38bdf8]" : "text-[#fbbf24]")}
                     style={{ width: `${Math.min(100, hud.speedNorm * 100)}%` }}
                   />
                 </div>
               </div>
             </div>
             {hud.offroad && hud.speedKmh > 25 && (
-              <p className="font-mono-race animate-pixel-blink mt-1 inline-block border-2 border-[#ef4444] bg-[#2e0e14] px-2 py-0.5 text-[9px] font-bold text-[#fecaca] uppercase">
+              <p className="font-data animate-soft-blink mt-1 inline-block border-2 border-[#ef4444] bg-[#2e0e14] px-2 py-0.5 text-[11px] font-bold text-[#fecaca] uppercase">
                 OFF ROAD!
               </p>
             )}
           </div>
 
           <div className="pt-safe absolute top-0 left-1/2 z-20 -translate-x-1/2 pt-3 sm:pt-4">
-            <div className="pixel-panel-dim flex flex-col items-center px-3 py-1.5">
+            <div className="panel-dim flex flex-col items-center px-3 py-1.5">
               <p className="font-display text-sm leading-none font-bold text-[#fef08a] sm:text-lg">
                 P{hud.placement}<span className="text-[#a89fc4]">/{hud.totalRacers}</span>
               </p>
-              <p className="font-mono-race mt-1 text-[9px] font-bold text-[#f8f4e6] uppercase">
+              <p className="font-data mt-1 text-[11px] font-bold text-[#f8f4e6] uppercase">
                 L{hud.lap}/{trackDef.laps} * {fmtTime(hud.raceTime)}
               </p>
             </div>
@@ -1383,7 +1381,7 @@ export function DriveGame(props: DriveGameProps) {
           <div className="pt-safe edge-safe-hud absolute top-0 right-0 z-20 flex flex-col items-end gap-2 p-3 sm:p-4">
             <div className="flex items-center gap-1.5">
               {netStatus === "live" && (
-                <span className="font-mono-race flex items-center gap-1 border-2 border-[#34d399] bg-[#06291f] px-2 py-1 text-[9px] font-bold text-[#6ee7b7] uppercase">
+                <span className="font-data flex items-center gap-1 border-2 border-[#34d399] bg-[#06291f] px-2 py-1 text-[11px] font-bold text-[#6ee7b7] uppercase">
                   <Wifi className="h-3 w-3" /> {roomCode || "LIVE"}
                 </span>
               )}
@@ -1391,18 +1389,18 @@ export function DriveGame(props: DriveGameProps) {
                 type="button"
                 onClick={togglePause}
                 aria-label={screen === "paused" ? "Resume race" : "Pause race"}
-                className="tap-icon-sm pixel-btn flex h-9 w-9 cursor-pointer items-center justify-center"
+                className="tap-icon-sm btn flex h-9 w-9 cursor-pointer items-center justify-center"
               >
                 {screen === "paused" ? <Play className="h-4 w-4" /> : <Pause className="h-4 w-4" />}
               </button>
             </div>
             {/* Standings */}
-            <div className="pixel-panel-dim hidden w-44 p-1.5 sm:block">
+            <div className="panel-dim hidden w-44 p-1.5 sm:block">
               {hud.standings.slice(0, 6).map((sRow, i) => (
                 <div
                   key={sRow.id}
                   className={cn(
-                    "font-mono-race flex items-center gap-1.5 px-1.5 py-[3px] text-[9px]",
+                    "font-data flex items-center gap-1.5 px-1.5 py-[3px] text-[11px]",
                     sRow.isPlayer && "border border-[#fef08a] bg-[#2c244a] font-bold text-[#fef08a]"
                   )}
                 >
@@ -1414,7 +1412,7 @@ export function DriveGame(props: DriveGameProps) {
               ))}
             </div>
             {/* Mini-map */}
-            <div className="pixel-panel-dim hidden p-2 md:block">
+            <div className="panel-dim hidden p-2 md:block">
               <svg width="132" height="92" viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden>
                 <path d={minimapPath} fill="none" stroke="#a89fc4" strokeWidth="3.5" strokeLinejoin="miter" />
                 {hud.dots.map((d) => (
@@ -1436,8 +1434,8 @@ export function DriveGame(props: DriveGameProps) {
           {/* Landscape nudge */}
           {isPortrait && isTouchUi && !rotateDismissed && screen === "racing" && (
             <div className="absolute top-16 left-1/2 z-20 -translate-x-1/2 sm:top-20">
-              <div className="pixel-panel-dim flex items-center gap-1 border-[#38bdf8] py-1 pr-1 pl-2.5">
-                <button type="button" onClick={() => void tryLockLandscape()} className="font-mono-race flex cursor-pointer items-center gap-1.5 text-[9px] font-bold text-[#7dd3fc] uppercase">
+              <div className="panel-dim flex items-center gap-1 border-[#38bdf8] py-1 pr-1 pl-2.5">
+                <button type="button" onClick={() => void tryLockLandscape()} className="font-data flex cursor-pointer items-center gap-1.5 text-[11px] font-bold text-[#7dd3fc] uppercase">
                   <RotateCw className="h-3 w-3" /> ROTATE FOR 3D
                 </button>
                 <button type="button" onClick={() => setRotateDismissed(true)} aria-label="Dismiss rotation hint" className="flex h-6 w-6 cursor-pointer items-center justify-center text-[#a89fc4] hover:text-[#f8f4e6]">
@@ -1450,7 +1448,7 @@ export function DriveGame(props: DriveGameProps) {
           {/* Centre callout */}
           {hud.message && (
             <div key={hud.message + hud.raceTime} className="pointer-events-none absolute top-[26%] left-1/2 z-20 -translate-x-1/2">
-              <p className="pixel-logo animate-go-burst text-center text-2xl sm:text-4xl">
+              <p className="logo animate-go-burst text-center text-2xl sm:text-4xl">
                 {hud.message}
               </p>
             </div>
@@ -1459,19 +1457,19 @@ export function DriveGame(props: DriveGameProps) {
           {/* Nitro bar */}
           <div className={cn("pb-safe absolute bottom-0 left-1/2 z-20 w-full max-w-md -translate-x-1/2 px-4", isTouchUi ? "pb-40 sm:pb-44" : "pb-3")}>
             {hud.drafting && !hud.nitroActive && (
-              <p className="font-mono-race animate-pixel-blink mb-1 text-center text-[9px] font-bold text-[#34d399] uppercase">
+              <p className="font-data animate-soft-blink mb-1 text-center text-[11px] font-bold text-[#34d399] uppercase">
                 SLIPSTREAM * CHARGING NITRO
               </p>
             )}
-            <div className={cn("pixel-panel-dim flex items-center gap-2 px-2.5 py-1.5", hud.nitro >= 100 && "border-[#fef08a]")}>
-              <Zap className={cn("h-4 w-4 shrink-0", hud.nitroActive ? "fill-[#38bdf8] text-[#38bdf8]" : hud.nitro >= 100 ? "animate-pixel-blink text-[#fef08a]" : "text-[#a89fc4]")} />
-              <div className="pixel-well h-3 flex-1 overflow-hidden p-0.5">
+            <div className={cn("panel-dim flex items-center gap-2 px-2.5 py-1.5", hud.nitro >= 100 && "border-[#fef08a]")}>
+              <Zap className={cn("h-4 w-4 shrink-0", hud.nitroActive ? "fill-[#38bdf8] text-[#38bdf8]" : hud.nitro >= 100 ? "animate-soft-blink text-[#fef08a]" : "text-[#a89fc4]")} />
+              <div className="inset-panel h-3 flex-1 overflow-hidden p-0.5">
                 <div
-                  className={cn("pixel-seg-bar h-full", hud.nitroActive ? "text-[#38bdf8]" : hud.nitro >= 100 ? "text-[#fbbf24]" : "text-[#38bdf8]")}
+                  className={cn("progress-fill h-full", hud.nitroActive ? "text-[#38bdf8]" : hud.nitro >= 100 ? "text-[#fbbf24]" : "text-[#38bdf8]")}
                   style={{ width: `${hud.nitro}%` }}
                 />
               </div>
-              <span className="font-mono-race hidden text-[9px] font-bold text-[#f8f4e6] uppercase sm:block">
+              <span className="font-data hidden text-[11px] font-bold text-[#f8f4e6] uppercase sm:block">
                 {hud.nitroActive ? "NITRO!" : hud.nitro >= 100 ? "SPACE/SHIFT" : "NITRO"}
               </span>
             </div>
@@ -1482,7 +1480,7 @@ export function DriveGame(props: DriveGameProps) {
       {/* Countdown lights */}
       {screen === "racing" && countdownStep > 0 && (
         <div className="absolute top-[18%] left-1/2 z-30 -translate-x-1/2">
-          <div className="pixel-panel flex items-center gap-3 px-5 py-3">
+          <div className="panel flex items-center gap-3 px-5 py-3">
             {[3, 2, 1].map((n) => (
               <span
                 key={n}
@@ -1493,7 +1491,7 @@ export function DriveGame(props: DriveGameProps) {
               />
             ))}
           </div>
-          <p className="pixel-logo-sub font-mono-race mt-3 text-center text-xs font-bold text-[#fef08a] uppercase">
+          <p className="logo-sub font-data mt-3 text-center text-xs font-bold text-[#fef08a] uppercase">
             GET READY!
           </p>
         </div>
@@ -1503,10 +1501,10 @@ export function DriveGame(props: DriveGameProps) {
       {isTouchUi && screen === "racing" && (
         <>
           <div className="pb-safe edge-safe-hud absolute bottom-0 left-0 z-20 flex gap-2.5 p-4" style={{ paddingBottom: "max(1rem, env(safe-area-inset-bottom))" }}>
-            <button type="button" {...bindTouch("left")} aria-label="Steer left" className="pixel-btn flex h-20 w-20 touch-none items-center justify-center bg-[#141122]/90">
+            <button type="button" {...bindTouch("left")} aria-label="Steer left" className="btn flex h-20 w-20 touch-none items-center justify-center bg-[#141122]/90">
               <ChevronLeft className="h-9 w-9" />
             </button>
-            <button type="button" {...bindTouch("right")} aria-label="Steer right" className="pixel-btn flex h-20 w-20 touch-none items-center justify-center bg-[#141122]/90">
+            <button type="button" {...bindTouch("right")} aria-label="Steer right" className="btn flex h-20 w-20 touch-none items-center justify-center bg-[#141122]/90">
               <ChevronRight className="h-9 w-9" />
             </button>
           </div>
@@ -1517,18 +1515,18 @@ export function DriveGame(props: DriveGameProps) {
               aria-label="Nitro boost"
               className={cn(
                 "flex h-16 w-16 touch-none flex-col items-center justify-center",
-                hud && hud.nitro > 2 ? "pixel-btn-cyan" : "pixel-btn opacity-60"
+                hud && hud.nitro > 2 ? "btn-cyan" : "btn opacity-60"
               )}
             >
               <Zap className="h-5 w-5" />
-              <span className="font-mono-race text-[8px] font-bold">NTR</span>
+              <span className="font-data text-[10px] font-bold">NTR</span>
             </button>
-            <button type="button" {...bindTouch("brake")} aria-label="Brake" className="pixel-btn flex h-16 w-16 touch-none flex-col items-center justify-center border-[#ef4444] bg-[#2e0e14]/95 text-[#fecaca]">
-              <span className="font-mono-race text-[10px] font-bold">BRK</span>
+            <button type="button" {...bindTouch("brake")} aria-label="Brake" className="btn flex h-16 w-16 touch-none flex-col items-center justify-center border-[#ef4444] bg-[#2e0e14]/95 text-[#fecaca]">
+              <span className="font-data text-[12px] font-bold">BRK</span>
             </button>
             {!autoThrottle && (
-              <button type="button" {...bindTouch("gas")} aria-label="Accelerate" className="pixel-btn flex h-20 w-20 touch-none flex-col items-center justify-center border-[#34d399] bg-[#06291f]/95 text-[#6ee7b7]">
-                <span className="font-mono-race text-[10px] font-bold">GAS</span>
+              <button type="button" {...bindTouch("gas")} aria-label="Accelerate" className="btn flex h-20 w-20 touch-none flex-col items-center justify-center border-[#34d399] bg-[#06291f]/95 text-[#6ee7b7]">
+                <span className="font-data text-[12px] font-bold">GAS</span>
               </button>
             )}
           </div>
@@ -1542,17 +1540,17 @@ export function DriveGame(props: DriveGameProps) {
           <div className="pointer-events-none absolute inset-x-0 bottom-0 h-60 bg-gradient-to-t from-[#0b0914]/94 via-[#0b0914]/70 to-transparent" />
 
           <div className="pt-safe edge-safe-hud relative flex items-center justify-between gap-2 p-3 sm:p-4">
-            <button type="button" onClick={onExit} className="tap-pill pixel-btn font-mono-race flex cursor-pointer items-center gap-1 px-3 py-2 text-[9.5px] font-bold uppercase">
+            <button type="button" onClick={onExit} className="tap-pill btn font-data flex cursor-pointer items-center gap-1 px-3 py-2 text-[11px] font-bold uppercase">
               <ChevronLeft className="h-4 w-4" /> TYPING GP
             </button>
             <div className="flex items-center gap-1.5">
-              <span className="font-mono-race flex items-center gap-1.5 border-2 border-[#fbbf24] bg-[#2a1f0b] px-2.5 py-1 text-[10px] font-bold text-[#fef08a]">
+              <span className="font-data flex items-center gap-1.5 border-2 border-[#fbbf24] bg-[#2a1f0b] px-2.5 py-1 text-[12px] font-bold text-[#fef08a]">
                 <Coins className="h-3.5 w-3.5 text-[#fbbf24]" /> {coins.toLocaleString()}
               </span>
-              <button type="button" onClick={onOpenRecords} aria-label="Track records" className="tap-icon-sm pixel-btn flex h-9 w-9 cursor-pointer items-center justify-center">
+              <button type="button" onClick={onOpenRecords} aria-label="Track records" className="tap-icon-sm btn flex h-9 w-9 cursor-pointer items-center justify-center">
                 <Trophy className="h-4 w-4 text-[#fbbf24]" />
               </button>
-              <button type="button" onClick={onToggleMute} aria-label={muted ? "Unmute" : "Mute"} className="tap-icon-sm pixel-btn flex h-9 w-9 cursor-pointer items-center justify-center">
+              <button type="button" onClick={onToggleMute} aria-label={muted ? "Unmute" : "Mute"} className="tap-icon-sm btn flex h-9 w-9 cursor-pointer items-center justify-center">
                 {muted ? <VolumeX className="h-4 w-4 opacity-60" /> : <Volume2 className="h-4 w-4" />}
               </button>
             </div>
@@ -1560,9 +1558,9 @@ export function DriveGame(props: DriveGameProps) {
 
           <div className="pb-safe edge-safe-hud relative px-3 sm:px-4" style={{ paddingBottom: "max(0.75rem, env(safe-area-inset-bottom))" }}>
             <div className="mx-auto w-full max-w-3xl">
-              <div className="pixel-panel-dim mx-auto w-fit px-4 py-2 text-center">
-                <p className="font-mono-race text-[8.5px] font-bold tracking-[0.2em] text-[#a89fc4] uppercase">3D CHASE * ARCADE GP</p>
-                <h2 className="pixel-logo mt-1 text-xl sm:text-2xl">
+              <div className="panel-dim mx-auto w-fit px-4 py-2 text-center">
+                <p className="font-data text-[10px] font-bold tracking-[0.2em] text-[#a89fc4] uppercase">3D CHASE · GRAND PRIX</p>
+                <h2 className="logo mt-1 text-xl sm:text-2xl">
                   DRIVE GP
                 </h2>
               </div>
@@ -1571,7 +1569,7 @@ export function DriveGame(props: DriveGameProps) {
                   <button
                     type="button"
                     onClick={() => void tryLockLandscape()}
-                    className="pixel-btn font-mono-race flex cursor-pointer items-center gap-1.5 border-[#38bdf8] px-3 py-1.5 text-[9.5px] font-bold text-[#7dd3fc] uppercase"
+                    className="btn font-data flex cursor-pointer items-center gap-1.5 border-[#38bdf8] px-3 py-1.5 text-[11px] font-bold text-[#7dd3fc] uppercase"
                   >
                     <RotateCw className="h-3.5 w-3.5" /> ROTATE FOR LANDSCAPE 3D
                   </button>
@@ -1596,10 +1594,10 @@ export function DriveGame(props: DriveGameProps) {
                     >
                       <span className="flex items-center gap-1.5">
                         <Flag className="h-3.5 w-3.5 shrink-0" style={{ color: t.colors.accent }} />
-                        <span className="font-mono-race whitespace-nowrap text-[11px] font-bold text-[#fef08a]">{t.name}</span>
+                        <span className="font-data whitespace-nowrap text-[11px] font-bold text-[#fef08a]">{t.name}</span>
                       </span>
-                      <span className="font-mono-race mt-0.5 block text-[9px] leading-snug text-[#a89fc4]">{t.tagline}</span>
-                      <span className="font-mono-race mt-1.5 block whitespace-nowrap text-[8.5px] text-[#f8f4e6] uppercase">
+                      <span className="font-data mt-0.5 block text-[11px] leading-snug text-[#a89fc4]">{t.tagline}</span>
+                      <span className="font-data mt-1.5 block whitespace-nowrap text-[10px] text-[#f8f4e6] uppercase">
                         {t.laps}L * {lenKm.toFixed(1)}KM * x{t.rewardMult.toFixed(1)}
                       </span>
                     </button>
@@ -1628,34 +1626,34 @@ export function DriveGame(props: DriveGameProps) {
                       <span className="block h-8">
                         <CarPreview livery={car.id === carId ? livery : car.livery} idSuffix={`drive-${car.id}`} />
                       </span>
-                      <span className="font-mono-race block truncate text-center text-[8.5px] font-bold uppercase">{car.name}</span>
+                      <span className="font-data block truncate text-center text-[10px] font-bold uppercase">{car.name}</span>
                       {!owned && (
-                        <span className="font-mono-race mt-0.5 flex items-center justify-center gap-1 text-[7.5px] text-[#fbbf24]">
+                        <span className="font-data mt-0.5 flex items-center justify-center gap-1 text-[9px] text-[#fbbf24]">
                           <Coins className="h-2.5 w-2.5" /> {meta.price.toLocaleString()}
                         </span>
                       )}
                     </button>
                   );
                 })}
-                <button type="button" onClick={onOpenGarage} className="pixel-btn flex min-w-[86px] shrink-0 cursor-pointer flex-col items-center justify-center gap-1 p-2">
+                <button type="button" onClick={onOpenGarage} className="btn flex min-w-[86px] shrink-0 cursor-pointer flex-col items-center justify-center gap-1 p-2">
                   <Wrench className="h-4 w-4 text-[#fbbf24]" />
-                  <span className="font-mono-race whitespace-nowrap text-[8px] font-bold">GARAGE</span>
+                  <span className="font-data whitespace-nowrap text-[10px] font-bold">GARAGE</span>
                 </button>
               </div>
 
               {/* Room + race controls */}
               <div className="mt-3 flex flex-col gap-2 sm:flex-row sm:items-stretch">
-                <div className="pixel-panel-dim flex flex-1 items-center gap-1.5 p-1.5">
+                <div className="panel-dim flex flex-1 items-center gap-1.5 p-1.5">
                   <Users className="ml-1.5 h-4 w-4 shrink-0 text-[#a89fc4]" />
                   {netStatus === "live" ? (
                     <>
                       <div className="min-w-0 flex-1 px-1">
-                        <p className="font-mono-race truncate text-[10px] font-bold text-[#34d399]">
+                        <p className="font-data truncate text-[12px] font-bold text-[#34d399]">
                           RM {roomCode} * {peerNames.length + 1}/6
                         </p>
-                        <p className="font-mono-race truncate text-[8.5px] text-[#a89fc4]">{peerNames.length ? peerNames.join(" * ") : "Waiting..."}</p>
+                        <p className="font-data truncate text-[10px] text-[#a89fc4]">{peerNames.length ? peerNames.join(" * ") : "Waiting..."}</p>
                       </div>
-                      <button type="button" onClick={leaveNet} className="pixel-btn font-mono-race cursor-pointer px-2.5 py-1.5 text-[9px] font-bold text-[#fecaca]">
+                      <button type="button" onClick={leaveNet} className="btn font-data cursor-pointer px-2.5 py-1.5 text-[11px] font-bold text-[#fecaca]">
                         LEAVE
                       </button>
                     </>
@@ -1665,7 +1663,7 @@ export function DriveGame(props: DriveGameProps) {
                         type="button"
                         onClick={() => setupNet(randomDriveRoomCode(), true)}
                         disabled={netStatus === "connecting"}
-                        className="pixel-btn-gold font-mono-race cursor-pointer px-2.5 py-2 text-[9px] font-bold uppercase disabled:opacity-50"
+                        className="btn-gold font-data cursor-pointer px-2.5 py-2 text-[11px] font-bold uppercase disabled:opacity-50"
                       >
                         {netStatus === "connecting" ? "LINK..." : "HOST"}
                       </button>
@@ -1680,7 +1678,7 @@ export function DriveGame(props: DriveGameProps) {
                         type="button"
                         onClick={() => joinCode.length >= 4 && setupNet(joinCode, false)}
                         disabled={joinCode.length < 4 || netStatus === "connecting"}
-                        className="pixel-btn font-mono-race cursor-pointer px-2.5 py-2 text-[9px] font-bold uppercase disabled:opacity-40"
+                        className="btn font-data cursor-pointer px-2.5 py-2 text-[11px] font-bold uppercase disabled:opacity-40"
                       >
                         JOIN
                       </button>
@@ -1691,27 +1689,27 @@ export function DriveGame(props: DriveGameProps) {
                   type="button"
                   onClick={startRacePressed}
                   disabled={netStatus === "live" && !isHost}
-                  className="pixel-btn-gold font-display flex cursor-pointer items-center justify-center gap-2 px-6 py-3.5 text-xs font-bold uppercase disabled:opacity-60 sm:min-w-[200px]"
+                  className="btn-gold font-display flex cursor-pointer items-center justify-center gap-2 px-6 py-3.5 text-xs font-bold uppercase disabled:opacity-60 sm:min-w-[200px]"
                 >
                   <Play className="h-4 w-4 fill-current" />
                   <span>{netStatus === "live" && !isHost ? "WAIT HOST" : "RACE!"}</span>
                 </button>
               </div>
               {netMessage && (
-                <p className={cn("font-mono-race mt-1.5 text-center text-[9px] uppercase", netStatus === "error" ? "text-[#fecaca]" : "text-[#a89fc4]")}>
+                <p className={cn("font-data mt-1.5 text-center text-[11px] uppercase", netStatus === "error" ? "text-[#fecaca]" : "text-[#a89fc4]")}>
                   {netMessage}
                 </p>
               )}
-              <div className="mt-2 flex flex-wrap items-center justify-center gap-1.5 text-[9px] font-bold uppercase">
+              <div className="mt-2 flex flex-wrap items-center justify-center gap-1.5 text-[11px] font-bold uppercase">
                 <button
                   type="button"
                   onClick={() => setAutoThrottle((v) => !v)}
                   aria-pressed={autoThrottle}
-                  className={cn("pixel-btn font-mono-race cursor-pointer px-2.5 py-1", autoThrottle ? "border-[#34d399] text-[#6ee7b7]" : "text-[#a89fc4]")}
+                  className={cn("btn font-data cursor-pointer px-2.5 py-1", autoThrottle ? "border-[#34d399] text-[#6ee7b7]" : "text-[#a89fc4]")}
                 >
                   AUTO-GAS {autoThrottle ? "ON" : "OFF"}
                 </button>
-                <span className="font-mono-race px-1 text-[#a89fc4]">
+                <span className="font-data px-1 text-[#a89fc4]">
                   {isTouchUi ? "Pads to steer * Nitro to boost" : "A/D steer * W gas * S brake * Space nitro * Esc pause"}
                 </span>
               </div>
@@ -1723,12 +1721,12 @@ export function DriveGame(props: DriveGameProps) {
       {/* ---------- Pause ---------- */}
       {screen === "paused" && (
         <div className="absolute inset-0 z-40 flex items-center justify-center bg-[#0b0914]/82 px-4">
-          <div className="pixel-panel animate-modal-rise w-full max-w-xs overflow-hidden">
-            <div className="checkered-strip h-3 w-full border-b-2 border-[#f8f4e6]" />
+          <div className="panel animate-modal-rise w-full max-w-xs overflow-hidden">
+            <div className="checkered-flag h-3 w-full border-b-2 border-[#f8f4e6]" />
             <div className="p-5">
-              <h3 className="pixel-logo text-center text-lg uppercase">PAUSED</h3>
+              <h3 className="logo text-center text-lg uppercase">PAUSED</h3>
               <div className="mt-4 flex flex-col gap-2">
-                <button type="button" onClick={togglePause} className="pixel-btn-gold font-display flex cursor-pointer items-center justify-center gap-2 py-3 text-[11px] font-bold uppercase">
+                <button type="button" onClick={togglePause} className="btn-gold font-display flex cursor-pointer items-center justify-center gap-2 py-3 text-[11px] font-bold uppercase">
                   <Play className="h-4 w-4 fill-current" /> RESUME
                 </button>
                 <button
@@ -1746,26 +1744,26 @@ export function DriveGame(props: DriveGameProps) {
                     }
                   }}
                   disabled={netStatus === "live" && !isHost}
-                  className="pixel-btn font-mono-race flex cursor-pointer items-center justify-center gap-2 py-2.5 text-[10px] font-bold uppercase disabled:opacity-40"
+                  className="btn font-data flex cursor-pointer items-center justify-center gap-2 py-2.5 text-[12px] font-bold uppercase disabled:opacity-40"
                 >
                   <RotateCcw className="h-4 w-4" /> RESTART
                 </button>
-                <button type="button" onClick={() => setAutoThrottle((v) => !v)} className="pixel-btn font-mono-race flex cursor-pointer items-center justify-between px-4 py-2.5 text-[10px] font-bold uppercase">
+                <button type="button" onClick={() => setAutoThrottle((v) => !v)} className="btn font-data flex cursor-pointer items-center justify-between px-4 py-2.5 text-[12px] font-bold uppercase">
                   <span>AUTO-GAS</span>
                   <span className={autoThrottle ? "text-[#34d399]" : "text-[#a89fc4]"}>{autoThrottle ? "ON" : "OFF"}</span>
                 </button>
                 <div className="flex gap-2">
-                  <button type="button" onClick={onToggleMute} className="pixel-btn font-mono-race flex flex-1 cursor-pointer items-center justify-center gap-1.5 py-2.5 text-[10px] font-bold uppercase">
+                  <button type="button" onClick={onToggleMute} className="btn font-data flex flex-1 cursor-pointer items-center justify-center gap-1.5 py-2.5 text-[12px] font-bold uppercase">
                     {muted ? <VolumeX className="h-4 w-4" /> : <Volume2 className="h-4 w-4 text-[#fbbf24]" />} SFX
                   </button>
-                  <button type="button" onClick={onOpenGarage} className="pixel-btn font-mono-race flex flex-1 cursor-pointer items-center justify-center gap-1.5 py-2.5 text-[10px] font-bold uppercase">
+                  <button type="button" onClick={onOpenGarage} className="btn font-data flex flex-1 cursor-pointer items-center justify-center gap-1.5 py-2.5 text-[12px] font-bold uppercase">
                     <Wrench className="h-4 w-4 text-[#fbbf24]" /> GARAGE
                   </button>
                 </div>
-                <button type="button" onClick={quitToLobby} className="pixel-btn font-mono-race flex cursor-pointer items-center justify-center gap-2 py-2.5 text-[10px] font-bold text-[#a89fc4] uppercase">
+                <button type="button" onClick={quitToLobby} className="btn font-data flex cursor-pointer items-center justify-center gap-2 py-2.5 text-[12px] font-bold text-[#a89fc4] uppercase">
                   <Home className="h-4 w-4" /> LOBBY
                 </button>
-                <button type="button" onClick={() => { pausedRef.current = false; onExit(); }} className="font-mono-race flex cursor-pointer items-center justify-center gap-2 py-2 text-[9.5px] font-bold text-[#6c6487] uppercase hover:text-[#f8f4e6]">
+                <button type="button" onClick={() => { pausedRef.current = false; onExit(); }} className="font-data flex cursor-pointer items-center justify-center gap-2 py-2 text-[11px] font-bold text-[#6c6487] uppercase hover:text-[#f8f4e6]">
                   <X className="h-4 w-4" /> EXIT DRIVE GP
                 </button>
               </div>
@@ -1777,40 +1775,40 @@ export function DriveGame(props: DriveGameProps) {
       {/* ---------- Results ---------- */}
       {screen === "results" && result && hud && (
         <div className="absolute inset-0 z-40 flex items-center justify-center bg-[#0b0914]/84 px-3 py-4">
-          <div className="pixel-panel animate-modal-rise flex max-h-[92dvh] w-full max-w-md flex-col overflow-hidden">
-            <div className="checkered-strip h-3 w-full shrink-0 border-b-2 border-[#f8f4e6]" />
+          <div className="panel animate-modal-rise flex max-h-[92dvh] w-full max-w-md flex-col overflow-hidden">
+            <div className="checkered-flag h-3 w-full shrink-0 border-b-2 border-[#f8f4e6]" />
             <div className="overflow-y-auto px-4 py-4 sm:px-6 sm:py-5">
               <div className="flex flex-col items-center text-center">
-                <span className="font-mono-race flex items-center gap-1.5 border-2 border-[#3a3258] bg-[#1d1831] px-2 py-0.5 text-[9px] font-bold text-[#a89fc4] uppercase">
+                <span className="font-data flex items-center gap-1.5 border-2 border-[#3a3258] bg-[#1d1831] px-2 py-0.5 text-[11px] font-bold text-[#a89fc4] uppercase">
                   <Flag className="h-3 w-3 text-[#fbbf24]" /> {trackDef.name} * {trackDef.laps}L
                 </span>
                 <div className="mt-2.5 flex items-center gap-2">
                   {result.placement === 1 && <Crown className="h-6 w-6 text-[#fbbf24]" />}
-                  <h3 className="pixel-logo text-xl sm:text-2xl">
+                  <h3 className="logo text-xl sm:text-2xl">
                     {result.placement === 1 ? "VICTORY!" : `P${result.placement} FINISH`}
                   </h3>
                 </div>
-                <p className="font-mono-race mt-2 text-[10px] text-[#a89fc4]">
+                <p className="font-data mt-2 text-[12px] text-[#a89fc4]">
                   TIME {fmtTime(result.timeSeconds)} * PASS {result.overtakes} * MISS {result.nearMisses}
                 </p>
                 <div className="mt-2 flex flex-wrap items-center justify-center gap-1.5">
                   {result.isBest && (
-                    <span className="font-mono-race animate-pixel-blink flex items-center gap-1 border-2 border-[#fef08a] bg-[#fbbf24] px-2 py-0.5 text-[9px] font-bold text-[#0b0914] uppercase">
+                    <span className="font-data animate-soft-blink flex items-center gap-1 border-2 border-[#fef08a] bg-[#fbbf24] px-2 py-0.5 text-[11px] font-bold text-[#0b0914] uppercase">
                       <Timer className="h-3 w-3" /> RECORD!
                     </span>
                   )}
-                  <span className="font-mono-race flex items-center gap-1 border-2 border-[#fbbf24] bg-[#2a1f0b] px-2 py-0.5 text-[9px] font-bold text-[#fef08a] uppercase">
+                  <span className="font-data flex items-center gap-1 border-2 border-[#fbbf24] bg-[#2a1f0b] px-2 py-0.5 text-[11px] font-bold text-[#fef08a] uppercase">
                     <Coins className="h-3 w-3 text-[#fbbf24]" /> +{result.coinsEarned.toLocaleString()}
                   </span>
                 </div>
               </div>
 
-              <div className="pixel-well mt-4 p-2">
+              <div className="inset-panel mt-4 p-2">
                 {hud.standings.map((row, i) => (
                   <div
                     key={row.id}
                     className={cn(
-                      "font-mono-race flex items-center gap-2 border-2 px-2.5 py-1.5 text-[10px]",
+                      "font-data flex items-center gap-2 border-2 px-2.5 py-1.5 text-[12px]",
                       row.isPlayer ? "border-[#fef08a] bg-[#fbbf24] font-bold text-[#0b0914]" : "border-transparent text-[#f8f4e6]"
                     )}
                   >
@@ -1823,7 +1821,7 @@ export function DriveGame(props: DriveGameProps) {
                 ))}
               </div>
 
-              <div className="pixel-well font-mono-race mt-3 space-y-1 px-3 py-2.5 text-[9px] text-[#a89fc4] uppercase">
+              <div className="inset-panel font-data mt-3 space-y-1 px-3 py-2.5 text-[11px] text-[#a89fc4] uppercase">
                 <div className="flex justify-between"><span>PLACEMENT</span><span className="text-[#f8f4e6]">{result.breakdown.base.toLocaleString()}</span></div>
                 <div className="flex justify-between"><span>TRACK x{trackDef.rewardMult.toFixed(1)}</span><span className="text-[#f8f4e6]">+{result.breakdown.trackBonus.toLocaleString()}</span></div>
                 <div className="flex justify-between"><span>PASSES x{result.overtakes}</span><span className="text-[#f8f4e6]">+{result.breakdown.overtakeBonus.toLocaleString()}</span></div>
@@ -1844,15 +1842,15 @@ export function DriveGame(props: DriveGameProps) {
                     }
                   }}
                   disabled={netStatus === "live" && !isHost}
-                  className="pixel-btn-gold font-display flex flex-1 cursor-pointer items-center justify-center gap-2 py-3 text-[11px] font-bold uppercase disabled:opacity-50"
+                  className="btn-gold font-display flex flex-1 cursor-pointer items-center justify-center gap-2 py-3 text-[11px] font-bold uppercase disabled:opacity-50"
                 >
                   <RotateCcw className="h-4 w-4" /> {netStatus === "live" && !isHost ? "WAIT HOST" : "RACE AGAIN"}
                 </button>
-                <button type="button" onClick={quitToLobby} className="pixel-btn cursor-pointer px-4 py-3">
+                <button type="button" onClick={quitToLobby} className="btn cursor-pointer px-4 py-3">
                   <Home className="h-4 w-4" />
                 </button>
               </div>
-              <button type="button" onClick={onOpenGarage} className="pixel-btn font-mono-race mt-2 flex w-full cursor-pointer items-center justify-center gap-2 py-2.5 text-[10px] font-bold text-[#fef08a] uppercase">
+              <button type="button" onClick={onOpenGarage} className="btn font-data mt-2 flex w-full cursor-pointer items-center justify-center gap-2 py-2.5 text-[12px] font-bold text-[#fef08a] uppercase">
                 <Wrench className="h-3.5 w-3.5" /> OPEN PIT GARAGE
               </button>
             </div>

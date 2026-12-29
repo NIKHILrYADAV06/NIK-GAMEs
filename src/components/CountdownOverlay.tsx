@@ -12,8 +12,8 @@ export function CountdownOverlay({ phase, step, goBannerActive }: CountdownOverl
 
   return (
     <div className="pointer-events-none absolute inset-x-0 top-[52%] z-20 flex -translate-y-1/2 flex-col items-center justify-center gap-2.5 sm:top-[56%] sm:gap-3">
-      <div className="pixel-panel flex flex-col items-center gap-2 px-4 py-2.5 sm:px-5 sm:py-3">
-        <span className="font-mono-race text-[8px] font-bold tracking-[0.2em] text-[#a89fc4] uppercase sm:text-[9px]">
+      <div className="panel flex flex-col items-center gap-2 px-4 py-2.5 sm:px-5 sm:py-3">
+        <span className="font-data text-[10px] font-bold tracking-[0.2em] text-[#a89fc4] uppercase sm:text-[11px]">
           {isGo ? "LIGHTS OUT!" : "START GANTRY"}
         </span>
         <div className="flex items-center gap-3 sm:gap-4">
@@ -40,7 +40,7 @@ export function CountdownOverlay({ phase, step, goBannerActive }: CountdownOverl
       {isGo ? (
         <div
           key="go-call"
-          className="pixel-logo animate-go-burst text-3xl leading-none text-[#34d399] sm:text-5xl"
+          className="logo animate-go-burst text-3xl leading-none text-[#34d399] sm:text-5xl"
           style={{
             color: "#6ee7b7",
             textShadow: "0 3px 0 #059669, 4px 6px 0 #040308",
@@ -51,7 +51,7 @@ export function CountdownOverlay({ phase, step, goBannerActive }: CountdownOverl
       ) : (
         <div
           key={`step-${step}`}
-          className="pixel-logo animate-light-pop text-4xl leading-none sm:text-6xl"
+          className="logo animate-light-pop text-4xl leading-none sm:text-6xl"
         >
           {step}
         </div>

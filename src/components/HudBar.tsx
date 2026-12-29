@@ -60,15 +60,15 @@ export function HudBar({
         {/* Left: Rank (GP) or Timer (Blitz) */}
         <div className="pointer-events-auto flex min-w-0 shrink items-center gap-1.5 overflow-hidden">
           {hud.mode === "gp" ? (
-            <div className="pixel-panel-dim flex items-center gap-1.5 px-1.5 py-1 sm:px-2">
+            <div className="panel-dim flex items-center gap-1.5 px-1.5 py-1 sm:px-2">
               <span
-                className={`font-display border-2 px-1.5 py-0.5 text-[10px] font-bold leading-none sm:px-2 sm:text-xs ${
+                className={`font-display border-2 px-1.5 py-0.5 text-[12px] font-bold leading-none sm:px-2 sm:text-xs ${
                   RANK_STYLE[hud.placement] ?? RANK_STYLE[4]
                 }`}
               >
                 {ORDINALS[hud.placement - 1] ?? `${hud.placement}TH`}
               </span>
-              <span className="font-mono-race hidden text-[10px] font-bold text-[#f8f4e6] sm:inline">
+              <span className="font-data hidden text-[12px] font-bold text-[#f8f4e6] sm:inline">
                 {hud.distanceMeters}/{hud.targetDistance}M
               </span>
             </div>
@@ -76,11 +76,11 @@ export function HudBar({
             <div
               className={`flex items-center gap-1.5 border-2 px-2 py-1 shadow-[3px_3px_0_#040308] sm:px-2.5 ${
                 lowTime
-                  ? "animate-pixel-blink border-[#fef08a] bg-[#ef4444] text-[#fef9c3]"
+                  ? "animate-soft-blink border-[#fef08a] bg-[#ef4444] text-[#fef9c3]"
                   : "border-[#f8f4e6] bg-[#141122] text-[#f8f4e6]"
               }`}
             >
-              <span className={`font-mono-race text-[9px] font-bold ${lowTime ? "text-[#fef08a]" : "text-[#a89fc4]"}`}>
+              <span className={`font-data text-[11px] font-bold ${lowTime ? "text-[#fef08a]" : "text-[#a89fc4]"}`}>
                 TIME
               </span>
               <span className="font-display text-xs font-bold sm:text-sm">
@@ -90,13 +90,13 @@ export function HudBar({
           )}
         </div>
 
-        {/* Center: Arcade Telemetry Strip */}
-        <div className="pixel-panel-dim pointer-events-none flex min-w-0 shrink items-center divide-x-2 divide-[#3a3258] overflow-hidden px-1 py-1 sm:px-1.5">
+        {/* Center: telemetry strip */}
+        <div className="panel-dim pointer-events-none flex min-w-0 shrink items-center divide-x-2 divide-[#3a3258] overflow-hidden px-1 py-1 sm:px-1.5">
           <div className="flex items-baseline gap-1 px-1.5 sm:px-2.5">
             <span className="font-display text-[11px] font-bold text-[#fef08a] sm:text-xs">
               {hud.score.toLocaleString()}
             </span>
-            <span className="hide-compact font-mono-race text-[8px] font-bold text-[#a89fc4]">
+            <span className="hide-compact font-data text-[10px] font-bold text-[#a89fc4]">
               PTS
             </span>
           </div>
@@ -105,7 +105,7 @@ export function HudBar({
             <span className="font-display text-[11px] font-bold text-[#38bdf8] sm:text-xs">
               {hud.wpm}
             </span>
-            <span className="font-mono-race text-[8px] font-bold text-[#a89fc4]">
+            <span className="font-data text-[10px] font-bold text-[#a89fc4]">
               WPM
             </span>
           </div>
@@ -114,19 +114,19 @@ export function HudBar({
             <span className="font-display text-xs font-bold text-[#34d399]">
               {hud.accuracy}%
             </span>
-            <span className="font-mono-race text-[8px] font-bold text-[#a89fc4]">ACC</span>
+            <span className="font-data text-[10px] font-bold text-[#a89fc4]">ACC</span>
           </div>
 
           {hud.ghostDeltaMeters !== null && (
             <div className="hidden items-baseline gap-1 px-2 md:flex">
               <span
-                className={`font-mono-race text-[10px] font-bold ${
+                className={`font-data text-[12px] font-bold ${
                   hud.ghostDeltaMeters >= 0 ? "text-[#34d399]" : "text-[#ef4444]"
                 }`}
               >
                 {hud.ghostDeltaMeters >= 0 ? `+${hud.ghostDeltaMeters}M` : `${hud.ghostDeltaMeters}M`}
               </span>
-              <span className="font-mono-race text-[8px] text-[#6c6487]">PB</span>
+              <span className="font-data text-[10px] text-[#6c6487]">PB</span>
             </div>
           )}
         </div>
@@ -139,7 +139,7 @@ export function HudBar({
               onClick={onToggleKeyboard}
               aria-label={showTouchKeyboard ? "Hide touch keyboard" : "Show touch keyboard"}
               title="Toggle on-screen keyboard"
-              className={`tap-icon-sm pixel-btn flex h-8 w-8 cursor-pointer items-center justify-center sm:h-9 sm:w-9 ${
+              className={`tap-icon-sm btn flex h-8 w-8 cursor-pointer items-center justify-center sm:h-9 sm:w-9 ${
                 showTouchKeyboard
                   ? "border-[#fef08a] bg-[#2a2248] text-[#fef08a]"
                   : "text-[#a89fc4]"
@@ -154,18 +154,18 @@ export function HudBar({
             onClick={onPause}
             aria-label="Pause race"
             title="Pause (Esc)"
-            className="tap-icon-sm pixel-btn flex h-8 w-8 cursor-pointer items-center justify-center text-[#f8f4e6] sm:h-9 sm:w-9"
+            className="tap-icon-sm btn flex h-8 w-8 cursor-pointer items-center justify-center text-[#f8f4e6] sm:h-9 sm:w-9"
           >
             <Pause className="h-3.5 w-3.5 sm:h-4 sm:w-4" />
           </button>
         </div>
       </div>
 
-      {/* Pixel Course Progress Bar (GP) or Time Drain Bar (Blitz) */}
+      {/* Course progress bar (GP) or time drain bar (Blitz) */}
       <div className="mx-auto w-full max-w-xs sm:max-w-md lg:max-w-lg">
         {hud.mode === "gp" ? (
-          <div className="pixel-panel-dim flex items-center gap-2 px-2 py-1">
-            <span className="font-mono-race hide-compact text-[8px] font-bold text-[#a89fc4]">
+          <div className="panel-dim flex items-center gap-2 px-2 py-1">
+            <span className="font-data hide-compact text-[10px] font-bold text-[#a89fc4]">
               ST
             </span>
             <div
@@ -175,10 +175,10 @@ export function HudBar({
               aria-valuemax={hud.targetDistance}
               aria-valuenow={hud.distanceMeters}
               aria-valuetext={`${hud.distanceMeters} of ${hud.targetDistance} metres, place ${hud.placement} of ${hud.standings.length}`}
-              className="pixel-well relative h-2.5 flex-1 sm:h-3"
+              className="inset-panel relative h-2.5 flex-1 sm:h-3"
             >
               <div
-                className="pixel-seg-bar absolute inset-y-0 left-0 text-[#fbbf24] opacity-65 transition-[width] duration-100"
+                className="progress-fill absolute inset-y-0 left-0 text-[#fbbf24] opacity-65 transition-[width] duration-100"
                 style={{ width: `${playerPct}%` }}
               />
               {trackerDots.map(({ racer, pct, left, offset }) => (
@@ -201,9 +201,9 @@ export function HudBar({
             <Flag className="hide-compact h-3 w-3 shrink-0 text-[#fef08a]" />
           </div>
         ) : (
-          <div className="pixel-well h-3 w-full overflow-hidden p-0.5">
+          <div className="inset-panel h-3 w-full overflow-hidden p-0.5">
             <div
-              className={`pixel-seg-bar h-full transition-[width] duration-100 ${
+              className={`progress-fill h-full transition-[width] duration-100 ${
                 lowTime ? "text-[#ef4444]" : "text-[#fbbf24]"
               }`}
               style={{ width: `${timePct}%` }}

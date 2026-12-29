@@ -1057,20 +1057,18 @@ export function App() {
         />
       )}
 
-      {/* Full-bleed live pixel-retro Grand Prix track canvas */}
+      {/* Full-bleed live Grand Prix track canvas */}
       <div
         ref={stageRef}
         className="stage-short relative min-h-[110px] flex-1 w-full overflow-hidden sm:min-h-[180px]"
       >
         <canvas
           ref={glCanvasRef}
-          className={`pixel-canvas absolute inset-0 block h-full w-full ${
+          className={`absolute inset-0 block h-full w-full ${
             renderMode === "3d" ? "opacity-100" : "pointer-events-none opacity-0"
           }`}
         />
-        <canvas ref={canvasRef} className="pixel-canvas pointer-events-none absolute inset-0 block h-full w-full" />
-        {/* Subtle retro CRT scanlines across the arcade viewport */}
-        <div aria-hidden className="crt-scanlines pointer-events-none absolute inset-0 z-[5]" />
+        <canvas ref={canvasRef} className="pointer-events-none absolute inset-0 block h-full w-full" />
 
         {hud && hud.phase === "start" && (
           <StartOverlay

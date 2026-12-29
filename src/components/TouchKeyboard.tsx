@@ -94,7 +94,7 @@ export function TouchKeyboard({
                       onKey(ch);
                     }
                   }}
-                  className={`touch-key font-mono-race flex h-[clamp(34px,5.6dvh,50px)] flex-1 cursor-pointer items-center justify-center border-2 text-[clamp(13px,3.8vw,17px)] font-bold uppercase ${
+                  className={`touch-key font-data flex h-[clamp(34px,5.6dvh,50px)] flex-1 cursor-pointer items-center justify-center border-2 text-[clamp(13px,3.8vw,17px)] font-bold uppercase ${
                     isHeld
                       ? "translate-y-[2px] border-[#fef08a] bg-[#fbbf24] text-[#0b0914] shadow-none"
                       : isNext
@@ -109,7 +109,7 @@ export function TouchKeyboard({
           </div>
         ))}
 
-        {/* Chunky pixel thumb Nitro button */}
+        {/* Thumb nitro button */}
         <div className="px-[8%] pt-0.5 sm:px-[10%]">
           <button
             type="button"
@@ -127,21 +127,21 @@ export function TouchKeyboard({
             }}
             className={`touch-key relative flex h-[clamp(34px,5.2dvh,44px)] w-full items-center justify-center gap-2 overflow-hidden ${
               nitroActive
-                ? "pixel-btn-cyan"
+                ? "btn-cyan"
                 : nitroReady
-                  ? "pixel-btn-gold cursor-pointer"
-                  : "pixel-well text-[#f8f4e6]"
+                  ? "btn-gold cursor-pointer"
+                  : "inset-panel text-[#f8f4e6]"
             }`}
           >
             {!nitroReady && !nitroActive && (
               <div
-                className="pixel-seg-bar absolute inset-y-0.5 left-0.5 text-[#38bdf8] opacity-85 transition-[width] duration-100"
+                className="progress-fill absolute inset-y-0.5 left-0.5 text-[#38bdf8] opacity-85 transition-[width] duration-100"
                 style={{ width: `calc(${fillPct}% - 4px)` }}
               />
             )}
             {nitroActive && (
               <div
-                className="pixel-seg-bar absolute inset-y-0.5 left-0.5 text-[#fef9c3] opacity-55 transition-[width] duration-100"
+                className="progress-fill absolute inset-y-0.5 left-0.5 text-[#fef9c3] opacity-55 transition-[width] duration-100"
                 style={{ width: `calc(${fillPct}% - 4px)` }}
               />
             )}
@@ -153,7 +153,7 @@ export function TouchKeyboard({
                 nitroReady || nitroActive ? "fill-current" : "text-[#38bdf8]"
               }`}
             />
-            <span className="font-display relative z-10 text-[10px] font-bold tracking-[0.08em] uppercase">
+            <span className="font-display relative z-10 text-[12px] font-bold tracking-[0.08em] uppercase">
               {nitroActive
                 ? `OVERDRIVE x2 * ${nitroTimeLeft.toFixed(1)}S`
                 : nitroReady

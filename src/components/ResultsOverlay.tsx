@@ -38,24 +38,24 @@ export function ResultsOverlay({
 
   return (
     <div role="dialog" aria-modal="true" aria-label="Race results" className="fixed inset-0 z-40 flex items-center justify-center bg-[#0b0914]/84 px-3 py-3 sm:px-4">
-      <div className="pixel-panel animate-modal-rise flex max-h-[94dvh] w-full max-w-md flex-col overflow-hidden">
-        <div className="checkered-strip h-3 w-full shrink-0 border-b-2 border-[#f8f4e6]" />
+      <div className="panel animate-modal-rise flex max-h-[94dvh] w-full max-w-md flex-col overflow-hidden">
+        <div className="checkered-flag h-3 w-full shrink-0 border-b-2 border-[#f8f4e6]" />
 
         <div className="overflow-y-auto px-4 py-4 sm:px-6 sm:py-5">
           {/* Header */}
           <div className="flex flex-col items-center text-center">
             <div className="mb-2 flex flex-wrap items-center justify-center gap-1.5">
-              <span className="font-mono-race border-2 border-[#3a3258] bg-[#1d1831] px-2 py-0.5 text-[9px] font-bold text-[#a89fc4] uppercase">
+              <span className="font-data border-2 border-[#3a3258] bg-[#1d1831] px-2 py-0.5 text-[11px] font-bold text-[#a89fc4] uppercase">
                 {hud.mode === "gp" ? `GP * ${tierLabel}` : `BLITZ * ${tierLabel}`}
               </span>
               {isNewRecord && (
-                <span className="font-mono-race animate-pixel-blink inline-flex items-center gap-1 border-2 border-[#fef08a] bg-[#fbbf24] px-2 py-0.5 text-[9px] font-bold text-[#0b0914] uppercase">
+                <span className="font-data animate-soft-blink inline-flex items-center gap-1 border-2 border-[#fef08a] bg-[#fbbf24] px-2 py-0.5 text-[11px] font-bold text-[#0b0914] uppercase">
                   <Sparkles className="h-3 w-3" />
                   HI-SCORE!
                 </span>
               )}
               {coinsEarned > 0 && (
-                <span className="font-mono-race inline-flex items-center gap-1 border-2 border-[#fbbf24] bg-[#2a1f0b] px-2 py-0.5 text-[9px] font-bold text-[#fef08a] uppercase">
+                <span className="font-data inline-flex items-center gap-1 border-2 border-[#fbbf24] bg-[#2a1f0b] px-2 py-0.5 text-[11px] font-bold text-[#fef08a] uppercase">
                   <Coins className="h-3 w-3 text-[#fbbf24]" />
                   +{coinsEarned}
                 </span>
@@ -78,10 +78,10 @@ export function ResultsOverlay({
             <div className="mt-2.5 flex flex-col items-center">
               <span className="font-display text-2xl font-bold text-[#fef08a] sm:text-3xl" style={{ textShadow: "2px 2px 0 #040308" }}>
                 {hud.score.toLocaleString()}
-                <span className="font-mono-race ml-2 text-xs font-bold text-[#a89fc4]">PTS</span>
+                <span className="font-data ml-2 text-xs font-bold text-[#a89fc4]">PTS</span>
               </span>
               {(hud.finishBonus > 0 || hud.accuracyBonus > 0) && (
-                <span className="font-mono-race mt-1 text-[10px] text-[#a89fc4]">
+                <span className="font-data mt-1 text-[12px] text-[#a89fc4]">
                   +{hud.finishBonus.toLocaleString()}{" "}
                   {hud.mode === "gp" ? "PODIUM" : "WORDS"} * +
                   {hud.accuracyBonus.toLocaleString()} ACC
@@ -104,12 +104,12 @@ export function ResultsOverlay({
 
           {/* GP Photo Finish Standings */}
           {hud.mode === "gp" && (
-            <div className="pixel-well mt-3.5 p-2">
+            <div className="inset-panel mt-3.5 p-2">
               <div className="flex flex-col gap-1">
                 {hud.standings.map((row) => (
                   <div
                     key={row.id}
-                    className={`flex items-center justify-between border-2 px-2.5 py-1.5 text-[10px] ${
+                    className={`flex items-center justify-between border-2 px-2.5 py-1.5 text-[12px] ${
                       row.isPlayer
                         ? "border-[#fef08a] bg-[#fbbf24] font-bold text-[#0b0914]"
                         : "border-transparent bg-[#141122] text-[#f8f4e6]"
@@ -117,7 +117,7 @@ export function ResultsOverlay({
                   >
                     <div className="flex items-center gap-2">
                       <span
-                        className={`font-display w-6 text-left text-[9px] font-bold ${
+                        className={`font-display w-6 text-left text-[11px] font-bold ${
                           row.isPlayer ? "text-[#0b0914]" : row.placement === 1 ? "text-[#fef08a]" : "text-[#a89fc4]"
                         }`}
                       >
@@ -127,11 +127,11 @@ export function ResultsOverlay({
                         className="h-2.5 w-2.5 border border-[#0b0914]"
                         style={{ backgroundColor: row.isPlayer ? "#0b0914" : row.color }}
                       />
-                      <span className="font-mono-race font-bold uppercase">
+                      <span className="font-data font-bold uppercase">
                         {row.isPlayer ? driverName || "YOU" : row.name}
                       </span>
                     </div>
-                    <span className="font-mono-race font-bold">
+                    <span className="font-data font-bold">
                       {row.finishTime !== null ? `${row.finishTime.toFixed(2)}S` : `${row.distanceMeters}M`}
                     </span>
                   </div>
@@ -141,7 +141,7 @@ export function ResultsOverlay({
           )}
 
           {/* Breakdown line */}
-          <div className="pixel-well font-mono-race mt-3 flex flex-wrap items-center justify-center gap-x-2.5 gap-y-1 px-3 py-2 text-[9px] text-[#a89fc4] uppercase">
+          <div className="inset-panel font-data mt-3 flex flex-wrap items-center justify-center gap-x-2.5 gap-y-1 px-3 py-2 text-[11px] text-[#a89fc4] uppercase">
             <span><strong className="text-[#f8f4e6]">{hud.wordsCompleted}</strong> WRD</span>
             <span className="text-[#3a3258]">*</span>
             <span><strong className="text-[#f8f4e6]">{hud.overtakes}</strong> PASS</span>
@@ -152,17 +152,17 @@ export function ResultsOverlay({
           </div>
 
           {/* Weak keys & PB ghost */}
-          <div className="pixel-well mt-2.5 flex flex-wrap items-center justify-between gap-2 px-3 py-2 text-[9px]">
+          <div className="inset-panel mt-2.5 flex flex-wrap items-center justify-between gap-2 px-3 py-2 text-[11px]">
             <div className="flex items-center gap-1.5">
-              <span className="font-mono-race font-bold text-[#6c6487] uppercase">KEYS</span>
+              <span className="font-data font-bold text-[#6c6487] uppercase">KEYS</span>
               {hud.weakKeys.length === 0 ? (
-                <span className="font-mono-race font-bold text-[#34d399]">0 TYPOS!</span>
+                <span className="font-data font-bold text-[#34d399]">0 TYPOS!</span>
               ) : (
                 <div className="flex items-center gap-1">
                   {hud.weakKeys.map((wk) => (
                     <span
                       key={wk.key}
-                      className="font-mono-race border border-[#ef4444] bg-[#2e0e14] px-1.5 py-0.5 font-bold text-[#fecaca]"
+                      className="font-data border border-[#ef4444] bg-[#2e0e14] px-1.5 py-0.5 font-bold text-[#fecaca]"
                     >
                       {wk.key}x{wk.count}
                     </span>
@@ -172,7 +172,7 @@ export function ResultsOverlay({
             </div>
 
             {hud.ghostDeltaMeters !== null && (
-              <span className="font-mono-race font-bold text-[#a89fc4]">
+              <span className="font-data font-bold text-[#a89fc4]">
                 PB:{" "}
                 <strong className={hud.ghostDeltaMeters >= 0 ? "text-[#34d399]" : "text-[#ef4444]"}>
                   {hud.ghostDeltaMeters >= 0 ? `+${hud.ghostDeltaMeters}M` : `${hud.ghostDeltaMeters}M`}
@@ -182,8 +182,8 @@ export function ResultsOverlay({
           </div>
 
           {/* Callsign */}
-          <label className="pixel-well mt-3 flex items-center justify-between gap-3 px-3 py-2 focus-within:border-[#fef08a]">
-            <span className="font-mono-race text-[10px] font-bold text-[#a89fc4] uppercase">
+          <label className="inset-panel mt-3 flex items-center justify-between gap-3 px-3 py-2 focus-within:border-[#fef08a]">
+            <span className="font-data text-[12px] font-bold text-[#a89fc4] uppercase">
               NAME
             </span>
             <input
@@ -206,7 +206,7 @@ export function ResultsOverlay({
             <button
               type="button"
               onClick={onRestart}
-              className="pixel-btn-gold font-display flex w-full cursor-pointer items-center justify-center gap-2 py-3.5 text-xs font-bold tracking-[0.12em] uppercase"
+              className="btn-gold font-display flex w-full cursor-pointer items-center justify-center gap-2 py-3.5 text-xs font-bold tracking-[0.12em] uppercase"
             >
               <RotateCcw className="h-4 w-4" />
               RACE AGAIN
@@ -216,7 +216,7 @@ export function ResultsOverlay({
               <button
                 type="button"
                 onClick={onOpenScores}
-                className="pixel-btn font-mono-race flex cursor-pointer items-center justify-center gap-1.5 py-2.5 text-[10px] font-bold uppercase"
+                className="btn font-data flex cursor-pointer items-center justify-center gap-1.5 py-2.5 text-[12px] font-bold uppercase"
               >
                 <Trophy className="h-3.5 w-3.5 text-[#fbbf24]" />
                 HI-SCORES
@@ -224,7 +224,7 @@ export function ResultsOverlay({
               <button
                 type="button"
                 onClick={onMenu}
-                className="pixel-btn font-mono-race flex cursor-pointer items-center justify-center gap-1.5 py-2.5 text-[10px] font-bold uppercase"
+                className="btn font-data flex cursor-pointer items-center justify-center gap-1.5 py-2.5 text-[12px] font-bold uppercase"
               >
                 <Home className="h-3.5 w-3.5" />
                 MENU
@@ -247,11 +247,11 @@ function StatTile({
   accent: string;
 }) {
   return (
-    <div className="pixel-well flex flex-col items-center px-1 py-2 sm:py-2.5">
+    <div className="inset-panel flex flex-col items-center px-1 py-2 sm:py-2.5">
       <span className={`font-display text-xs font-bold leading-tight sm:text-sm ${accent}`}>
         {value}
       </span>
-      <span className="font-mono-race mt-1 text-[8px] font-bold text-[#6c6487] uppercase">
+      <span className="font-data mt-1 text-[10px] font-bold text-[#6c6487] uppercase">
         {label}
       </span>
     </div>

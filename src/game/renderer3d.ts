@@ -15,6 +15,9 @@ const RIDGE_SPACING = 26;
 const RIDGE_COUNT = 14;
 const MAX_PARTICLE_MESHES = 240;
 
+const SANS_FONT =
+  'system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif';
+
 interface Theme3DConfig {
   fogColor: number;
   fogDensity: number;
@@ -199,7 +202,7 @@ export class RaceRenderer3D {
     try {
       this.renderer = new THREE.WebGLRenderer({
         canvas,
-        antialias: false,
+        antialias: true,
         powerPreference: "high-performance",
       });
       this.renderer.outputColorSpace = THREE.SRGBColorSpace;
@@ -539,7 +542,7 @@ export class RaceRenderer3D {
         const x = Math.floor(rand() * 256);
         const y = Math.floor(rand() * 256);
         const bright = rand() > 0.5;
-        ctx.fillStyle = bright ? "rgba(255,255,255,0.05)" : "rgba(0,0,0,0.16)";
+        ctx.fillStyle = bright ? "rgba(255,255,255,0.03)" : "rgba(0,0,0,0.09)";
         ctx.fillRect(x, y, 2, 2);
       }
     }
@@ -679,7 +682,7 @@ export class RaceRenderer3D {
     }
 
     ctx.fillStyle = "#FFFFFF";
-    ctx.font = '700 42px "Press Start 2P", "Silkscreen", monospace';
+    ctx.font = `800 44px ${SANS_FONT}`;
     ctx.textAlign = "center";
     ctx.textBaseline = "middle";
     ctx.fillText(label, w / 2, h / 2 + 6);
@@ -702,7 +705,7 @@ export class RaceRenderer3D {
     const ctx = canvas.getContext("2d");
     if (ctx) {
       ctx.fillStyle = "rgba(255,255,255,0.85)";
-      ctx.font = '700 24px "Silkscreen", monospace';
+      ctx.font = `800 26px ${SANS_FONT}`;
       ctx.textAlign = "center";
       ctx.textBaseline = "middle";
       ctx.fillText("PB GHOST", 128, 32);
@@ -1000,14 +1003,16 @@ export class RaceRenderer3D {
     const by = (h - bh) / 2;
 
     ctx.fillStyle = livery.badgeBg;
-    ctx.fillRect(bx, by, bw, bh);
+    ctx.beginPath();
+    ctx.roundRect(bx, by, bw, bh, 12);
+    ctx.fill();
 
-    ctx.strokeStyle = isPlayer ? "#FEF08A" : "#0B0914";
+    ctx.strokeStyle = isPlayer ? "#FEF08A" : "rgba(11, 9, 20, 0.65)";
     ctx.lineWidth = isPlayer ? 5 : 4;
-    ctx.strokeRect(bx, by, bw, bh);
+    ctx.stroke();
 
     ctx.fillStyle = isPlayer ? "#FEF08A" : livery.badgeText;
-    ctx.font = '700 22px "Silkscreen", "Press Start 2P", monospace';
+    ctx.font = `800 24px ${SANS_FONT}`;
     ctx.textAlign = "center";
     ctx.textBaseline = "middle";
     ctx.fillText(name, w / 2, h / 2 + 1);
@@ -1057,7 +1062,7 @@ export class RaceRenderer3D {
   render(
     width: number,
     height: number,
-    _dpr: number,
+    dpr: number,
     engine: TypingRaceEngine,
     overlayCtx: CanvasRenderingContext2D | null
   ): void {
@@ -1065,15 +1070,17 @@ export class RaceRenderer3D {
 
     this.applyTheme(engine.trackTheme);
 
-    // Authentic PS1 / retro arcade low-res internal framebuffer scaled crisp with CSS pixelation
-    const pixelScale = width < 480 ? 2 : width < 960 ? 2.6 : 3.2;
-    const rw = Math.max(180, Math.round(width / pixelScale));
-    const rh = Math.max(110, Math.round(height / pixelScale));
-    if (rw !== this.lastViewportW || rh !== this.lastViewportH || this.renderer.getPixelRatio() !== 1) {
-      this.renderer.setPixelRatio(1);
-      this.renderer.setSize(rw, rh, false);
-      this.lastViewportW = rw;
-      this.lastViewportH = rh;
+    // Full-resolution rendering (capped at 2x for performance), resized only on change
+    const pixelRatio = Math.min(Math.max(1, dpr || 1), 2);
+    if (
+      width !== this.lastViewportW ||
+      height !== this.lastViewportH ||
+      this.renderer.getPixelRatio() !== pixelRatio
+    ) {
+      this.renderer.setPixelRatio(pixelRatio);
+      this.renderer.setSize(width, height, false);
+      this.lastViewportW = width;
+      this.lastViewportH = height;
     }
 
     const compact = width < 640;
@@ -1357,11 +1364,11 @@ export class RaceRenderer3D {
       ctx.globalAlpha = alpha;
       ctx.translate(Math.round(sx), Math.round(sy));
       ctx.scale(c.scale * pop, c.scale * pop);
-      ctx.font = '700 10px "Press Start 2P", "Silkscreen", monospace';
+      ctx.font = `800 16px ${SANS_FONT}`;
       ctx.textAlign = "center";
       ctx.textBaseline = "middle";
       ctx.fillStyle = "#040308";
-      ctx.fillText(c.text, 2, 2);
+      ctx.fillText(c.text, 0, 2);
       ctx.lineWidth = 3;
       ctx.strokeStyle = "#040308";
       ctx.strokeText(c.text, 0, 0);
@@ -1369,9 +1376,9 @@ export class RaceRenderer3D {
       ctx.fillText(c.text, 0, 0);
 
       if (c.subtext) {
-        ctx.font = '700 9px "Silkscreen", monospace';
+        ctx.font = `700 12px ${SANS_FONT}`;
         ctx.fillStyle = "#040308";
-        ctx.fillText(c.subtext, 1, 16);
+        ctx.fillText(c.subtext, 0, 16);
         ctx.lineWidth = 2.5;
         ctx.strokeText(c.subtext, 0, 15);
         ctx.fillStyle = c.accent;
