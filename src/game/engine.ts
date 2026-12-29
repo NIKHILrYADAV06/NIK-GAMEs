@@ -96,6 +96,8 @@ export class TypingRaceEngine {
   ghostX: number | null = null;
   /** Human peers currently linked into this race (empty for solo play). */
   onlineRacers: OnlineRacer[] = [];
+  /** 1v1 challenge: the grid is just the player and the linked challenger. */
+  duelMode = false;
 
   private deck: WordDeck;
   private wordBuffer: WordEntry[] = [];
@@ -230,6 +232,19 @@ export class TypingRaceEngine {
    * show up instantly; mid-race it only reconciles existing remote slots (never
    * teleporting cars), handing a departed peer back to the AI.
    */
+  /**
+   * Toggle the 1v1 duel grid. In the lobby/demo phase the scene rebuilds so
+   * the grid instantly shrinks to player + challenger (or grows back).
+   */
+  setDuelMode(on: boolean): void {
+    if (this.duelMode === on) return;
+    this.duelMode = on;
+    if (this.phase === "start") {
+      this.setupDemoScene();
+      this.emitHud();
+    }
+  }
+
   setOnlineRoster(racers: OnlineRacer[]): void {
     this.onlineRacers = racers.slice(0, 3);
     if (this.phase === "start") {
@@ -317,6 +332,9 @@ export class TypingRaceEngine {
       };
     });
 
+    // 1v1 duel: drop every CPU rival — only the linked challenger lines up.
+    const gridRivals = this.duelMode ? rivals.filter((r) => r.remote).slice(0, 1) : rivals;
+
     const player: RacerState = {
       id: "player",
       name: "YOU",
@@ -341,7 +359,7 @@ export class TypingRaceEngine {
       livery: this.playerLivery,
     };
 
-    return [...rivals, player].sort((a, b) => a.lane - b.lane);
+    return [...gridRivals, player].sort((a, b) => a.lane - b.lane);
   }
 
   private refillWords(): void {

@@ -62,8 +62,14 @@ import type { TransportKind } from "./net/transport";
 
 function readRoomFromUrl(): string {
   if (typeof window === "undefined") return "";
-  const code = new URLSearchParams(window.location.search).get("room") ?? "";
+  const params = new URLSearchParams(window.location.search);
+  const code = params.get("room") ?? params.get("duel") ?? "";
   return code.toUpperCase().replace(/[^A-Z0-9]/g, "").slice(0, 6);
+}
+
+function readDuelFromUrl(): boolean {
+  if (typeof window === "undefined") return false;
+  return new URLSearchParams(window.location.search).get("duel") !== null;
 }
 
 /** True on hardware that actually has a touch pad (phones/tablets), regardless of width. */
@@ -137,6 +143,8 @@ export function App() {
   const [hud, setHud] = useState<HudSnapshot | null>(null);
   const [net, setNet] = useState<SessionSnapshot | null>(null);
   const [showOnline, setShowOnline] = useState(false);
+  /** The online panel was opened via the 1V1 Challenge entry point. */
+  const [duelIntent, setDuelIntent] = useState(false);
   const [showGarage, setShowGarage] = useState(false);
   const [showTrackConfig, setShowTrackConfig] = useState(false);
   const [booting, setBooting] = useState(true);
@@ -528,8 +536,9 @@ export function App() {
     };
   }, []);
 
-  // Deep link: /?room=CODE opens the online panel straight away
+  // Deep link: /?room=CODE (or ?duel=CODE for a 1v1 challenge) opens the panel
   useEffect(() => {
+    if (readDuelFromUrl()) setDuelIntent(true);
     if (readRoomFromUrl().length >= 4) setShowOnline(true);
   }, []);
 
@@ -566,6 +575,11 @@ export function App() {
   useEffect(() => {
     engineRef.current?.setOnlineRoster(remoteRacers);
   }, [remoteRacers]);
+
+  // 1v1 duel rooms shrink the engine grid to just the two humans
+  useEffect(() => {
+    engineRef.current?.setDuelMode(Boolean(net?.duel));
+  }, [net?.duel]);
 
   // Broadcast this driver's car ~11×/s while an online race is running
   useEffect(() => {
@@ -775,9 +789,29 @@ export function App() {
     });
   }, []);
 
+  const handleCreateDuel = useCallback((kind: TransportKind) => {
+    audioRef.current?.unlock();
+    setDuelIntent(true);
+    const session = sessionRef.current;
+    if (!session) return;
+    void session
+      .host(prefsRef.current.mode, prefsRef.current.difficulty, kind, true)
+      .catch(() => {
+        // The failure is surfaced through the session snapshot.
+      });
+  }, []);
+
+  const handleOpenDuel = useCallback(() => {
+    audioRef.current?.unlock();
+    setDuelIntent(true);
+    setShowOnline(true);
+  }, []);
+
   const handleLeaveRoom = useCallback(() => {
     sessionRef.current?.leave();
+    setDuelIntent(false);
     engineRef.current?.setOnlineRoster([]);
+    engineRef.current?.setDuelMode(false);
   }, []);
 
   const handleStartOnline = useCallback(() => {
@@ -1123,6 +1157,8 @@ export function App() {
             onlineIsHost={Boolean(net?.isHost)}
             onlinePlayers={net?.players.length ?? 0}
             onlineRoomCode={net?.roomCode ?? ""}
+            onlineDuel={Boolean(net?.duel)}
+            onOpenDuel={handleOpenDuel}
             onOpenOnline={handleOpenOnline}
             onOpenGarage={handleOpenGarage}
             onOpenTrackConfig={handleOpenTrackConfig}
@@ -1214,6 +1250,7 @@ export function App() {
           hud={hud}
           isNewRecord={isNewRecord}
           coinsEarned={lastCoins}
+          duel={Boolean(net?.duel)}
           driverName={driverName}
           onDriverNameChange={handleDriverNameChange}
           onRestart={handleRestart}
@@ -1313,7 +1350,9 @@ export function App() {
           online={networkOnline}
           initialCode={readRoomFromUrl()}
           onClose={() => setShowOnline(false)}
+          duel={duelIntent || Boolean(net?.duel)}
           onCreate={handleCreateRoom}
+          onCreateDuel={handleCreateDuel}
           onJoin={handleJoinRoom}
           onLeave={handleLeaveRoom}
           onStart={handleStartOnline}

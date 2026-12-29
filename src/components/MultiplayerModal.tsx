@@ -27,8 +27,11 @@ interface MultiplayerModalProps {
   difficulty: DifficultyId;
   online: boolean;
   initialCode?: string;
+  /** Opened via the 1V1 Challenge entry point (or the room itself is a duel). */
+  duel?: boolean;
   onClose: () => void;
   onCreate: (kind: TransportKind) => void;
+  onCreateDuel?: (kind: TransportKind) => void;
   onJoin: (code: string, kind: TransportKind) => void;
   onLeave: () => void;
   onStart: () => void;
@@ -40,8 +43,10 @@ export function MultiplayerModal({
   difficulty,
   online,
   initialCode = "",
+  duel = false,
   onClose,
   onCreate,
+  onCreateDuel,
   onJoin,
   onLeave,
   onStart,
@@ -52,6 +57,10 @@ export function MultiplayerModal({
 
   const inRoom = snapshot.phase === "lobby" || snapshot.phase === "racing";
   const busy = snapshot.phase === "connecting";
+  /** Duel layout: entered via the 1V1 button, or joined a duel room by code. */
+  const effectiveDuel = duel || snapshot.duel;
+  const slotCount = effectiveDuel ? 2 : 4;
+  const duelWaiting = effectiveDuel && snapshot.players.length < 2;
 
   useEffect(() => {
     if (!online && kind === "relay") setKind("local");
@@ -228,10 +237,16 @@ export function MultiplayerModal({
               <div>
                 <div className="mb-1 flex items-center justify-between px-0.5">
                   <span className="font-data text-[11px] text-[#a89fc4]">
-                    GRID * {snapshot.players.length}/4
+                    GRID * {snapshot.players.length}/{slotCount}
                   </span>
                   <span className="font-data text-[10px] text-[#6c6487]">
-                    {snapshot.players.length < 4 ? "CPU FILLS EMPTY" : "FULL"}
+                    {effectiveDuel
+                      ? duelWaiting
+                        ? "SHARE CODE / LINK"
+                        : "READY — VS MATCH"
+                      : snapshot.players.length < 4
+                        ? "CPU FILLS EMPTY"
+                        : "FULL"}
                   </span>
                 </div>
                 <ul className="flex flex-col gap-1">{renderPlayers()}</ul>
@@ -277,14 +292,21 @@ export function MultiplayerModal({
                 </p>
               </div>
 
+              {effectiveDuel && (
+                <p className="inset-panel font-data px-2.5 py-2 text-[11px] leading-snug text-[#f8f4e6]">
+                  Head-to-head duel: you vs one challenger, no CPU rivals. Create a
+                  challenge, then share the code or link — the race can only start
+                  once your opponent is in the room.
+                </p>
+              )}
               <button
                 type="button"
-                onClick={() => onCreate(kind)}
+                onClick={() => (effectiveDuel && onCreateDuel ? onCreateDuel(kind) : onCreate(kind))}
                 disabled={busy}
                 className="btn-gold font-display flex w-full cursor-pointer items-center justify-center gap-2 px-4 py-3 text-xs font-bold uppercase disabled:opacity-60"
               >
                 <Play className="h-4 w-4 fill-current" />
-                CREATE ROOM
+                {effectiveDuel ? "CREATE CHALLENGE" : "CREATE ROOM"}
               </button>
 
               <div className="relative py-0.5 text-center">
@@ -337,10 +359,16 @@ export function MultiplayerModal({
               <button
                 type="button"
                 onClick={onStart}
-                className="btn-gold font-display flex flex-1 cursor-pointer items-center justify-center gap-2 px-3 py-2 text-[12px] font-bold uppercase"
+                disabled={duelWaiting}
+                aria-disabled={duelWaiting}
+                className="btn-gold font-display flex flex-1 cursor-pointer items-center justify-center gap-2 px-3 py-2 text-[12px] font-bold uppercase disabled:cursor-not-allowed disabled:opacity-50"
               >
                 <Play className="h-3.5 w-3.5 fill-current" />
-                {snapshot.phase === "racing" ? "RESTART" : "START"}
+                {duelWaiting
+                  ? "WAIT CHALLENGER"
+                  : snapshot.phase === "racing"
+                    ? "RESTART"
+                    : "START"}
               </button>
             ) : (
               <div className="inset-panel font-data flex flex-1 items-center justify-center gap-1.5 px-3 py-2 text-[11px] text-[#a89fc4]">

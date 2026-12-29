@@ -1,5 +1,6 @@
 import type { DifficultyId, GameMode } from "../game/types";
 import {
+  MAX_DUEL_PLAYERS,
   MAX_ONLINE_PLAYERS,
   PROTOCOL_VERSION,
   normalizeRoomCode,
@@ -36,6 +37,8 @@ export interface SessionSnapshot {
   players: NetPlayer[];
   mode: GameMode;
   difficulty: DifficultyId;
+  /** 1v1 challenge room (two humans only) — set by the host, learned by guests from the roster. */
+  duel: boolean;
   error: string | null;
   relay: string;
   localId: string;
@@ -87,6 +90,7 @@ export class MultiplayerSession {
   private players: NetPlayer[] = [];
   private mode: GameMode = "gp";
   private difficulty: DifficultyId = "gt";
+  private duel = false;
   private error: string | null = null;
   private relay = "";
 
@@ -113,6 +117,11 @@ export class MultiplayerSession {
 
   get isHost(): boolean {
     return this.hostId === this.localId;
+  }
+
+  /** Room capacity: duel challenges hold exactly two humans, regular rooms four. */
+  get maxPlayers(): number {
+    return this.duel ? MAX_DUEL_PLAYERS : MAX_ONLINE_PLAYERS;
   }
 
   get isActive(): boolean {
@@ -156,6 +165,7 @@ export class MultiplayerSession {
       players: this.players.slice().sort((a, b) => a.slot - b.slot),
       mode: this.mode,
       difficulty: this.difficulty,
+      duel: this.duel,
       error: this.error,
       relay: this.relay,
       localId: this.localId,
@@ -163,12 +173,18 @@ export class MultiplayerSession {
     };
   }
 
-  async host(mode: GameMode, difficulty: DifficultyId, kind: TransportKind = "relay"): Promise<void> {
+  async host(
+    mode: GameMode,
+    difficulty: DifficultyId,
+    kind: TransportKind = "relay",
+    duel = false
+  ): Promise<void> {
     this.reset();
     this.phase = "connecting";
     this.transportKind = kind;
     this.mode = mode;
     this.difficulty = difficulty;
+    this.duel = duel;
     this.roomCode = randomRoomCode();
     this.hostId = this.localId;
     this.players = [this.buildSelfPlayer(0)];
@@ -205,6 +221,8 @@ export class MultiplayerSession {
   startRace(mode?: GameMode, difficulty?: DifficultyId): void {
     if (!this.isActive) return;
     if (!this.isHost) return;
+    // A 1v1 challenge needs both racers in the room before the launch.
+    if (this.duel && this.players.length < MAX_DUEL_PLAYERS) return;
     if (mode) this.mode = mode;
     if (difficulty) this.difficulty = difficulty;
     this.phase = "racing";
@@ -215,6 +233,7 @@ export class MultiplayerSession {
       mode: this.mode,
       difficulty: this.difficulty,
       startAt,
+      duel: this.duel,
     });
     this.broadcastRoster();
     this.scheduleStart(startAt, this.mode, this.difficulty);
@@ -399,6 +418,7 @@ export class MultiplayerSession {
       racing: this.phase === "racing",
       mode: this.mode,
       difficulty: this.difficulty,
+      duel: this.duel,
     });
   }
 
@@ -449,17 +469,17 @@ export class MultiplayerSession {
         existing.carId = carId;
         changed = true;
       }
-    } else if (this.players.length < MAX_ONLINE_PLAYERS) {
+    } else if (this.players.length < this.maxPlayers) {
       const used = new Set(this.players.map((p) => p.slot));
       let slot = 0;
-      while (used.has(slot) && slot < MAX_ONLINE_PLAYERS) slot += 1;
+      while (used.has(slot) && slot < this.maxPlayers) slot += 1;
       this.players.push({ id: from, name, carId, slot });
       changed = true;
     }
 
     // Always answer: this is also how a guest discovers the room exists.
     if (changed) this.broadcastRoster();
-    else if (this.players.length >= MAX_ONLINE_PLAYERS && !existing) this.broadcastRoster();
+    else if (this.players.length >= this.maxPlayers && !existing) this.broadcastRoster();
 
     if (changed) this.emit();
   }
@@ -477,6 +497,7 @@ export class MultiplayerSession {
     }));
     this.mode = ev.mode;
     this.difficulty = ev.difficulty;
+    if (typeof ev.duel === "boolean") this.duel = ev.duel;
     this.lastRosterAt = Date.now();
     if (this.phase === "lobby" && ev.racing) {
       // Late joiner: host is already racing.
@@ -485,10 +506,17 @@ export class MultiplayerSession {
     this.emit();
   }
 
-  private handleStart(from: string, mode: GameMode, difficulty: DifficultyId, startAt?: number): void {
+  private handleStart(
+    from: string,
+    mode: GameMode,
+    difficulty: DifficultyId,
+    startAt?: number,
+    duel?: boolean
+  ): void {
     if (!this.hostId) this.hostId = from;
     if (from !== this.hostId) return;
     this.lastRosterAt = Date.now();
+    if (typeof duel === "boolean") this.duel = duel;
     if (this.isHost) return;
     const effectiveStartAt =
       typeof startAt === "number" && Number.isFinite(startAt) ? startAt : Date.now();
@@ -562,6 +590,7 @@ export class MultiplayerSession {
 
   private clearState(): void {
     this.phase = "idle";
+    this.duel = false;
     this.roomCode = "";
     this.hostId = null;
     this.players = [];

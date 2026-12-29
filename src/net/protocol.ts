@@ -2,6 +2,8 @@ import type { DifficultyId, GameMode } from "../game/types";
 
 export const PROTOCOL_VERSION = 1;
 export const MAX_ONLINE_PLAYERS = 4;
+/** 1v1 challenge rooms cap the grid at two humans — no CPU rivals. */
+export const MAX_DUEL_PLAYERS = 2;
 export const REMOTE_LANES = [0, 1, 3] as const;
 
 const ROOM_ALPHABET = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789";
@@ -29,8 +31,10 @@ export type RoomEvent =
       racing: boolean;
       mode: GameMode;
       difficulty: DifficultyId;
+      /** 1v1 challenge room: exactly two humans, no CPU fill. */
+      duel?: boolean;
     }
-  | { t: "start"; mode: GameMode; difficulty: DifficultyId; startAt?: number }
+  | { t: "start"; mode: GameMode; difficulty: DifficultyId; startAt?: number; duel?: boolean }
   | { t: "state"; state: RacerNetState }
   | { t: "bye"; reason?: string };
 
@@ -114,6 +118,7 @@ export function parseEnvelope(raw: string): WireEnvelope | null {
         !isBoundedString(ev.hostId, MAX_ID_LENGTH) ||
         !Array.isArray(ev.players) ||
         ev.players.length > MAX_ONLINE_PLAYERS ||
+        (ev.duel !== undefined && typeof ev.duel !== "boolean") ||
         typeof ev.racing !== "boolean" ||
         (ev.mode !== "gp" && ev.mode !== "blitz") ||
         (ev.difficulty !== "street" && ev.difficulty !== "gt" && ev.difficulty !== "apex")
@@ -151,6 +156,7 @@ export function parseEnvelope(raw: string): WireEnvelope | null {
       };
     }
     case "start": {
+      if (ev.duel !== undefined && typeof ev.duel !== "boolean") return null;
       if ((ev.mode !== "gp" && ev.mode !== "blitz")) return null;
       if (ev.difficulty !== "street" && ev.difficulty !== "gt" && ev.difficulty !== "apex") {
         return null;

@@ -26,12 +26,15 @@ export interface DrivePeerState extends DrivePeerProfile {
   speed: number;
   finished: boolean;
   ts: number;
+  /** Sender is in a 1v1 duel room (host flag carried on its state packets). */
+  duel?: boolean;
 }
 
 export type DriveNetStatus = "idle" | "connecting" | "live" | "error";
 
 interface WireMsg {
   kind: "state" | "start" | "bye";
+  duel?: boolean;
   id: string;
   name?: string;
   carId?: string;
@@ -70,6 +73,7 @@ function parseWireMsg(raw: string): WireMsg | null {
   const msg = data as Record<string, unknown>;
   if (typeof msg.id !== "string" || msg.id.length === 0 || msg.id.length > MAX_ID_LENGTH) return null;
   if (!finiteInRange(msg.ts, 0, Number.MAX_SAFE_INTEGER)) return null;
+  if (msg.duel !== undefined && typeof msg.duel !== "boolean") return null;
 
   if (msg.kind === "bye") {
     return { kind: "bye", id: msg.id, ts: msg.ts };
@@ -78,7 +82,7 @@ function parseWireMsg(raw: string): WireMsg | null {
     if (!finiteInRange(msg.startAt, 0, Number.MAX_SAFE_INTEGER)) return null;
     const now = Date.now();
     if (msg.startAt < now - 5_000 || msg.startAt > now + 15_000) return null;
-    return { kind: "start", id: msg.id, startAt: msg.startAt, ts: msg.ts };
+    return { kind: "start", id: msg.id, startAt: msg.startAt, ts: msg.ts, duel: msg.duel };
   }
   if (msg.kind !== "state") return null;
   if (
@@ -99,10 +103,13 @@ function parseWireMsg(raw: string): WireMsg | null {
     speed: msg.speed,
     finished: Boolean(msg.finished),
     ts: msg.ts,
+    duel: msg.duel,
   };
 }
 
 export class DriveNet {
+  /** 1v1 duel room: stamped onto state/start packets so joiners learn the mode. */
+  duel = false;
   private client: MqttClient | null = null;
   private topic = "";
   private closed = false;
@@ -224,6 +231,7 @@ export class DriveNet {
         speed: msg.speed,
         finished: Boolean(msg.finished),
         ts: Date.now(),
+        duel: Boolean(msg.duel),
       });
       this.emitPeers();
     }
@@ -251,13 +259,14 @@ export class DriveNet {
       speed: Math.round(clean(speed, 0, 200) * 10) / 10,
       finished: Boolean(finished),
       ts: Date.now(),
+      duel: this.duel || undefined,
     };
     this.client.publish(this.topic, JSON.stringify(msg), { qos: 0 }, () => {});
   }
 
   publishStart(startAt: number): void {
     if (!this.client?.connected) return;
-    const msg: WireMsg = { kind: "start", id: this.me.id, startAt, ts: Date.now() };
+    const msg: WireMsg = { kind: "start", id: this.me.id, startAt, ts: Date.now(), duel: this.duel || undefined };
     this.client.publish(this.topic, JSON.stringify(msg), { qos: 0 }, () => {});
   }
 
