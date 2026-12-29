@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from "react";
-import { Car as CarIcon, ChevronRight, Coins, Flag, Gift, Keyboard, LayoutDashboard, Loader2, Play, RotateCw, SlidersHorizontal, Trophy, Volume2, VolumeX, Wifi, WifiOff } from "lucide-react";
+import { Car as CarIcon, ChevronRight, Coins, Flag, Gift, Keyboard, LayoutDashboard, Loader2, Play, RotateCw, SlidersHorizontal, Swords, Trophy, Volume2, VolumeX, Wifi, WifiOff } from "lucide-react";
 import { DIFFICULTIES, DIFFICULTY_ORDER, TRACK_THEMES, WORD_PACKS, getCarById, getCarMeta } from "../game/constants";
 import { DRIVE_TRACKS, TrackCurve, getTrackById } from "../drive/tracks";
 import type { CarLivery, DifficultyId, GameMode, RenderMode, TrackThemeId, WordPackId } from "../game/types";
@@ -23,7 +23,10 @@ interface StartOverlayProps {
   onlineIsHost: boolean;
   onlinePlayers: number;
   onlineRoomCode: string;
+  /** The room in the background is a 1v1 duel challenge. */
+  onlineDuel?: boolean;
   onOpenOnline: () => void;
+  onOpenDuel?: () => void;
   onOpenGarage: () => void;
   onOpenTrackConfig: () => void;
   onDriverNameChange: (name: string) => void;
@@ -104,7 +107,9 @@ export function StartOverlay({
   onlineIsHost,
   onlinePlayers,
   onlineRoomCode,
+  onlineDuel = false,
   onOpenOnline,
+  onOpenDuel,
   onOpenGarage,
   onOpenTrackConfig,
   onDriverNameChange,
@@ -383,6 +388,28 @@ export function StartOverlay({
               </kbd>
             )}
           </button>
+
+          {/* 1V1 challenge entry (typing race) */}
+          {!isDrive && onOpenDuel && (
+            <button
+              type="button"
+              onClick={onOpenDuel}
+              aria-label="Open 1v1 challenge — head-to-head duel by room code or invite link"
+              className={`flex w-full cursor-pointer items-center justify-center gap-2 border-2 px-4 py-2.5 text-[12px] font-bold uppercase transition-colors ${
+                onlineDuel
+                  ? "border-[#fbbf24] bg-[#2a1f0b] text-[#fef08a]"
+                  : "border-[#3a3258] bg-[#141122] text-[#f8f4e6] hover:border-[#fbbf24] hover:text-[#fef08a]"
+              }`}
+            >
+              <Swords className="h-4 w-4 text-[#fbbf24]" />
+              <span className="font-display tracking-[0.12em]">
+                {onlineDuel ? "1V1 DUEL LIVE" : "1V1 CHALLENGE"}
+              </span>
+              <span className="font-data text-[10px] font-bold text-[#a89fc4] normal-case">
+                head-to-head, no CPU
+              </span>
+            </button>
+          )}
 
           {/* Compact status bar */}
           <div className="font-data flex flex-wrap items-center justify-center gap-x-2.5 gap-y-1 text-[11px] font-bold tracking-[0.06em] text-[#a89fc4] uppercase">

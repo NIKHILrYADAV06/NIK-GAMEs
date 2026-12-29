@@ -6,6 +6,8 @@ interface ResultsOverlayProps {
   hud: HudSnapshot;
   isNewRecord: boolean;
   coinsEarned?: number;
+  /** 1v1 challenge result — headline becomes DUEL WON / DUEL LOST. */
+  duel?: boolean;
   driverName: string;
   onDriverNameChange: (name: string) => void;
   onRestart: () => void;
@@ -24,6 +26,7 @@ export function ResultsOverlay({
   hud,
   isNewRecord,
   coinsEarned = 0,
+  duel = false,
   driverName,
   onDriverNameChange,
   onRestart,
@@ -31,8 +34,11 @@ export function ResultsOverlay({
   onMenu,
 }: ResultsOverlayProps) {
   const tierLabel = DIFFICULTIES[hud.difficulty].label;
-  const heading =
-    hud.mode === "blitz"
+  const heading = duel
+    ? hud.placement === 1
+      ? { text: "DUEL WON!", color: "#fef08a", shadow: "0 3px 0 #b45309, 4px 6px 0 #040308" }
+      : { text: "DUEL LOST", color: "#fda4af", shadow: "0 3px 0 #881337, 4px 6px 0 #040308" }
+    : hud.mode === "blitz"
       ? { text: "RUN OVER", color: "#fef08a", shadow: "0 3px 0 #b45309, 4px 6px 0 #040308" }
       : PLACE_TITLES[hud.placement] ?? PLACE_TITLES[4];
 
@@ -48,6 +54,11 @@ export function ResultsOverlay({
               <span className="font-data border-2 border-[#3a3258] bg-[#1d1831] px-2 py-0.5 text-[11px] font-bold text-[#a89fc4] uppercase">
                 {hud.mode === "gp" ? `GP * ${tierLabel}` : `BLITZ * ${tierLabel}`}
               </span>
+              {duel && (
+                <span className="font-data border-2 border-[#fbbf24] bg-[#2a1f0b] px-2 py-0.5 text-[11px] font-bold text-[#fef08a] uppercase">
+                  1V1 DUEL
+                </span>
+              )}
               {isNewRecord && (
                 <span className="font-data animate-soft-blink inline-flex items-center gap-1 border-2 border-[#fef08a] bg-[#fbbf24] px-2 py-0.5 text-[11px] font-bold text-[#0b0914] uppercase">
                   <Sparkles className="h-3 w-3" />

@@ -7,7 +7,7 @@ import { OutputPass } from "three/examples/jsm/postprocessing/OutputPass.js";
 import { createEnvironmentTexture, createNoiseNormalTexture } from "../game/visualFx";
 import {
   ChevronLeft, ChevronRight, Coins, Crown, Flag, Gauge, Home, Pause, Play,
-  RotateCcw, RotateCw, Timer, Trophy, Users, Volume2, VolumeX, Wifi, Wrench, X, Zap,
+  Link2, RotateCcw, RotateCw, Swords, Timer, Trophy, Users, Volume2, VolumeX, Wifi, Wrench, X, Zap,
 } from "lucide-react";
 import { CAR_CATALOG, DRIVE_PLACEMENT_COINS, getCarById, getCarMeta } from "../game/constants";
 import type { CarLivery } from "../game/types";
@@ -131,6 +131,8 @@ export function DriveGame(props: DriveGameProps) {
   const [roomCode, setRoomCode] = useState("");
   const [joinCode, setJoinCode] = useState("");
   const [isHost, setIsHost] = useState(false);
+  const [duel, setDuel] = useState(false);
+  const [linkCopied, setLinkCopied] = useState(false);
   const [peerNames, setPeerNames] = useState<string[]>([]);
   const [autoThrottle, setAutoThrottle] = useState(true);
   const [webglOk, setWebglOk] = useState(true);
@@ -154,6 +156,7 @@ export function DriveGame(props: DriveGameProps) {
   const audioRef = useRef<DriveAudio | null>(null);
   const netRef = useRef<DriveNet | null>(null);
   const peersRef = useRef<DrivePeerState[]>([]);
+  const duelRef = useRef(false);
   const peerNamesSigRef = useRef("");
   const clientIdRef = useRef(`drv-${Math.random().toString(16).slice(2, 10)}`);
   const screenRef = useRef(screen);
@@ -202,7 +205,7 @@ export function DriveGame(props: DriveGameProps) {
       const meta = getCarMeta(carId);
       const racers = [
         { id: "player", name: driverName || "DRIVER", isPlayer: true, topSpeed: meta.topSpeedMps, handling: meta.handling, nitroStat: meta.nitro },
-        ...AI_GRID.map((ai, i) => ({
+        ...(duelRef.current ? AI_GRID.slice(0, 1) : AI_GRID).map((ai, i) => ({
           id: `ai-${i}`,
           name: ai.name,
           isPlayer: false,
@@ -817,6 +820,7 @@ export function DriveGame(props: DriveGameProps) {
     const net = netRef.current;
     if (netStatus === "live" && net) {
       if (!isHost) return;
+      if (duelRef.current && peersRef.current.length === 0) return;
       const startAt = Date.now() + 3600;
       net.publishStart(startAt);
       pendingStartAtRef.current = startAt;
@@ -870,12 +874,28 @@ export function DriveGame(props: DriveGameProps) {
   /* Networking                                                          */
   /* ------------------------------------------------------------------ */
 
+  /** Switch the sim between the full 6-car field and a 1v1 duel pair. */
+  const applyDuel = useCallback(
+    (next: boolean) => {
+      if (duelRef.current === next) return;
+      duelRef.current = next;
+      setDuel(next);
+      const sim = buildSim(trackDef);
+      buildTrackScene(trackDef, sim.curve);
+      resetRace();
+      setScreen("lobby");
+    },
+    [buildSim, buildTrackScene, resetRace, trackDef]
+  );
+
   const setupNet = useCallback(
-    (code: string, host: boolean) => {
+    (code: string, host: boolean, duelFlag = false) => {
       netRef.current?.leave();
       const net = new DriveNet({ id: clientIdRef.current, name: driverName || "DRIVER", carId });
+      net.duel = duelFlag;
       netRef.current = net;
       setIsHost(host);
+      applyDuel(duelFlag);
       setRoomCode(code.toUpperCase().replace(/[^A-Z0-9]/g, "").slice(0, 6));
       net.onStatus = (status, message) => {
         setNetStatus(status);
@@ -883,6 +903,8 @@ export function DriveGame(props: DriveGameProps) {
       };
       net.onPeers = (peers) => {
         peersRef.current = peers;
+        // Host stamps duel=true on its state packets — adopt the duel grid.
+        if (!duelRef.current && peers.some((p) => p.duel)) applyDuel(true);
         // Positions update ~10 Hz/peer via the ref; only re-render React when
         // the member/name list actually changes.
         const sig = peers.map((p) => `${p.id}:${p.name}`).join("|");
@@ -899,7 +921,7 @@ export function DriveGame(props: DriveGameProps) {
         setNetStatus("error");
       });
     },
-    [driverName, carId, reconcilePeers]
+    [driverName, carId, reconcilePeers, applyDuel]
   );
 
   const leaveNet = useCallback(() => {
@@ -912,8 +934,17 @@ export function DriveGame(props: DriveGameProps) {
     setNetMessage("");
     setRoomCode("");
     setIsHost(false);
+    applyDuel(false);
     reconcilePeers();
-  }, [reconcilePeers]);
+  }, [reconcilePeers, applyDuel]);
+
+  // Invite link: ?drive=CODE&duel=1 joins that room on mount
+  useEffect(() => {
+    const params = new URLSearchParams(window.location.search);
+    const code = (params.get("drive") ?? "").toUpperCase().replace(/[^A-Z0-9]/g, "").slice(0, 6);
+    if (code.length >= 4) setupNet(code, false, params.get("duel") !== null);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
 
   /* ------------------------------------------------------------------ */
   /* Main loop                                                           */
@@ -1743,10 +1774,34 @@ export function DriveGame(props: DriveGameProps) {
                     <>
                       <div className="min-w-0 flex-1 px-1">
                         <p className="font-data truncate text-[12px] font-bold text-[#34d399]">
-                          RM {roomCode} * {peerNames.length + 1}/6
+                          {duel
+                            ? `1V1 DUEL RM ${roomCode} * ${peerNames.length + 1}/2`
+                            : `RM ${roomCode} * ${peerNames.length + 1}/6`}
                         </p>
-                        <p className="font-data truncate text-[10px] text-[#a89fc4]">{peerNames.length ? peerNames.join(" * ") : "Waiting..."}</p>
+                        <p className="font-data truncate text-[10px] text-[#a89fc4]">
+                          {peerNames.length
+                            ? peerNames.join(" * ")
+                            : duel
+                              ? "Share code/link — waiting for challenger…"
+                              : "Waiting..."}
+                        </p>
                       </div>
+                      <button
+                        type="button"
+                        onClick={() => {
+                          const url = new URL(window.location.href);
+                          url.search = "";
+                          url.searchParams.set("drive", roomCode);
+                          if (duel) url.searchParams.set("duel", "1");
+                          void navigator.clipboard?.writeText(url.toString());
+                          setLinkCopied(true);
+                          window.setTimeout(() => setLinkCopied(false), 1600);
+                        }}
+                        aria-label="Copy invite link"
+                        className="btn font-data flex cursor-pointer items-center gap-1 px-2.5 py-1.5 text-[11px] font-bold text-[#7dd3fc] uppercase"
+                      >
+                        <Link2 className="h-3.5 w-3.5" /> {linkCopied ? "OK" : "LINK"}
+                      </button>
                       <button type="button" onClick={leaveNet} className="btn font-data cursor-pointer px-2.5 py-1.5 text-[11px] font-bold text-[#fecaca]">
                         LEAVE
                       </button>
@@ -1776,17 +1831,32 @@ export function DriveGame(props: DriveGameProps) {
                       >
                         JOIN
                       </button>
+                      <button
+                        type="button"
+                        onClick={() => setupNet(randomDriveRoomCode(), true, true)}
+                        disabled={netStatus === "connecting"}
+                        aria-label="Host a 1v1 duel room"
+                        className="btn font-data flex cursor-pointer items-center gap-1 px-2.5 py-2 text-[11px] font-bold text-[#fef08a] uppercase disabled:opacity-50"
+                      >
+                        <Swords className="h-3.5 w-3.5 text-[#fbbf24]" /> 1V1
+                      </button>
                     </>
                   )}
                 </div>
                 <button
                   type="button"
                   onClick={startRacePressed}
-                  disabled={netStatus === "live" && !isHost}
+                  disabled={(netStatus === "live" && !isHost) || (duel && peerNames.length === 0)}
                   className="btn-gold font-display flex cursor-pointer items-center justify-center gap-2 px-6 py-3.5 text-xs font-bold uppercase disabled:opacity-60 sm:min-w-[200px]"
                 >
                   <Play className="h-4 w-4 fill-current" />
-                  <span>{netStatus === "live" && !isHost ? "WAIT HOST" : "RACE!"}</span>
+                  <span>
+                    {netStatus === "live" && !isHost
+                      ? "WAIT HOST"
+                      : duel && peerNames.length === 0
+                        ? "WAIT CHALLENGER"
+                        : "RACE!"}
+                  </span>
                 </button>
               </div>
               {netMessage && (
@@ -1827,6 +1897,7 @@ export function DriveGame(props: DriveGameProps) {
                   type="button"
                   onClick={() => {
                     if (netStatus === "live" && !isHost) return;
+                    if (duelRef.current && peersRef.current.length === 0) return;
                     pausedRef.current = false;
                     setScreen("lobby");
                     if (netStatus === "live" && isHost) {
@@ -1837,10 +1908,10 @@ export function DriveGame(props: DriveGameProps) {
                       beginCountdown();
                     }
                   }}
-                  disabled={netStatus === "live" && !isHost}
+                  disabled={(netStatus === "live" && !isHost) || (duel && peerNames.length === 0)}
                   className="btn font-data flex cursor-pointer items-center justify-center gap-2 py-2.5 text-[12px] font-bold uppercase disabled:opacity-40"
                 >
-                  <RotateCcw className="h-4 w-4" /> RESTART
+                  <RotateCcw className="h-4 w-4" /> {duel && peerNames.length === 0 ? "WAIT CHALLENGER" : "RESTART"}
                 </button>
                 <button type="button" onClick={() => setAutoThrottle((v) => !v)} className="btn font-data flex cursor-pointer items-center justify-between px-4 py-2.5 text-[12px] font-bold uppercase">
                   <span>AUTO-GAS</span>
@@ -1879,7 +1950,13 @@ export function DriveGame(props: DriveGameProps) {
                 <div className="mt-2.5 flex items-center gap-2">
                   {result.placement === 1 && <Crown className="h-6 w-6 text-[#fbbf24]" />}
                   <h3 className="logo text-xl sm:text-2xl">
-                    {result.placement === 1 ? "VICTORY!" : `P${result.placement} FINISH`}
+                    {duel
+                      ? result.placement === 1
+                        ? "DUEL WON!"
+                        : "DUEL LOST"
+                      : result.placement === 1
+                        ? "VICTORY!"
+                        : `P${result.placement} FINISH`}
                   </h3>
                 </div>
                 <p className="font-data mt-2 text-[12px] text-[#a89fc4]">
@@ -1935,10 +2012,10 @@ export function DriveGame(props: DriveGameProps) {
                       beginCountdown();
                     }
                   }}
-                  disabled={netStatus === "live" && !isHost}
+                  disabled={(netStatus === "live" && !isHost) || (duel && peerNames.length === 0)}
                   className="btn-gold font-display flex flex-1 cursor-pointer items-center justify-center gap-2 py-3 text-[11px] font-bold uppercase disabled:opacity-50"
                 >
-                  <RotateCcw className="h-4 w-4" /> {netStatus === "live" && !isHost ? "WAIT HOST" : "RACE AGAIN"}
+                  <RotateCcw className="h-4 w-4" /> {netStatus === "live" && !isHost ? "WAIT HOST" : duel && peerNames.length === 0 ? "WAIT CHALLENGER" : "RACE AGAIN"}
                 </button>
                 <button type="button" onClick={quitToLobby} className="btn cursor-pointer px-4 py-3">
                   <Home className="h-4 w-4" />
