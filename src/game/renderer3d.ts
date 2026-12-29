@@ -187,6 +187,10 @@ export class RaceRenderer3D {
   private gantries: Gantry3D[] = [];
   private particlePool: Array<{ mesh: THREE.Mesh; mat: THREE.MeshBasicMaterial }> = [];
   private projVec = new THREE.Vector3();
+  private lastViewportW = 0;
+  private lastViewportH = 0;
+  private lastCameraAspect = Number.NaN;
+  private lastCameraFov = Number.NaN;
 
   constructor(canvas: HTMLCanvasElement) {
     this.scene = new THREE.Scene();
@@ -204,6 +208,7 @@ export class RaceRenderer3D {
       // Soft studio reflections so the paint reads as clear-coated metal in 3D.
       const pmrem = new THREE.PMREMGenerator(this.renderer);
       this.scene.environment = pmrem.fromScene(new RoomEnvironment(), 0.04).texture;
+      pmrem.dispose();
       this.scene.environmentIntensity = 0.38;
     } catch {
       this.webglFailed = true;
@@ -1009,6 +1014,46 @@ export class RaceRenderer3D {
     parts.badgeTex.needsUpdate = true;
   }
 
+  private setCameraProjection(aspect: number, fov: number): void {
+    if (
+      !Number.isFinite(this.lastCameraAspect) ||
+      !Number.isFinite(this.lastCameraFov) ||
+      Math.abs(aspect - this.lastCameraAspect) > 0.0001 ||
+      Math.abs(fov - this.lastCameraFov) > 0.01
+    ) {
+      this.camera.aspect = aspect;
+      this.camera.fov = fov;
+      this.camera.updateProjectionMatrix();
+      this.lastCameraAspect = aspect;
+      this.lastCameraFov = fov;
+    }
+  }
+
+  private disposeObject(root: THREE.Object3D): void {
+    root.traverse((obj) => {
+      const mesh = obj as THREE.Mesh;
+      mesh.geometry?.dispose();
+      const material = (obj as THREE.Mesh).material as
+        | THREE.Material
+        | THREE.Material[]
+        | undefined;
+      if (Array.isArray(material)) {
+        for (const m of material) {
+          (m as THREE.MeshBasicMaterial).map?.dispose();
+          m.dispose();
+        }
+      } else if (material) {
+        (material as THREE.MeshBasicMaterial).map?.dispose();
+        material.dispose();
+      }
+      const sprite = obj as THREE.Sprite;
+      if (sprite.isSprite) {
+        sprite.material.map?.dispose();
+        sprite.material.dispose();
+      }
+    });
+  }
+
   render(
     width: number,
     height: number,
@@ -1024,10 +1069,12 @@ export class RaceRenderer3D {
     const pixelScale = width < 480 ? 2 : width < 960 ? 2.6 : 3.2;
     const rw = Math.max(180, Math.round(width / pixelScale));
     const rh = Math.max(110, Math.round(height / pixelScale));
-    if (this.renderer.getPixelRatio() !== 1) {
+    if (rw !== this.lastViewportW || rh !== this.lastViewportH || this.renderer.getPixelRatio() !== 1) {
       this.renderer.setPixelRatio(1);
+      this.renderer.setSize(rw, rh, false);
+      this.lastViewportW = rw;
+      this.lastViewportH = rh;
     }
-    this.renderer.setSize(rw, rh, false);
 
     const compact = width < 640;
     const aspect = width / Math.max(1, height);
@@ -1036,9 +1083,7 @@ export class RaceRenderer3D {
 
     // Update Camera
     if (engine.phase === "start") {
-      this.camera.fov = compact ? 62 : 52;
-      this.camera.aspect = aspect;
-      this.camera.updateProjectionMatrix();
+      this.setCameraProjection(aspect, compact ? 62 : 52);
 
       const sway = Math.sin(engine.worldTime * 0.45) * 1.4;
       this.camera.position.set(8.6 + sway, 3.6, camZCenter + 8.5);
@@ -1046,9 +1091,7 @@ export class RaceRenderer3D {
     } else {
       const speedNorm = Math.max(0, Math.min(1, player.displayVx / 32));
       const baseFov = compact ? 65 : 54;
-      this.camera.fov = baseFov + engine.nitroVisual * 10 + speedNorm * 4;
-      this.camera.aspect = aspect;
-      this.camera.updateProjectionMatrix();
+      this.setCameraProjection(aspect, baseFov + engine.nitroVisual * 10 + speedNorm * 4);
 
       const playerLaneX = laneToWorldX(player.lane);
       const camX = playerLaneX * 0.45 + engine.shakeX * 0.025;
@@ -1216,6 +1259,7 @@ export class RaceRenderer3D {
     for (const [id, parts] of this.carMap.entries()) {
       if (!activeIds.has(id)) {
         this.scene.remove(parts.root);
+        this.disposeObject(parts.root);
         this.carMap.delete(id);
       }
     }
@@ -1388,8 +1432,14 @@ export class RaceRenderer3D {
   }
 
   dispose(): void {
+    this.scene.environment?.dispose();
+    this.scene.environment = null;
+    this.disposeObject(this.scene);
     this.skyTex?.dispose();
     this.roadTex?.dispose();
+    this.carMap.clear();
+    this.gantries = [];
+    this.particlePool = [];
     this.renderer?.dispose();
     this.renderer = null;
   }

@@ -146,9 +146,110 @@ function safeSet(key: string, value: string): void {
   }
 }
 
-export function sanitizeDriverName(raw: string): string {
-  const cleaned = raw.toUpperCase().replace(/[^A-Z0-9_-]/g, "").slice(0, 8);
+export function sanitizeDriverName(raw: unknown): string {
+  const text = typeof raw === "string" ? raw : "";
+  const cleaned = text.toUpperCase().replace(/[^A-Z0-9_-]/g, "").slice(0, 8);
   return cleaned || "DRIVER";
+}
+
+function isRecord(value: unknown): value is Record<string, unknown> {
+  return typeof value === "object" && value !== null && !Array.isArray(value);
+}
+
+function finiteNumber(value: unknown, fallback = 0): number {
+  return typeof value === "number" && Number.isFinite(value) ? value : fallback;
+}
+
+function clampedInt(value: unknown, min: number, max: number, fallback = 0): number {
+  const n = finiteNumber(value, fallback);
+  return Math.max(min, Math.min(max, Math.floor(n)));
+}
+
+function clampedNumber(value: unknown, min: number, max: number, fallback = 0): number {
+  const n = finiteNumber(value, fallback);
+  return Math.max(min, Math.min(max, n));
+}
+
+const DIFFICULTY_IDS = ["street", "gt", "apex"] as const;
+
+function sanitizeDifficulty(value: unknown): DifficultyId | null {
+  return (DIFFICULTY_IDS as readonly string[]).includes(value as string)
+    ? (value as DifficultyId)
+    : null;
+}
+
+function sanitizeHighScore(raw: unknown): HighScoreEntry | null {
+  if (!isRecord(raw)) return null;
+  if (typeof raw.id !== "string" || raw.id.length === 0 || raw.id.length > 64) return null;
+  if (raw.mode !== "gp" && raw.mode !== "blitz") return null;
+  const difficulty = sanitizeDifficulty(raw.difficulty);
+  if (!difficulty) return null;
+  const placement =
+    raw.mode === "gp"
+      ? Number.isInteger(raw.placement) && (raw.placement as number) >= 1 && (raw.placement as number) <= 4
+        ? (raw.placement as number)
+        : 4
+      : null;
+  return {
+    id: raw.id.slice(0, 64),
+    name: sanitizeDriverName(raw.name),
+    mode: raw.mode,
+    difficulty,
+    score: clampedInt(raw.score, 0, 10_000_000),
+    wpm: clampedInt(raw.wpm, 0, 500),
+    accuracy: clampedInt(raw.accuracy, 0, 100),
+    placement,
+    maxStreak: clampedInt(raw.maxStreak, 0, 100_000),
+    wordsCompleted: clampedInt(raw.wordsCompleted, 0, 100_000),
+    timeSeconds: clampedNumber(raw.timeSeconds, 0, 86_400),
+    distanceMeters: clampedInt(raw.distanceMeters, 0, 1_000_000),
+    createdAt: clampedNumber(raw.createdAt, 0, Number.MAX_SAFE_INTEGER),
+    isCpu: raw.isCpu === true,
+  };
+}
+
+function sanitizeGhostRun(raw: unknown): GhostRun | null {
+  if (!isRecord(raw)) return null;
+  if (raw.mode !== "gp" && raw.mode !== "blitz") return null;
+  const difficulty = sanitizeDifficulty(raw.difficulty);
+  if (!difficulty || !Array.isArray(raw.samples)) return null;
+  const samples = raw.samples
+    .filter(
+      (s): s is { t: number; x: number } =>
+        isRecord(s) &&
+        finiteNumber(s.t, Number.NaN) >= 0 &&
+        finiteNumber(s.x, Number.NaN) >= 0
+    )
+    .map((s) => ({ t: clampedNumber(s.t, 0, 86_400), x: clampedNumber(s.x, 0, 1_000_000) }))
+    .sort((a, b) => a.t - b.t)
+    .filter((s, idx, arr) => idx === 0 || s.t > arr[idx - 1].t);
+  if (samples.length < 2) return null;
+  return {
+    mode: raw.mode,
+    difficulty,
+    wpm: clampedInt(raw.wpm, 0, 500),
+    score: clampedInt(raw.score, 0, 10_000_000),
+    timeSeconds: clampedNumber(raw.timeSeconds, 0, 86_400),
+    distanceMeters: clampedInt(raw.distanceMeters, 0, 1_000_000),
+    samples,
+    createdAt: clampedNumber(raw.createdAt, 0, Number.MAX_SAFE_INTEGER),
+  };
+}
+
+function sanitizeDriveRecord(raw: unknown): DriveRecord | null {
+  if (!isRecord(raw)) return null;
+  if (typeof raw.trackId !== "string" || raw.trackId.length === 0 || raw.trackId.length > 32) return null;
+  const races = clampedInt(raw.races, 0, 1_000_000);
+  return {
+    trackId: raw.trackId.slice(0, 32),
+    bestTimeSeconds:
+      raw.bestTimeSeconds === null || raw.bestTimeSeconds === undefined
+        ? null
+        : clampedNumber(raw.bestTimeSeconds, 0, 86_400),
+    races,
+    wins: Math.min(races, clampedInt(raw.wins, 0, 1_000_000)),
+    updatedAt: clampedNumber(raw.updatedAt, 0, Number.MAX_SAFE_INTEGER),
+  };
 }
 
 export function loadPrefs(): PlayerPrefs {
@@ -205,16 +306,12 @@ export function loadHighScores(): HighScoreEntry[] {
   const raw = safeGet(SCORES_KEY);
   if (!raw) return sortScores(SEEDED_RECORDS);
   try {
-    const parsed = JSON.parse(raw);
+    const parsed = JSON.parse(raw) as unknown;
     if (!Array.isArray(parsed)) return sortScores(SEEDED_RECORDS);
-    const valid = parsed.filter(
-      (e): e is HighScoreEntry =>
-        e &&
-        typeof e.id === "string" &&
-        typeof e.name === "string" &&
-        typeof e.score === "number" &&
-        (e.mode === "gp" || e.mode === "blitz")
-    );
+    const valid = parsed
+      .map(sanitizeHighScore)
+      .filter((e): e is HighScoreEntry => e !== null)
+      .slice(0, MAX_SAVED_SCORES * 4);
     return valid.length > 0 ? sortScores(valid) : sortScores(SEEDED_RECORDS);
   } catch {
     return sortScores(SEEDED_RECORDS);
@@ -284,38 +381,46 @@ function loadGhostMap(): Record<string, GhostRun> {
   const raw = safeGet(GHOSTS_KEY);
   if (!raw) return {};
   try {
-    const parsed = JSON.parse(raw) as Record<string, GhostRun>;
-    return parsed && typeof parsed === "object" ? parsed : {};
+    const parsed = JSON.parse(raw) as unknown;
+    if (!isRecord(parsed)) return {};
+    const map: Record<string, GhostRun> = {};
+    for (const value of Object.values(parsed)) {
+      const run = sanitizeGhostRun(value);
+      if (run) map[ghostSlotKey(run.mode, run.difficulty)] = run;
+    }
+    return map;
   } catch {
     return {};
   }
 }
 
 export function loadGhostRun(mode: GameMode, difficulty: DifficultyId): GhostRun | null {
-  const map = loadGhostMap();
-  const entry = map[ghostSlotKey(mode, difficulty)];
-  if (!entry || !Array.isArray(entry.samples) || entry.samples.length < 2) return null;
-  return entry;
+  return loadGhostMap()[ghostSlotKey(mode, difficulty)] ?? null;
 }
 
-export function saveGhostIfBetter(run: GhostRun): { saved: boolean; ghost: GhostRun } {
+export function saveGhostIfBetter(run: GhostRun): { saved: boolean; ghost: GhostRun | null } {
+  const cleanRun = sanitizeGhostRun(run);
   const map = loadGhostMap();
-  const key = ghostSlotKey(run.mode, run.difficulty);
+  if (!cleanRun) {
+    const key = ghostSlotKey(run.mode, run.difficulty);
+    return { saved: false, ghost: map[key] ?? null };
+  }
+  const key = ghostSlotKey(cleanRun.mode, cleanRun.difficulty);
   const existing = map[key];
   const isBetter =
     !existing ||
-    (run.mode === "gp"
-      ? run.timeSeconds > 0 && run.timeSeconds < existing.timeSeconds
-      : run.distanceMeters > existing.distanceMeters ||
-        (run.distanceMeters === existing.distanceMeters && run.score > existing.score));
+    (cleanRun.mode === "gp"
+      ? cleanRun.timeSeconds > 0 && cleanRun.timeSeconds < existing.timeSeconds
+      : cleanRun.distanceMeters > existing.distanceMeters ||
+        (cleanRun.distanceMeters === existing.distanceMeters && cleanRun.score > existing.score));
 
   if (!isBetter) {
-    return { saved: false, ghost: existing };
+    return { saved: false, ghost: existing ?? null };
   }
 
-  map[key] = run;
+  map[key] = cleanRun;
   safeSet(GHOSTS_KEY, JSON.stringify(map));
-  return { saved: true, ghost: run };
+  return { saved: true, ghost: cleanRun };
 }
 
 export function clearGhostRuns(): void {
@@ -366,11 +471,11 @@ export function loadWallet(): Wallet {
       : [];
     if (!owned.includes(DEFAULT_CAR_ID)) owned.push(DEFAULT_CAR_ID);
     return {
-      coins: Math.max(0, Math.floor(typeof p.coins === "number" ? p.coins : STARTER_COINS)),
-      ownedCars: owned,
-      races: Math.max(0, Math.floor(p.races ?? 0)),
-      wins: Math.max(0, Math.floor(p.wins ?? 0)),
-      lastDailyClaim: typeof p.lastDailyClaim === "string" ? p.lastDailyClaim : "",
+      coins: clampedInt(p.coins, 0, 1_000_000_000, STARTER_COINS),
+      ownedCars: [...new Set(owned)],
+      races: clampedInt(p.races, 0, 1_000_000_000),
+      wins: clampedInt(p.wins, 0, 1_000_000_000),
+      lastDailyClaim: typeof p.lastDailyClaim === "string" ? p.lastDailyClaim.slice(0, 16) : "",
     };
   } catch {
     return fallback;
@@ -378,15 +483,19 @@ export function loadWallet(): Wallet {
 }
 
 export function saveWallet(wallet: Wallet): Wallet {
+  const races = clampedInt(wallet.races, 0, 1_000_000_000);
   const clean: Wallet = {
-    coins: Math.max(0, Math.floor(wallet.coins)),
-    ownedCars: wallet.ownedCars.includes(DEFAULT_CAR_ID)
-      ? wallet.ownedCars
-      : [DEFAULT_CAR_ID, ...wallet.ownedCars],
-    races: Math.max(0, Math.floor(wallet.races)),
-    wins: Math.max(0, Math.floor(wallet.wins)),
-    lastDailyClaim: wallet.lastDailyClaim,
+    coins: clampedInt(wallet.coins, 0, 1_000_000_000),
+    ownedCars: [
+      ...new Set(
+        (wallet.ownedCars ?? []).filter((id) => typeof id === "string" && id in CAR_META)
+      ),
+    ],
+    races,
+    wins: Math.min(races, clampedInt(wallet.wins, 0, 1_000_000_000)),
+    lastDailyClaim: typeof wallet.lastDailyClaim === "string" ? wallet.lastDailyClaim.slice(0, 16) : "",
   };
+  if (!clean.ownedCars.includes(DEFAULT_CAR_ID)) clean.ownedCars.unshift(DEFAULT_CAR_ID);
   safeSet(WALLET_KEY, JSON.stringify(clean));
   return clean;
 }
@@ -475,8 +584,14 @@ export function loadDriveRecords(): Record<string, DriveRecord> {
   const raw = safeGet(DRIVE_KEY);
   if (!raw) return {};
   try {
-    const p = JSON.parse(raw) as Record<string, DriveRecord>;
-    return p && typeof p === "object" ? p : {};
+    const p = JSON.parse(raw) as unknown;
+    if (!isRecord(p)) return {};
+    const map: Record<string, DriveRecord> = {};
+    for (const value of Object.values(p)) {
+      const record = sanitizeDriveRecord(value);
+      if (record) map[record.trackId] = record;
+    }
+    return map;
   } catch {
     return {};
   }
@@ -487,18 +602,25 @@ export function saveDriveResult(
   timeSeconds: number,
   placement: number
 ): { records: Record<string, DriveRecord>; isBest: boolean; record: DriveRecord } {
+  const safeTrackId = (typeof trackId === "string" && trackId ? trackId : "unknown").slice(0, 32);
+  const safeTime =
+    typeof timeSeconds === "number" && Number.isFinite(timeSeconds) && timeSeconds > 0
+      ? Math.min(timeSeconds, 86_400)
+      : 0;
   const map = loadDriveRecords();
-  const existing = map[trackId];
+  const existing = map[safeTrackId];
   const isBest =
-    !existing || existing.bestTimeSeconds === null || (timeSeconds > 0 && timeSeconds < existing.bestTimeSeconds);
+    safeTime > 0 &&
+    (!existing || existing.bestTimeSeconds === null || safeTime < existing.bestTimeSeconds);
   const record: DriveRecord = {
-    trackId,
-    bestTimeSeconds: isBest ? Number(timeSeconds.toFixed(2)) : existing?.bestTimeSeconds ?? null,
+    trackId: safeTrackId,
+    bestTimeSeconds: isBest ? Number(safeTime.toFixed(2)) : existing?.bestTimeSeconds ?? null,
     races: (existing?.races ?? 0) + 1,
     wins: (existing?.wins ?? 0) + (placement === 1 ? 1 : 0),
     updatedAt: Date.now(),
   };
-  map[trackId] = record;
+  record.wins = Math.min(record.wins, record.races);
+  map[safeTrackId] = record;
   safeSet(DRIVE_KEY, JSON.stringify(map));
   return { records: map, isBest, record };
 }

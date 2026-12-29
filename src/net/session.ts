@@ -2,6 +2,7 @@ import type { DifficultyId, GameMode } from "../game/types";
 import {
   MAX_ONLINE_PLAYERS,
   PROTOCOL_VERSION,
+  normalizeRoomCode,
   randomRoomCode,
   type NetPlayer,
   type RacerNetState,
@@ -43,7 +44,7 @@ export interface SessionSnapshot {
 
 export interface SessionCallbacks {
   onUpdate: (snapshot: SessionSnapshot) => void;
-  onStart: (mode: GameMode, difficulty: DifficultyId) => void;
+  onStart: (mode: GameMode, difficulty: DifficultyId, startAt: number) => void;
   onRemoteState: (playerId: string, state: RacerNetState) => void;
   onRemoteGone?: (playerId: string) => void;
 }
@@ -90,8 +91,11 @@ export class MultiplayerSession {
   private relay = "";
 
   private lastSeen = new Map<string, number>();
+  private lastStateSentAt = new Map<string, number>();
   private lastRosterAt = 0;
   private lastStartAt = 0;
+  private pendingStartAt = 0;
+  private pendingStartTimer: ReturnType<typeof setTimeout> | null = null;
 
   private helloTimer: ReturnType<typeof setInterval> | null = null;
   private rosterTimer: ReturnType<typeof setInterval> | null = null;
@@ -181,7 +185,7 @@ export class MultiplayerSession {
     this.reset();
     this.phase = "connecting";
     this.transportKind = kind;
-    this.roomCode = rawCode;
+    this.roomCode = normalizeRoomCode(rawCode);
     this.emit();
 
     await this.openTransport();
@@ -204,15 +208,36 @@ export class MultiplayerSession {
     if (mode) this.mode = mode;
     if (difficulty) this.difficulty = difficulty;
     this.phase = "racing";
-    this.lastStartAt = Date.now();
+    const startAt = Date.now() + 1200;
+    this.lastStartAt = startAt;
     this.publish({
       t: "start",
       mode: this.mode,
       difficulty: this.difficulty,
+      startAt,
     });
     this.broadcastRoster();
-    this.callbacks.onStart(this.mode, this.difficulty);
+    this.scheduleStart(startAt, this.mode, this.difficulty);
     this.emit();
+  }
+
+  private scheduleStart(startAt: number, mode: GameMode, difficulty: DifficultyId): void {
+    if (this.pendingStartTimer) clearTimeout(this.pendingStartTimer);
+    this.pendingStartAt = startAt;
+    const delay = Math.max(0, Math.min(5_000, startAt - Date.now()));
+    this.pendingStartTimer = setTimeout(() => {
+      this.pendingStartTimer = null;
+      this.pendingStartAt = 0;
+      if (!this.isActive) return;
+      this.callbacks.onStart(mode, difficulty, startAt);
+      this.emit();
+    }, delay);
+  }
+
+  private cancelPendingStart(): void {
+    if (this.pendingStartTimer) clearTimeout(this.pendingStartTimer);
+    this.pendingStartTimer = null;
+    this.pendingStartAt = 0;
   }
 
   /** Called when the race ends locally so the room drops back to the lobby state. */
@@ -225,7 +250,16 @@ export class MultiplayerSession {
 
   sendState(state: RacerNetState): void {
     if (!this.isActive) return;
-    this.publish({ t: "state", state });
+    const clean: RacerNetState = {
+      x: Number.isFinite(state.x) ? Math.max(0, Math.min(100_000, state.x)) : 0,
+      vx: Number.isFinite(state.vx) ? Math.max(0, Math.min(80, state.vx)) : 0,
+      finished: Boolean(state.finished),
+      finishTime:
+        state.finishTime !== null && Number.isFinite(state.finishTime)
+          ? Math.max(0, Math.min(3_600, state.finishTime))
+          : null,
+    };
+    this.publish({ t: "state", state: clean });
   }
 
   leave(reason?: string): void {
@@ -381,13 +415,21 @@ export class MultiplayerSession {
         this.handleRoster(env.from, env.ev);
         return;
       case "start":
-        this.handleStart(env.from, env.ev.mode, env.ev.difficulty);
+        this.handleStart(env.from, env.ev.mode, env.ev.difficulty, env.ev.startAt);
         return;
-      case "state":
+      case "state": {
         if (!this.isActive) return;
+        // Ignore states from non-members and stale/out-of-order packets (QoS 0 can reorder).
+        const known = env.from === this.hostId || this.players.some((p) => p.id === env.from);
+        if (!known) return;
+        const sentAt = Number.isFinite(env.sentAt) ? env.sentAt : 0;
+        const previous = this.lastStateSentAt.get(env.from) ?? 0;
+        if (sentAt > 0 && sentAt < previous) return;
+        if (sentAt > 0) this.lastStateSentAt.set(env.from, sentAt);
         this.lastSeen.set(env.from, Date.now());
         this.callbacks.onRemoteState(env.from, env.ev.state);
         return;
+      }
       case "bye":
         this.handleBye(env.from);
         return;
@@ -428,7 +470,11 @@ export class MultiplayerSession {
     if (this.hostId && this.hostId !== from) return;
 
     this.hostId = from;
-    this.players = ev.players.slice(0, MAX_ONLINE_PLAYERS);
+    this.players = ev.players.slice(0, MAX_ONLINE_PLAYERS).map((p) => ({
+      ...p,
+      name: sanitizePeerName(p.name),
+      carId: typeof p.carId === "string" && p.carId.length <= 32 ? p.carId : "phantom",
+    }));
     this.mode = ev.mode;
     this.difficulty = ev.difficulty;
     this.lastRosterAt = Date.now();
@@ -439,17 +485,21 @@ export class MultiplayerSession {
     this.emit();
   }
 
-  private handleStart(from: string, mode: GameMode, difficulty: DifficultyId): void {
+  private handleStart(from: string, mode: GameMode, difficulty: DifficultyId, startAt?: number): void {
     if (!this.hostId) this.hostId = from;
     if (from !== this.hostId) return;
     this.lastRosterAt = Date.now();
     if (this.isHost) return;
-    if (Date.now() - this.lastStartAt < 2500) return;
-    this.lastStartAt = Date.now();
+    const effectiveStartAt =
+      typeof startAt === "number" && Number.isFinite(startAt) ? startAt : Date.now();
+    // De-dupe repeated start packets while still allowing a host restart after a race.
+    if (effectiveStartAt === this.pendingStartAt || effectiveStartAt === this.lastStartAt) return;
+    if (!this.pendingStartAt && Date.now() - this.lastStartAt < 2500 && effectiveStartAt <= this.lastStartAt + 2500) return;
+    this.lastStartAt = effectiveStartAt;
     this.mode = mode;
     this.difficulty = difficulty;
     this.phase = "racing";
-    this.callbacks.onStart(mode, difficulty);
+    this.scheduleStart(effectiveStartAt, mode, difficulty);
     this.emit();
   }
 
@@ -483,6 +533,7 @@ export class MultiplayerSession {
   }
 
   private stopLoops(): void {
+    this.cancelPendingStart();
     for (const timer of [this.helloTimer, this.rosterTimer]) {
       if (timer) clearInterval(timer);
     }
@@ -519,13 +570,16 @@ export class MultiplayerSession {
     this.transportStatus = "idle";
     this.statusDetail = null;
     this.lastSeen.clear();
+    this.lastStateSentAt.clear();
+    this.cancelPendingStart();
     this.lastRosterAt = 0;
     this.lastStartAt = 0;
     this.joinDeadline = 0;
   }
 }
 
-function sanitizePeerName(raw: string): string {
-  const cleaned = raw.toUpperCase().replace(/[^A-Z0-9_-]/g, "").slice(0, 8);
+function sanitizePeerName(raw: unknown): string {
+  const text = typeof raw === "string" ? raw : "";
+  const cleaned = text.toUpperCase().replace(/[^A-Z0-9_-]/g, "").slice(0, 8);
   return cleaned || "DRIVER";
 }

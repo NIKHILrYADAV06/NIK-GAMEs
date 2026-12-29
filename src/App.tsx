@@ -352,6 +352,10 @@ export function App() {
 
     setHud(engine.buildSnapshot());
 
+    // Cache the 2D context once for the life of this loop instead of
+    // re-requesting it on every animation frame.
+    const stageCtx = canvasRef.current?.getContext("2d") ?? null;
+
     let rafId = 0;
     let lastTime = performance.now();
 
@@ -368,21 +372,17 @@ export function App() {
       const player = engine.getPlayer();
       audio.setEngine(player.displayVx, engine.phase === "racing", engine.nitroVisual > 0.25);
 
-      const canvas = canvasRef.current;
       const { width, height, dpr } = canvasSizeRef.current;
-      if (canvas && width > 0 && height > 0) {
-        const ctx = canvas.getContext("2d");
-        if (ctx) {
-          ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
-          const use3d =
-            renderModeRef.current === "3d" &&
-            renderer3d !== null &&
-            renderer3d.isWebGLAvailable();
-          if (use3d) {
-            renderer3d.render(width, height, dpr, engine, ctx);
-          } else {
-            renderer.render(ctx, width, height, engine);
-          }
+      if (stageCtx && width > 0 && height > 0) {
+        stageCtx.setTransform(dpr, 0, 0, dpr, 0, 0);
+        const use3d =
+          renderModeRef.current === "3d" &&
+          renderer3d !== null &&
+          renderer3d.isWebGLAvailable();
+        if (use3d) {
+          renderer3d.render(width, height, dpr, engine, stageCtx);
+        } else {
+          renderer.render(stageCtx, width, height, engine);
         }
       }
 
