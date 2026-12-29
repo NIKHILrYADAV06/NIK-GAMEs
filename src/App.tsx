@@ -15,7 +15,6 @@ import { RaceAudio } from "./game/audio";
 import { HomeMusic, USER_TRACK_CREDIT } from "./game/music";
 import { TYPING_PLACEMENT_COINS, getCarById } from "./game/constants";
 import { DriveGame, type DriveRaceResult } from "./drive/DriveGame";
-import { PixelGame } from "./pixel/PixelGame";
 import { TypingRaceEngine } from "./game/engine";
 import { RaceRenderer } from "./game/renderer";
 import { RaceRenderer3D } from "./game/renderer3d";
@@ -109,17 +108,11 @@ function triggerHaptic(kind: "key" | "typo" | "word" | "nitro" | "overtake" | "f
   }
 }
 
-interface NikRaceAppProps {
-  initialDriverName: string;
-  onDriverNameChange: (name: string) => void;
-  onSwitchToPixel: () => void;
-}
-
-function NikRaceApp({ initialDriverName, onDriverNameChange, onSwitchToPixel }: NikRaceAppProps) {
+export function App() {
   const initialPrefs = useMemo(() => loadPrefs(), []);
   const [mode, setMode] = useState<GameMode>(initialPrefs.mode);
   const [difficulty, setDifficulty] = useState<DifficultyId>(initialPrefs.difficulty);
-  const [driverName, setDriverName] = useState<string>(initialDriverName);
+  const [driverName, setDriverName] = useState<string>(initialPrefs.name);
   const [carId, setCarId] = useState<string>(initialPrefs.carId);
   const [wordPack, setWordPack] = useState<WordPackId>(initialPrefs.wordPack);
   const [customText, setCustomText] = useState<string>(initialPrefs.customText);
@@ -933,12 +926,11 @@ function NikRaceApp({ initialDriverName, onDriverNameChange, onSwitchToPixel }: 
       setDriverName(raw);
       const clean = sanitizeDriverName(raw);
       persistPrefs({ name: clean });
-      onDriverNameChange(clean);
       if (lastSavedId) {
         setHighScores(renameHighScore(lastSavedId, clean));
       }
     },
-    [lastSavedId, onDriverNameChange, persistPrefs]
+    [lastSavedId, persistPrefs]
   );
 
   const handleClearScores = useCallback(() => {
@@ -1116,7 +1108,6 @@ function NikRaceApp({ initialDriverName, onDriverNameChange, onSwitchToPixel }: 
               audioRef.current?.unlock();
               setDriveOpen(true);
             }}
-            onOpenPixel={onSwitchToPixel}
             previewLivery={effectiveLivery}
             driveTrackId={driveTrackId}
             onSelectDriveTrack={setDriveTrackId}
@@ -1281,43 +1272,6 @@ function NikRaceApp({ initialDriverName, onDriverNameChange, onSwitchToPixel }: 
         />
       )}
     </main>
-  );
-}
-
-function readInitialGame(): "pixel" | "race" {
-  if (typeof window === "undefined") return "pixel";
-  const g = new URLSearchParams(window.location.search).get("game");
-  if (g === "race" || g === "nik-race") return "race";
-  return "pixel";
-}
-
-export function App() {
-  const [activeGame, setActiveGame] = useState<"pixel" | "race">(() => readInitialGame());
-  const [driverName, setDriverName] = useState<string>(() => loadPrefs().name);
-
-  const handleDriverNameChange = useCallback((raw: string) => {
-    const clean = sanitizeDriverName(raw);
-    setDriverName(clean);
-    const prefs = loadPrefs();
-    savePrefs({ ...prefs, name: clean });
-  }, []);
-
-  if (activeGame === "pixel") {
-    return (
-      <PixelGame
-        driverName={driverName}
-        onDriverNameChange={handleDriverNameChange}
-        onSwitchToRace={() => setActiveGame("race")}
-      />
-    );
-  }
-
-  return (
-    <NikRaceApp
-      initialDriverName={driverName}
-      onDriverNameChange={handleDriverNameChange}
-      onSwitchToPixel={() => setActiveGame("pixel")}
-    />
   );
 }
 
