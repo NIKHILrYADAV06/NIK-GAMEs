@@ -17,40 +17,34 @@ interface GarageModalProps {
 }
 
 const STRIPE_LABEL: Record<StripeStyle, string> = {
-  twin: "Twin",
-  center: "Centre",
-  offset: "Offset",
-  none: "Clean",
+  twin: "TWIN",
+  center: "MID",
+  offset: "SIDE",
+  none: "NONE",
 };
 const WING_LABEL: Record<WingStyle, string> = {
-  gt: "GT Wing",
-  swan: "Swan Neck",
-  ducktail: "Ducktail",
+  gt: "GT",
+  swan: "SWAN",
+  ducktail: "DUCK",
 };
 
 function StatBar({ label, value, tone }: { label: string; value: number; tone: string }) {
-  const pct = Math.max(4, Math.min(100, value));
+  const pct = Math.max(8, Math.min(100, value));
   return (
     <div className="flex items-center gap-2">
-      <span className="font-display w-8 text-[8.5px] font-bold tracking-[0.14em] text-white/45 uppercase">{label}</span>
-      <div className="h-1.5 flex-1 overflow-hidden rounded-full bg-white/10">
-        <div className="h-full rounded-full transition-all duration-300" style={{ width: `${pct}%`, backgroundColor: tone }} />
+      <span className="font-mono-race w-8 text-[9px] font-bold text-[#a89fc4] uppercase">{label}</span>
+      <div className="pixel-well h-3 flex-1 overflow-hidden p-0.5">
+        <div className="pixel-seg-bar h-full transition-all duration-200" style={{ width: `${pct}%`, color: tone }} />
       </div>
-      <span className="font-mono-race w-7 text-right text-[9px] text-white/60">{Math.round(value)}</span>
+      <span className="font-mono-race w-7 text-right text-[9px] font-bold text-[#f8f4e6]">{Math.round(value)}</span>
     </div>
   );
 }
 
-function SwatchRow({
-  label,
-  children,
-}: {
-  label: string;
-  children: React.ReactNode;
-}) {
+function SwatchRow({ label, children }: { label: string; children: React.ReactNode }) {
   return (
     <div>
-      <p className="font-display text-[9px] font-bold tracking-[0.22em] text-white/40 uppercase">{label}</p>
+      <p className="font-mono-race text-[9px] font-bold tracking-[0.12em] text-[#a89fc4] uppercase">{label}</p>
       <div className="mt-1.5 flex flex-wrap gap-1.5">{children}</div>
     </div>
   );
@@ -75,8 +69,8 @@ export function GarageModal({
       aria-label={title}
       aria-pressed={active}
       className={cn(
-        "h-9 w-9 cursor-pointer rounded-full border-2 transition active:scale-90",
-        active ? "border-white shadow-[0_0_0_2px_rgba(255,255,255,0.35)]" : "border-white/25 hover:border-white/70"
+        "h-8 w-8 cursor-pointer border-2 shadow-[2px_2px_0_#040308] active:translate-x-[1px] active:translate-y-[1px]",
+        active ? "border-[#fef08a] ring-2 ring-[#fbbf24]" : "border-[#3a3258] hover:border-[#f8f4e6]"
       )}
       style={{ backgroundColor: hex }}
     />
@@ -87,24 +81,25 @@ export function GarageModal({
       role="dialog"
       aria-modal="true"
       aria-label="Car garage and paint shop"
-      className="fixed inset-0 z-50 flex items-center justify-center bg-black/80 px-3 py-4 backdrop-blur-md sm:px-6"
+      className="fixed inset-0 z-50 flex items-center justify-center bg-[#0b0914]/84 px-3 py-4 sm:px-6"
     >
-      <div className="animate-modal-rise flex max-h-[94dvh] w-full max-w-lg flex-col overflow-hidden rounded-3xl border border-white/20 bg-neutral-950/95 shadow-[0_24px_80px_rgba(0,0,0,0.8)]">
+      <div className="pixel-panel animate-modal-rise flex max-h-[94dvh] w-full max-w-lg flex-col overflow-hidden">
+        <div className="checkered-strip h-2.5 w-full shrink-0 border-b-2 border-[#f8f4e6]" />
         {/* Header */}
-        <div className="flex items-center justify-between gap-2 border-b border-white/10 px-4 py-3">
+        <div className="flex items-center justify-between gap-2 border-b-2 border-[#3a3258] bg-[#1b162d] px-4 py-3">
           <div>
-            <p className="font-display text-sm font-bold italic tracking-[0.14em] text-white uppercase">Garage & Paint Shop</p>
-            <p className="font-mono-race text-[9px] tracking-wide text-neutral-400">EARN COINS IN RACES · CUSTOMIZE ANY CAR YOU OWN</p>
+            <p className="font-display text-xs font-bold text-[#fef08a] uppercase sm:text-sm">PIT GARAGE</p>
+            <p className="font-mono-race mt-0.5 text-[8.5px] text-[#a89fc4]">WIN RACES * BUY CARS * PAINT</p>
           </div>
           <div className="flex items-center gap-1.5">
-            <span className="flex items-center gap-1.5 rounded-full border border-amber-300/40 bg-amber-400/15 px-3 py-1.5 text-[11px] font-bold text-amber-100">
-              <Coins className="h-3.5 w-3.5" /> {coins.toLocaleString()}
+            <span className="font-mono-race flex items-center gap-1.5 border-2 border-[#fbbf24] bg-[#2a1f0b] px-2.5 py-1 text-[10px] font-bold text-[#fef08a]">
+              <Coins className="h-3.5 w-3.5 text-[#fbbf24]" /> {coins.toLocaleString()}
             </span>
             <button
               type="button"
               onClick={onClose}
               aria-label="Close garage"
-              className="tap-icon-sm flex h-8 w-8 cursor-pointer items-center justify-center rounded-full border border-white/15 text-white/70 transition hover:border-white hover:bg-white hover:text-black active:scale-95"
+              className="tap-icon-sm pixel-btn flex h-8 w-8 cursor-pointer items-center justify-center"
             >
               <X className="h-4 w-4" />
             </button>
@@ -112,26 +107,21 @@ export function GarageModal({
         </div>
 
         <div className="min-h-0 flex-1 overflow-y-auto px-4 py-3">
-          {/* Hero: selected car with live customization + stats */}
-          <div className="relative overflow-hidden rounded-2xl border border-white/15 bg-black/60 px-3 py-3">
-            <div
-              aria-hidden
-              className="pointer-events-none absolute -top-16 -right-12 h-40 w-40 rounded-full opacity-25 blur-3xl"
-              style={{ backgroundColor: effective.glow }}
-            />
+          {/* Showcase */}
+          <div className="pixel-well relative overflow-hidden p-3">
             <div className="relative flex items-center gap-3">
               <div className="h-16 w-32 shrink-0 sm:h-20 sm:w-40">
                 <CarPreview livery={effective} idSuffix="garage-hero" />
               </div>
               <div className="min-w-0 flex-1">
-                <p className="font-display truncate text-base font-bold tracking-wider text-white uppercase sm:text-lg">{activeCar.name}</p>
-                <p className="font-mono-race truncate text-[9px] text-neutral-400">
-                  {meta.classLabel} · {activeCar.tagline}
+                <p className="font-display truncate text-xs font-bold text-[#fef08a] uppercase sm:text-sm">{activeCar.name}</p>
+                <p className="font-mono-race truncate text-[8.5px] text-[#a89fc4] uppercase">
+                  {meta.classLabel}
                 </p>
-                <div className="mt-2 space-y-1">
-                  <StatBar label="SPD" value={speedStat} tone="#F87171" />
-                  <StatBar label="HND" value={meta.handling} tone="#38BDF8" />
-                  <StatBar label="NTR" value={meta.nitro} tone="#C084FC" />
+                <div className="mt-2 space-y-1.5">
+                  <StatBar label="SPD" value={speedStat} tone="#ef4444" />
+                  <StatBar label="HND" value={meta.handling} tone="#38bdf8" />
+                  <StatBar label="NTR" value={meta.nitro} tone="#fbbf24" />
                 </div>
               </div>
             </div>
@@ -140,15 +130,15 @@ export function GarageModal({
                 type="button"
                 onClick={() => onBuyCar(activeCar.id)}
                 disabled={coins < meta.price}
-                className="font-display relative mt-3 flex w-full cursor-pointer items-center justify-center gap-2 rounded-xl bg-amber-300 py-2.5 text-xs font-bold tracking-[0.16em] text-black uppercase transition hover:bg-amber-200 active:scale-[0.99] disabled:cursor-not-allowed disabled:bg-white/10 disabled:text-white/40"
+                className="pixel-btn-gold font-display relative mt-3 flex w-full cursor-pointer items-center justify-center gap-2 py-2.5 text-[10px] font-bold uppercase disabled:cursor-not-allowed disabled:border-[#3a3258] disabled:bg-[#1d1831] disabled:text-[#6c6487] disabled:shadow-none"
               >
                 <Coins className="h-4 w-4" />
-                {coins >= meta.price ? `Buy for ${meta.price.toLocaleString()} coins` : `Need ${meta.price.toLocaleString()} coins — race to earn more`}
+                {coins >= meta.price ? `BUY ${meta.price.toLocaleString()} COINS` : `NEED ${meta.price.toLocaleString()}`}
               </button>
             )}
           </div>
 
-          {/* Car grid */}
+          {/* Car Grid */}
           <div className="mt-3 grid grid-cols-3 gap-2">
             {CAR_CATALOG.map((car) => {
               const selected = car.id === activeCar.id;
@@ -164,29 +154,29 @@ export function GarageModal({
                   aria-pressed={selected}
                   aria-label={carOwned ? `Drive the ${car.name}` : `Buy ${car.name} for ${carMeta.price} coins`}
                   className={cn(
-                    "group relative flex cursor-pointer flex-col items-center gap-1 overflow-hidden rounded-2xl border p-1.5 pt-2 transition active:scale-[0.98]",
+                    "group relative flex cursor-pointer flex-col items-center gap-1 border-2 p-1.5 pt-2 shadow-[2px_2px_0_#040308]",
                     selected
-                      ? "border-white bg-white/12 shadow-[0_0_0_1px_rgba(255,255,255,0.6)_inset]"
+                      ? "border-[#fef08a] bg-[#2c244a]"
                       : carOwned
-                        ? "border-white/12 bg-white/[0.04] hover:border-white/40 hover:bg-white/8"
-                        : "border-white/10 bg-black/40 hover:border-amber-200/50"
+                        ? "border-[#3a3258] bg-[#141122] hover:border-[#f8f4e6]"
+                        : "border-[#3a3258] bg-[#0b0914] hover:border-[#fbbf24]"
                   )}
                 >
-                  <span className={cn("h-9 w-full sm:h-11", !carOwned && "opacity-55 saturate-50")}>
+                  <span className={cn("h-9 w-full sm:h-11", !carOwned && "opacity-50")}>
                     <CarPreview livery={previewLivery} idSuffix={`garage-${car.id}`} />
                   </span>
-                  <span className={cn("font-display w-full truncate text-center text-[9px] font-bold tracking-[0.1em] uppercase sm:text-[10px]", selected ? "text-white" : "text-neutral-300 group-hover:text-white")}>
+                  <span className={cn("font-mono-race w-full truncate text-center text-[9px] font-bold uppercase", selected ? "text-[#fef08a]" : "text-[#f8f4e6]")}>
                     {car.name}
                   </span>
                   {carOwned ? (
-                    <span className="font-mono-race w-full truncate text-center text-[8px] text-white/35">{carMeta.classLabel.split("·")[1]?.trim() ?? ""}</span>
+                    <span className="font-mono-race w-full truncate text-center text-[7.5px] text-[#a89fc4]">{carMeta.classLabel.split("·")[1]?.trim() ?? ""}</span>
                   ) : (
-                    <span className="font-mono-race flex w-full items-center justify-center gap-1 text-[8px] text-amber-200/90">
+                    <span className="font-mono-race flex w-full items-center justify-center gap-1 text-[8px] text-[#fbbf24]">
                       <Lock className="h-2.5 w-2.5" /> {carMeta.price.toLocaleString()}
                     </span>
                   )}
                   {selected && (
-                    <span className="absolute top-1.5 right-1.5 flex h-4 w-4 items-center justify-center rounded-full bg-white text-black">
+                    <span className="absolute top-1 right-1 flex h-4 w-4 items-center justify-center border border-[#0b0914] bg-[#fbbf24] text-[#0b0914]">
                       <Check className="h-2.5 w-2.5" strokeWidth={3.5} />
                     </span>
                   )}
@@ -195,28 +185,28 @@ export function GarageModal({
             })}
           </div>
 
-          {/* Paint shop */}
-          <div className={cn("mt-4 space-y-3.5 rounded-2xl border border-white/12 bg-white/[0.03] p-3", !owned && "pointer-events-none opacity-40")}>
-            <p className="font-display text-[10px] font-bold tracking-[0.24em] text-white/70 uppercase">
-              Paint shop — {activeCar.name}
+          {/* Paint Shop */}
+          <div className={cn("pixel-panel-dim mt-4 space-y-3 p-3", !owned && "pointer-events-none opacity-40")}>
+            <p className="font-mono-race text-[10px] font-bold tracking-[0.14em] text-[#fef08a] uppercase">
+              PAINT SHOP * {activeCar.name}
             </p>
-            <SwatchRow label="Body colour">
+            <SwatchRow label="BODY PAINT">
               {PAINT_PRESETS.map((p) => swatchBtn(customization.paint === p.hex, p.hex, p.label, () => set({ paint: p.hex })))}
               <button
                 type="button"
                 onClick={() => set({ paint: null })}
                 aria-pressed={customization.paint === null}
                 className={cn(
-                  "font-display h-9 cursor-pointer rounded-full border px-2.5 text-[8px] font-bold tracking-widest uppercase transition active:scale-95",
-                  customization.paint === null ? "border-white bg-white text-black" : "border-white/25 text-white/60 hover:border-white/60"
+                  "font-mono-race h-8 cursor-pointer border-2 px-2.5 text-[9px] font-bold uppercase",
+                  customization.paint === null ? "border-[#fef08a] bg-[#fbbf24] text-[#0b0914]" : "border-[#3a3258] bg-[#141122] text-[#a89fc4] hover:border-[#f8f4e6]"
                 )}
               >
-                Stock
+                STOCK
               </button>
             </SwatchRow>
 
             <div className="grid grid-cols-2 gap-3">
-              <SwatchRow label="Stripes">
+              <SwatchRow label="STRIPES">
                 {(Object.keys(STRIPE_LABEL) as StripeStyle[]).map((s) => {
                   const active = (customization.stripeStyle ?? activeCar.livery.stripeStyle) === s;
                   return (
@@ -226,8 +216,8 @@ export function GarageModal({
                       onClick={() => set({ stripeStyle: s })}
                       aria-pressed={active}
                       className={cn(
-                        "font-display cursor-pointer rounded-lg border px-2 py-1.5 text-[9px] font-bold tracking-widest uppercase transition active:scale-95",
-                        active ? "border-white bg-white text-black" : "border-white/20 text-white/60 hover:border-white/50 hover:text-white"
+                        "font-mono-race cursor-pointer border-2 px-2 py-1 text-[9px] font-bold uppercase",
+                        active ? "border-[#fef08a] bg-[#fbbf24] text-[#0b0914]" : "border-[#3a3258] bg-[#141122] text-[#a89fc4] hover:border-[#f8f4e6]"
                       )}
                     >
                       {STRIPE_LABEL[s]}
@@ -235,7 +225,7 @@ export function GarageModal({
                   );
                 })}
               </SwatchRow>
-              <SwatchRow label="Rear wing">
+              <SwatchRow label="WING">
                 {(Object.keys(WING_LABEL) as WingStyle[]).map((w) => {
                   const active = (customization.wingStyle ?? activeCar.livery.wingStyle) === w;
                   return (
@@ -245,8 +235,8 @@ export function GarageModal({
                       onClick={() => set({ wingStyle: w })}
                       aria-pressed={active}
                       className={cn(
-                        "font-display cursor-pointer rounded-lg border px-2 py-1.5 text-[9px] font-bold tracking-widest uppercase transition active:scale-95",
-                        active ? "border-white bg-white text-black" : "border-white/20 text-white/60 hover:border-white/50 hover:text-white"
+                        "font-mono-race cursor-pointer border-2 px-2 py-1 text-[9px] font-bold uppercase",
+                        active ? "border-[#fef08a] bg-[#fbbf24] text-[#0b0914]" : "border-[#3a3258] bg-[#141122] text-[#a89fc4] hover:border-[#f8f4e6]"
                       )}
                     >
                       {WING_LABEL[w]}
@@ -257,28 +247,25 @@ export function GarageModal({
             </div>
 
             <div className="grid grid-cols-2 gap-3">
-              <SwatchRow label="Rims (Drive GP)">
+              <SwatchRow label="RIMS (DRIVE)">
                 {RIM_PRESETS.map((r) => swatchBtn(customization.rim === r.hex, r.hex, r.label, () => set({ rim: r.hex })))}
               </SwatchRow>
-              <SwatchRow label="Underglow">
+              <SwatchRow label="UNDERGLOW">
                 {GLOW_PRESETS.map((g) => swatchBtn(customization.glow === g.hex, g.hex, g.label, () => set({ glow: g.hex })))}
               </SwatchRow>
             </div>
-            <p className="text-[9px] leading-snug text-white/35">
-              Paint, stripes, wing and underglow apply in both Typing GP and Drive GP. Rims style your Drive GP wheels.
-            </p>
           </div>
         </div>
 
         {/* Footer */}
-        <div className="flex items-center gap-1.5 border-t border-white/10 px-4 py-3">
-          <span className="font-mono-race min-w-0 flex-1 truncate text-[9px] tracking-wide text-white/40">
-            <span className="text-white/70">{activeCar.name}</span> · {owned ? "READY TO RACE" : "LOCKED — EARN COINS TO BUY"}
+        <div className="flex items-center gap-2 border-t-2 border-[#3a3258] bg-[#1b162d] px-4 py-3">
+          <span className="font-mono-race min-w-0 flex-1 truncate text-[9px] text-[#a89fc4]">
+            <span className="text-[#fef08a]">{activeCar.name}</span> * {owned ? "READY" : "LOCKED"}
           </span>
           <button
             type="button"
             onClick={onClose}
-            className="font-display cursor-pointer rounded-xl bg-white px-4 py-2.5 text-xs font-bold italic tracking-[0.16em] text-black uppercase transition hover:bg-neutral-100 active:translate-y-px"
+            className="pixel-btn-gold font-display cursor-pointer px-4 py-2 text-[10px] font-bold uppercase"
           >
             DONE
           </button>

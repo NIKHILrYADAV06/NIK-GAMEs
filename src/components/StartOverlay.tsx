@@ -46,7 +46,7 @@ interface SegmentOption<T extends string> {
   label: string;
 }
 
-/** iOS-style segmented control: one container, one raised white thumb. */
+/** Chunky 16-bit arcade segmented selector with crisp solid active tab. */
 function Segmented<T extends string>({
   label,
   options,
@@ -62,7 +62,7 @@ function Segmented<T extends string>({
     <div
       role="group"
       aria-label={label}
-      className="flex w-full items-center gap-0.5 rounded-full border border-white/12 bg-white/[0.055] p-[3px] backdrop-blur-md"
+      className="pixel-panel-dim flex w-full items-stretch gap-1 p-1"
     >
       {options.map((option) => {
         const active = option.id === value;
@@ -72,10 +72,11 @@ function Segmented<T extends string>({
             type="button"
             onClick={() => onChange(option.id)}
             aria-pressed={active}
-            className={`font-display flex-1 cursor-pointer rounded-full px-2 py-[7px] text-[10.5px] font-bold tracking-[0.14em] uppercase transition-colors duration-150 sm:text-[11px] ${active
-                ? "bg-white text-black shadow-[0_1px_8px_rgba(0,0,0,0.45)]"
-                : "text-white/45 hover:text-white/80"
-              }`}
+            className={`font-mono-race flex-1 cursor-pointer border-2 px-2 py-[6px] text-[10px] font-bold tracking-[0.08em] uppercase sm:text-[11px] ${
+              active
+                ? "border-[#fef08a] bg-[#fbbf24] text-[#0b0914] shadow-[inset_0_2px_0_#fef9c3,inset_0_-2px_0_#b45309]"
+                : "border-transparent bg-[#1b162d] text-[#a89fc4] hover:border-[#6c6487] hover:text-[#f8f4e6]"
+            }`}
           >
             {option.label}
           </button>
@@ -119,7 +120,6 @@ export function StartOverlay({
   driveTrackId = "riviera",
   onSelectDriveTrack,
 }: StartOverlayProps) {
-  // One switch for the whole home screen: typing controls OR drive controls.
   const [homeMode, setHomeMode] = useState<"typing" | "drive">("typing");
   const isDrive = homeMode === "drive";
   const activeDriveTrack = getTrackById(driveTrackId);
@@ -131,7 +131,6 @@ export function StartOverlay({
     return map;
   }, []);
 
-  // Landscape tip for the 3D chase view on portrait touch devices (text only — no extra button).
   const [portraitTouch, setPortraitTouch] = useState(false);
   useEffect(() => {
     const mq = window.matchMedia("(orientation: portrait) and (pointer: coarse)");
@@ -158,17 +157,17 @@ export function StartOverlay({
 
   return (
     <div className="home-screen pad-short edge-safe absolute inset-0 z-20 overflow-y-auto pt-safe pb-safe">
-      {/* Two soft scrims only — enough contrast for the type, still the track behind */}
-      <div className="pointer-events-none fixed inset-x-0 top-0 h-32 bg-gradient-to-b from-black/85 via-black/35 to-transparent sm:h-40" />
-      <div className="pointer-events-none fixed inset-x-0 bottom-0 h-72 bg-gradient-to-t from-black/95 via-black/70 to-transparent sm:h-80" />
+      {/* Hard-edged dark arcade top/bottom contrast scrims */}
+      <div className="pointer-events-none fixed inset-x-0 top-0 h-28 bg-gradient-to-b from-[#0b0914]/90 via-[#0b0914]/45 to-transparent sm:h-36" />
+      <div className="pointer-events-none fixed inset-x-0 bottom-0 h-72 bg-gradient-to-t from-[#0b0914]/95 via-[#0b0914]/78 to-transparent sm:h-80" />
 
-      <div className="relative z-10 mx-auto flex min-h-full w-full max-w-[26rem] flex-col justify-between gap-4 sm:max-w-md">
-        {/* ---- Brand + the only two controls that belong up here ---- */}
+      <div className="relative z-10 mx-auto flex min-h-full w-full max-w-[27rem] flex-col justify-between gap-3 sm:max-w-md sm:gap-4">
+        {/* ---- Top arcade bezel strip ---- */}
         <div className="flex items-center justify-between gap-2 pt-1">
-          <div className="flex items-center gap-2">
-            <span className="checkered-strip h-2.5 w-6 rounded-[2px]" aria-hidden />
-            <span className="font-display text-[10px] font-bold tracking-[0.34em] text-white/55 uppercase">
-              Nik Race
+          <div className="pixel-panel-dim flex items-center gap-2 px-2 py-1">
+            <span className="checkered-strip h-3 w-7 border border-[#f8f4e6]" aria-hidden />
+            <span className="font-mono-race text-[10px] font-bold tracking-[0.14em] text-[#fef08a] uppercase">
+              NIK RACE
             </span>
           </div>
 
@@ -177,16 +176,16 @@ export function StartOverlay({
               type="button"
               onClick={onOpenGarage}
               aria-label={`${coins} coins — open garage to spend coins`}
-              className="tap-pill flex cursor-pointer items-center gap-1.5 rounded-full border border-amber-300/40 bg-amber-400/15 px-2.5 py-1.5 text-[10px] font-bold text-amber-100 backdrop-blur-md transition hover:border-amber-200/70 active:scale-95"
+              className="tap-pill pixel-btn flex cursor-pointer items-center gap-1.5 border-[#fbbf24] bg-[#2a1f0b] px-2.5 py-1 text-[10px] font-bold text-[#fef08a]"
             >
-              <Coins className="h-3 w-3" />
-              <span className="font-display">{coins.toLocaleString()}</span>
+              <Coins className="h-3.5 w-3.5 text-[#fbbf24]" />
+              <span className="font-mono-race">{coins.toLocaleString()}</span>
             </button>
             <button
               type="button"
               onClick={onOpenTrackConfig}
               aria-label="Open tune settings — track theme, word packs and ghost"
-              className="tap-icon flex h-8 w-8 cursor-pointer items-center justify-center rounded-full border border-white/15 bg-black/55 text-white/70 backdrop-blur-md transition hover:border-white/50 hover:text-white active:scale-95"
+              className="tap-icon pixel-btn flex h-8 w-8 cursor-pointer items-center justify-center text-[#f8f4e6]"
             >
               <SlidersHorizontal className="h-3.5 w-3.5" />
             </button>
@@ -195,36 +194,36 @@ export function StartOverlay({
               type="button"
               onClick={onToggleMute}
               aria-label={muted ? "Unmute sound" : "Mute sound"}
-              className="tap-icon flex h-8 w-8 cursor-pointer items-center justify-center rounded-full border border-white/15 bg-black/55 text-white/70 backdrop-blur-md transition hover:border-white/50 hover:text-white active:scale-95"
+              className="tap-icon pixel-btn flex h-8 w-8 cursor-pointer items-center justify-center text-[#f8f4e6]"
             >
               {muted ? <VolumeX className="h-3.5 w-3.5 opacity-60" /> : <Volume2 className="h-3.5 w-3.5" />}
             </button>
           </div>
         </div>
 
-        {/* ---- Hero ---- */}
+        {/* ---- Arcade Title Hero ---- */}
         <div className="flex flex-col items-center text-center">
-          <span className="font-mono-race text-[9px] font-semibold tracking-[0.46em] text-white/45 uppercase sm:text-[10px]">
+          <span className="pixel-logo-sub font-mono-race inline-block border-2 border-[#fbbf24] bg-[#0b0914]/85 px-2.5 py-0.5 text-[9px] font-bold tracking-[0.2em] text-[#fbbf24] uppercase sm:text-[10px]">
             {isDrive ? "DRIVE GRAND PRIX" : "TYPING GRAND PRIX"}
           </span>
-          <h1 className="short-type font-display mt-1 bg-gradient-to-b from-white via-white to-neutral-400 bg-clip-text pr-1 text-[clamp(2.75rem,12vw,4.75rem)] font-bold italic leading-[0.92] tracking-[-0.02em] text-transparent">
+          <h1 className="short-type pixel-logo mt-2.5 text-[clamp(1.9rem,8.8vw,3.1rem)] leading-[1.08] tracking-[0.04em]">
             NIK RACE
           </h1>
-          <p className="hide-short mt-2 max-w-[20rem] text-[11px] leading-relaxed text-white/45">
-            {isDrive ? "Steer the 3D chase · Draft rivals · Burn nitro" : "Type to surge · Draft rivals · Shift for Nitro"}
+          <p className="hide-short pixel-logo-sub font-mono-race mt-2 max-w-[22rem] text-[10px] leading-relaxed text-[#f8f4e6]/80 uppercase">
+            {isDrive ? "STEER 3D CHASE * DRAFT * NITRO" : "TYPE FAST * DRAFT RIVALS * SHIFT NITRO"}
           </p>
           {portraitTouch && (
-            <p className="font-display mt-1.5 flex items-center gap-1 text-[9px] font-bold tracking-[0.18em] text-sky-200/80 uppercase">
-              <RotateCw className="h-3 w-3" /> Rotate to landscape for full 3D view
+            <p className="font-mono-race mt-1.5 flex items-center gap-1 border border-[#38bdf8] bg-[#0b0914]/90 px-2 py-0.5 text-[9px] font-bold text-[#7dd3fc] uppercase">
+              <RotateCw className="h-3 w-3" /> ROTATE FOR LANDSCAPE 3D
             </p>
           )}
         </div>
 
-        {/* ---- Everything you tune, stacked, then one button ---- */}
-        <div className="tight-short flex w-full flex-col items-stretch gap-2.5 sm:gap-3">
-          {/* Driver card: your callsign, your car, one tap into the garage */}
-          <div className="flex items-center gap-3 rounded-2xl border border-white/12 bg-white/[0.055] px-3 py-2 backdrop-blur-md transition hover:border-white/25">
-            <span className="h-8 w-14 shrink-0">
+        {/* ---- Control deck ---- */}
+        <div className="tight-short flex w-full flex-col items-stretch gap-2 sm:gap-2.5">
+          {/* Driver callsign + pixel car card */}
+          <div className="pixel-panel-dim flex items-center gap-3 px-2.5 py-2">
+            <span className="pixel-well h-10 w-20 shrink-0 p-1">
               <CarPreview livery={previewLivery ?? activeCar.livery} idSuffix="home-driver" />
             </span>
             <div className="min-w-0 flex-1">
@@ -233,15 +232,15 @@ export function StartOverlay({
                 maxLength={8}
                 value={driverName}
                 aria-label="Driver callsign"
-                placeholder="YOUR NAME"
+                placeholder="PLAYER 1"
                 onChange={(e) => onDriverNameChange(e.target.value.toUpperCase().replace(/[^A-Z0-9_-]/g, ""))}
                 onKeyDown={(e) => {
                   if (e.key === "Enter") e.currentTarget.blur();
                 }}
-                className="no-zoom font-display w-full bg-transparent text-sm font-bold tracking-[0.14em] text-white uppercase outline-none placeholder:tracking-[0.18em] placeholder:text-white/25"
+                className="no-zoom font-display w-full bg-transparent text-xs font-bold tracking-[0.08em] text-[#fef08a] uppercase outline-none placeholder:text-[#6c6487] sm:text-sm"
               />
-              <p className="font-mono-race truncate text-[9px] tracking-[0.2em] text-white/35 uppercase">
-                {activeCar.name} · {activeCar.tagline}
+              <p className="font-mono-race truncate text-[9px] text-[#a89fc4] uppercase">
+                {activeCar.name} * {activeCar.tagline}
               </p>
             </div>
             <button
@@ -249,15 +248,15 @@ export function StartOverlay({
               onClick={onOpenGarage}
               aria-label={`Open car garage — currently driving ${activeCar.name}`}
               title="Change car"
-              className="tap-icon-sm group flex h-8 w-8 shrink-0 cursor-pointer items-center justify-center rounded-full border border-white/12 text-white/55 transition hover:border-white/60 hover:text-white active:scale-95"
+              className="tap-icon-sm pixel-btn flex h-8 w-8 shrink-0 cursor-pointer items-center justify-center text-[#fef08a]"
             >
-              <ChevronRight className="h-4 w-4 transition-transform group-hover:translate-x-0.5" />
+              <ChevronRight className="h-4 w-4" />
             </button>
           </div>
 
-          {/* One switch for the whole screen: typing controls OR drive controls */}
+          {/* Typing vs Drive 3D mode switch */}
           <div
-            className="flex w-full items-center gap-0.5 rounded-full border border-white/12 bg-white/[0.055] p-[3px] backdrop-blur-md"
+            className="pixel-panel-dim flex w-full items-stretch gap-1 p-1"
             role="group"
             aria-label="Choose race style"
           >
@@ -265,21 +264,31 @@ export function StartOverlay({
               type="button"
               onClick={() => setHomeMode("typing")}
               aria-pressed={!isDrive}
-              className={`font-display flex flex-1 cursor-pointer items-center justify-center gap-1.5 rounded-full px-2 py-[7px] text-[10.5px] font-bold tracking-[0.14em] uppercase transition-colors duration-150 sm:text-[11px] ${!isDrive ? "bg-white text-black shadow-[0_1px_8px_rgba(0,0,0,0.45)]" : "text-white/45 hover:text-white/80"}`}
+              className={`font-mono-race flex flex-1 cursor-pointer items-center justify-center gap-1.5 border-2 px-2 py-[6px] text-[10px] font-bold tracking-[0.08em] uppercase sm:text-[11px] ${
+                !isDrive
+                  ? "border-[#fef08a] bg-[#fbbf24] text-[#0b0914] shadow-[inset_0_2px_0_#fef9c3,inset_0_-2px_0_#b45309]"
+                  : "border-transparent bg-[#1b162d] text-[#a89fc4] hover:border-[#6c6487] hover:text-[#f8f4e6]"
+              }`}
             >
               <Keyboard className="h-3.5 w-3.5" />
-              Typing
+              TYPING
             </button>
             <button
               type="button"
               onClick={() => setHomeMode("drive")}
               aria-pressed={isDrive}
               aria-label="Drive GP — steer a 3D car with chase camera, AI rivals and nitro"
-              className={`font-display flex flex-1 cursor-pointer items-center justify-center gap-1.5 rounded-full px-2 py-[7px] text-[10.5px] font-bold tracking-[0.14em] uppercase transition-colors duration-150 sm:text-[11px] ${isDrive ? "bg-white text-black shadow-[0_1px_8px_rgba(0,0,0,0.45)]" : "text-white/45 hover:text-white/80"}`}
+              className={`font-mono-race flex flex-1 cursor-pointer items-center justify-center gap-1.5 border-2 px-2 py-[6px] text-[10px] font-bold tracking-[0.08em] uppercase sm:text-[11px] ${
+                isDrive
+                  ? "border-[#fef08a] bg-[#fbbf24] text-[#0b0914] shadow-[inset_0_2px_0_#fef9c3,inset_0_-2px_0_#b45309]"
+                  : "border-transparent bg-[#1b162d] text-[#a89fc4] hover:border-[#6c6487] hover:text-[#f8f4e6]"
+              }`}
             >
               <CarIcon className="h-3.5 w-3.5" />
-              Drive
-              <span className={`rounded-full px-1.5 py-px text-[7.5px] font-bold tracking-widest ${isDrive ? "bg-black/15 text-black/70" : "bg-emerald-400/25 text-emerald-200"}`}>3D</span>
+              DRIVE
+              <span className={`border px-1 py-px text-[8px] font-bold ${isDrive ? "border-[#0b0914] bg-[#0b0914] text-[#fef08a]" : "border-[#34d399] bg-[#052e23] text-[#34d399]"}`}>
+                3D
+              </span>
             </button>
           </div>
 
@@ -295,21 +304,25 @@ export function StartOverlay({
                       type="button"
                       onClick={() => onSelectDriveTrack?.(t.id)}
                       aria-pressed={active}
-                      className={`cursor-pointer rounded-2xl border px-3 py-2 text-left backdrop-blur-md transition active:scale-[0.98] ${active ? "border-white bg-white/16" : "border-white/12 bg-black/45 hover:border-white/40"}`}
+                      className={`cursor-pointer border-2 px-2.5 py-2 text-left shadow-[3px_3px_0_#040308] ${
+                        active
+                          ? "border-[#fef08a] bg-[#2a2248] text-[#fef08a]"
+                          : "border-[#3a3258] bg-[#141122]/95 text-[#f8f4e6] hover:border-[#a89fc4]"
+                      }`}
                     >
                       <span className="flex items-center gap-1.5">
                         <Flag className="h-3 w-3 shrink-0" style={{ color: t.colors.accent }} />
-                        <span className="font-display truncate text-[10.5px] font-bold tracking-wide">{t.name}</span>
+                        <span className="font-mono-race truncate text-[10px] font-bold uppercase">{t.name}</span>
                       </span>
-                      <span className="font-mono-race mt-0.5 block text-[8.5px] tracking-wider text-white/45 uppercase">
-                        {t.laps} laps · {km} km · ×{t.rewardMult.toFixed(2)} coins
+                      <span className="font-mono-race mt-0.5 block text-[8.5px] text-[#a89fc4] uppercase">
+                        {t.laps}L * {km}KM * x{t.rewardMult.toFixed(1)}
                       </span>
                     </button>
                   );
                 })}
               </div>
-              <p className="font-mono-race text-center text-[9px] tracking-[0.14em] text-white/40 uppercase">
-                {activeCar.name} · {activeCarMeta.classLabel} · {Math.round(activeCarMeta.topSpeedMps * 3.6)} km/h top
+              <p className="font-mono-race text-center text-[9px] text-[#a89fc4] uppercase">
+                {activeCar.name} * {activeCarMeta.classLabel} * {Math.round(activeCarMeta.topSpeedMps * 3.6)} KM/H
               </p>
             </div>
           ) : (
@@ -319,8 +332,8 @@ export function StartOverlay({
                 value={mode}
                 onChange={onSelectMode}
                 options={[
-                  { id: "gp", label: "Grand Prix" },
-                  { id: "blitz", label: "Blitz 60s" },
+                  { id: "gp", label: "GRAND PRIX" },
+                  { id: "blitz", label: "BLITZ 60S" },
                 ]}
               />
               <Segmented<DifficultyId>
@@ -332,64 +345,75 @@ export function StartOverlay({
             </>
           )}
 
-          {/* Primary CTA — one button, matches the selected style */}
+          {/* Primary Arcade START Button */}
           <button
             type="button"
             onClick={isDrive ? onOpenDrive : waitingForHost ? onOpenOnline : onStart}
             aria-label={isDrive ? `Start Drive GP on ${activeDriveTrack.name}` : undefined}
-            className={`group relative mt-0.5 flex w-full cursor-pointer items-center justify-center gap-2 overflow-hidden rounded-2xl px-5 py-3.5 transition active:translate-y-[1px] active:scale-[0.99] sm:py-4 ${!isDrive && waitingForHost
-                ? "border border-white/25 bg-white/10 text-white backdrop-blur-md hover:bg-white/15"
-                : "bg-white text-black shadow-[0_16px_40px_rgba(255,255,255,0.18)] hover:bg-neutral-100"
-              }`}
+            className={`group relative mt-0.5 flex w-full cursor-pointer items-center justify-center gap-2.5 overflow-hidden px-5 py-3.5 sm:py-4 ${
+              !isDrive && waitingForHost
+                ? "pixel-btn text-[#fef08a]"
+                : "pixel-btn-gold"
+            }`}
           >
             {(!waitingForHost || isDrive) && (
-              <span className="animate-nitro-shimmer pointer-events-none absolute inset-y-0 w-24 bg-gradient-to-r from-transparent via-black/10 to-transparent" />
+              <span className="animate-nitro-shimmer pointer-events-none absolute inset-y-0 w-16 bg-white/25" />
             )}
             {!isDrive && waitingForHost ? (
               <Loader2 className="relative z-10 h-4 w-4 animate-spin" />
             ) : (
-              <Play className="relative z-10 h-3.5 w-3.5 fill-black" />
+              <Play className="relative z-10 h-4 w-4 fill-current" />
             )}
-            <span className="font-display relative z-10 text-base font-bold italic tracking-[0.2em] uppercase sm:text-lg">
-              {isDrive ? "Drive GP" : waitingForHost ? "Waiting for host" : onlineInRoom ? "Start race" : "Race"}
+            <span className="font-display relative z-10 text-xs font-bold tracking-[0.12em] uppercase sm:text-sm">
+              {isDrive ? "START DRIVE GP" : waitingForHost ? "WAITING HOST" : onlineInRoom ? "START RACE" : "INSERT RACE"}
             </span>
             {!isDrive && !waitingForHost && (
-              <kbd className="font-mono-race absolute right-4 hidden text-[10px] font-bold text-black/30 sm:block">↵</kbd>
+              <kbd className="font-mono-race absolute right-3 hidden border border-[#0b0914]/40 bg-[#0b0914]/15 px-1.5 py-0.5 text-[9px] font-bold text-[#0b0914] sm:block">
+                ENT
+              </kbd>
             )}
           </button>
 
-          {/* One quiet line: your best, pack/theme, and the network state */}
-          <div className="font-mono-race flex flex-wrap items-center justify-center gap-x-3 gap-y-1 text-[9.5px] font-semibold tracking-[0.14em] text-white/35 uppercase">
+          {/* Compact Arcade Status Bar */}
+          <div className="font-mono-race flex flex-wrap items-center justify-center gap-x-2.5 gap-y-1 text-[9px] font-bold tracking-[0.06em] text-[#a89fc4] uppercase">
             <button
               type="button"
               onClick={onOpenScores}
               aria-label="Open race records and best scores"
-              className="flex cursor-pointer items-center gap-1 whitespace-nowrap rounded px-1 py-0.5 transition hover:text-white/75"
+              className="flex cursor-pointer items-center gap-1 whitespace-nowrap border border-transparent px-1.5 py-0.5 hover:border-[#fbbf24] hover:text-[#fef08a]"
             >
-              <Trophy className="h-2.5 w-2.5" />
-              {bestScore > 0 ? `Best ${bestScore.toLocaleString()}` : "Records"}
+              <Trophy className="h-3 w-3 text-[#fbbf24]" />
+              {bestScore > 0 ? `HI ${bestScore.toLocaleString()}` : "RECORDS"}
             </button>
-            <span className="px-1 py-0.5 text-center">
+            <span className="px-1 py-0.5 text-center text-[#a89fc4]/80">
               {isDrive
-                ? `${activeDriveTrack.name} · ${activeDriveTrack.laps} laps`
-                : `${activeTier.label} ${mode === "gp" ? activeTier.tag : ""} · ${renderMode.toUpperCase()} · ${activePackLabel} · ${activeThemeLabel}${ghostEnabled ? " · GHOST" : ""}`}
+                ? `${activeDriveTrack.name} * ${activeDriveTrack.laps}L`
+                : `${activeTier.label} * ${renderMode.toUpperCase()} * ${activePackLabel} * ${activeThemeLabel}${ghostEnabled ? " * GHOST" : ""}`}
             </span>
             <button
               type="button"
               onClick={onOpenOnline}
               aria-label="Open online multiplayer"
-              className={`flex cursor-pointer items-center gap-1 whitespace-nowrap rounded px-1 py-0.5 transition hover:text-white/75 ${onlineInRoom ? "text-emerald-300/90" : ""}`}
+              className={`flex cursor-pointer items-center gap-1 whitespace-nowrap border border-transparent px-1.5 py-0.5 hover:border-[#34d399] hover:text-[#f8f4e6] ${
+                onlineInRoom ? "text-[#34d399]" : ""
+              }`}
             >
-              {linking ? <Loader2 className="h-2.5 w-2.5 animate-spin" /> : networkOnline ? <Wifi className="h-2.5 w-2.5" /> : <WifiOff className="h-2.5 w-2.5 opacity-70" />}
-              {onlineInRoom ? `ROOM ${onlineRoomCode || `${onlinePlayers}/4`}` : onlineLabel}
+              {linking ? (
+                <Loader2 className="h-3 w-3 animate-spin" />
+              ) : networkOnline ? (
+                <Wifi className="h-3 w-3" />
+              ) : (
+                <WifiOff className="h-3 w-3 opacity-70" />
+              )}
+              {onlineInRoom ? `RM ${onlineRoomCode || `${onlinePlayers}/4`}` : onlineLabel}
             </button>
             {dailyAvailable && onClaimDaily && (
               <button
                 type="button"
                 onClick={onClaimDaily}
-                className="font-display flex cursor-pointer items-center gap-1 whitespace-nowrap rounded-full border border-amber-300/50 bg-amber-400/20 px-2 py-0.5 text-[9px] font-bold tracking-[0.14em] text-amber-100 uppercase transition hover:bg-amber-300 hover:text-black active:scale-95"
+                className="pixel-btn-gold font-mono-race flex cursor-pointer items-center gap-1 whitespace-nowrap px-2 py-0.5 text-[9px] font-bold uppercase"
               >
-                <Gift className="h-3 w-3" /> +300 daily
+                <Gift className="h-3 w-3" /> +300 FREE
               </button>
             )}
           </div>

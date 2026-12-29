@@ -195,7 +195,7 @@ export class RaceRenderer3D {
     try {
       this.renderer = new THREE.WebGLRenderer({
         canvas,
-        antialias: true,
+        antialias: false,
         powerPreference: "high-performance",
       });
       this.renderer.outputColorSpace = THREE.SRGBColorSpace;
@@ -674,7 +674,7 @@ export class RaceRenderer3D {
     }
 
     ctx.fillStyle = "#FFFFFF";
-    ctx.font = 'italic 700 62px "Chakra Petch", sans-serif';
+    ctx.font = '700 42px "Press Start 2P", "Silkscreen", monospace';
     ctx.textAlign = "center";
     ctx.textBaseline = "middle";
     ctx.fillText(label, w / 2, h / 2 + 6);
@@ -697,7 +697,7 @@ export class RaceRenderer3D {
     const ctx = canvas.getContext("2d");
     if (ctx) {
       ctx.fillStyle = "rgba(255,255,255,0.85)";
-      ctx.font = 'italic 700 32px "Chakra Petch", sans-serif';
+      ctx.font = '700 24px "Silkscreen", monospace';
       ctx.textAlign = "center";
       ctx.textBaseline = "middle";
       ctx.fillText("PB GHOST", 128, 32);
@@ -995,28 +995,24 @@ export class RaceRenderer3D {
     const by = (h - bh) / 2;
 
     ctx.fillStyle = livery.badgeBg;
-    ctx.beginPath();
-    ctx.roundRect(bx, by, bw, bh, 12);
-    ctx.fill();
+    ctx.fillRect(bx, by, bw, bh);
 
-    if (isPlayer) {
-      ctx.strokeStyle = "#FFFFFF";
-      ctx.lineWidth = 4;
-      ctx.stroke();
-    }
+    ctx.strokeStyle = isPlayer ? "#FEF08A" : "#0B0914";
+    ctx.lineWidth = isPlayer ? 5 : 4;
+    ctx.strokeRect(bx, by, bw, bh);
 
-    ctx.fillStyle = livery.badgeText;
-    ctx.font = 'italic 700 28px "Chakra Petch", sans-serif';
+    ctx.fillStyle = isPlayer ? "#FEF08A" : livery.badgeText;
+    ctx.font = '700 22px "Silkscreen", "Press Start 2P", monospace';
     ctx.textAlign = "center";
     ctx.textBaseline = "middle";
-    ctx.fillText(name, w / 2, h / 2 + 2);
+    ctx.fillText(name, w / 2, h / 2 + 1);
     parts.badgeTex.needsUpdate = true;
   }
 
   render(
     width: number,
     height: number,
-    dpr: number,
+    _dpr: number,
     engine: TypingRaceEngine,
     overlayCtx: CanvasRenderingContext2D | null
   ): void {
@@ -1024,10 +1020,14 @@ export class RaceRenderer3D {
 
     this.applyTheme(engine.trackTheme);
 
-    if (this.renderer.getPixelRatio() !== dpr) {
-      this.renderer.setPixelRatio(dpr);
+    // Authentic PS1 / retro arcade low-res internal framebuffer scaled crisp with CSS pixelation
+    const pixelScale = width < 480 ? 2 : width < 960 ? 2.6 : 3.2;
+    const rw = Math.max(180, Math.round(width / pixelScale));
+    const rh = Math.max(110, Math.round(height / pixelScale));
+    if (this.renderer.getPixelRatio() !== 1) {
+      this.renderer.setPixelRatio(1);
     }
-    this.renderer.setSize(width, height, false);
+    this.renderer.setSize(rw, rh, false);
 
     const compact = width < 640;
     const aspect = width / Math.max(1, height);
@@ -1311,20 +1311,24 @@ export class RaceRenderer3D {
 
       ctx.save();
       ctx.globalAlpha = alpha;
-      ctx.translate(sx, sy);
+      ctx.translate(Math.round(sx), Math.round(sy));
       ctx.scale(c.scale * pop, c.scale * pop);
-      ctx.font = 'italic 700 14px "Chakra Petch", sans-serif';
+      ctx.font = '700 10px "Press Start 2P", "Silkscreen", monospace';
       ctx.textAlign = "center";
       ctx.textBaseline = "middle";
-      ctx.lineWidth = 4;
-      ctx.strokeStyle = "rgba(8, 10, 15, 0.92)";
+      ctx.fillStyle = "#040308";
+      ctx.fillText(c.text, 2, 2);
+      ctx.lineWidth = 3;
+      ctx.strokeStyle = "#040308";
       ctx.strokeText(c.text, 0, 0);
       ctx.fillStyle = c.color;
       ctx.fillText(c.text, 0, 0);
 
       if (c.subtext) {
-        ctx.font = '700 10px "JetBrains Mono", monospace';
-        ctx.lineWidth = 3;
+        ctx.font = '700 9px "Silkscreen", monospace';
+        ctx.fillStyle = "#040308";
+        ctx.fillText(c.subtext, 1, 16);
+        ctx.lineWidth = 2.5;
         ctx.strokeText(c.subtext, 0, 15);
         ctx.fillStyle = c.accent;
         ctx.fillText(c.subtext, 0, 15);
@@ -1354,40 +1358,31 @@ export class RaceRenderer3D {
       for (let i = 0; i < lineCount; i++) {
         const angle = ((i / lineCount) * Math.PI * 2) + (i % 2) * 0.14;
         const innerR = Math.min(width, height) * (0.34 + ((i * 19) % 7) * 0.025);
-        const outerR = innerR + (42 + intensity * 65);
+        const outerR = innerR + (34 + intensity * 56);
         const pulse = ((engine.worldTime * (3.2 + (i % 3) * 0.8) + i * 0.37) % 1);
         const r1 = innerR + pulse * 30;
         const r2 = outerR + pulse * 30;
         ctx.strokeStyle =
           engine.nitroVisual > 0.3 && i % 2 === 0
-            ? `rgba(125, 211, 252, ${0.32 * intensity})`
-            : `rgba(255, 255, 255, ${0.22 * intensity})`;
-        ctx.lineWidth = engine.nitroVisual > 0.3 ? 1.8 : 1.2;
+            ? `rgba(125, 211, 252, ${0.42 * intensity})`
+            : `rgba(254, 240, 138, ${0.26 * intensity})`;
+        ctx.lineWidth = engine.nitroVisual > 0.3 ? 3 : 2;
         ctx.beginPath();
-        ctx.moveTo(cx + Math.cos(angle) * r1, cy + Math.sin(angle) * r1 * 0.72);
-        ctx.lineTo(cx + Math.cos(angle) * r2, cy + Math.sin(angle) * r2 * 0.72);
+        ctx.moveTo(Math.round(cx + Math.cos(angle) * r1), Math.round(cy + Math.sin(angle) * r1 * 0.72));
+        ctx.lineTo(Math.round(cx + Math.cos(angle) * r2), Math.round(cy + Math.sin(angle) * r2 * 0.72));
         ctx.stroke();
       }
       ctx.restore();
     }
 
-    if (engine.nitroVisual > 0.02) {
-      const vig = ctx.createRadialGradient(
-        width / 2,
-        height / 2,
-        Math.min(width, height) * 0.3,
-        width / 2,
-        height / 2,
-        Math.max(width, height) * 0.72
-      );
-      vig.addColorStop(0, "rgba(56, 189, 248, 0)");
-      vig.addColorStop(1, `rgba(14, 165, 233, ${engine.nitroVisual * 0.24})`);
-      ctx.fillStyle = vig;
-      ctx.fillRect(0, 0, width, height);
+    if (engine.nitroVisual > 0.08) {
+      ctx.strokeStyle = `rgba(56, 189, 248, ${engine.nitroVisual * 0.65})`;
+      ctx.lineWidth = 6;
+      ctx.strokeRect(3, 3, width - 6, height - 6);
     }
 
     if (engine.finishBannerFlash > 0.01) {
-      ctx.fillStyle = `rgba(255, 255, 255, ${engine.finishBannerFlash * 0.42})`;
+      ctx.fillStyle = `rgba(254, 240, 138, ${engine.finishBannerFlash * 0.4})`;
       ctx.fillRect(0, 0, width, height);
     }
   }

@@ -386,7 +386,7 @@ export function buildDriveCar(opts: {
         ctx.stroke();
       }
       ctx.fillStyle = livery.badgeText;
-      ctx.font = 'italic 700 27px "Chakra Petch", sans-serif';
+      ctx.font = '700 22px "Silkscreen", monospace';
       ctx.textAlign = "center";
       ctx.fillText(label, 128, 42);
       badgeTex.needsUpdate = true;
