@@ -20,47 +20,47 @@ export function PauseOverlay({
   onMenu,
 }: PauseOverlayProps) {
   return (
-    <div role="dialog" aria-modal="true" aria-label="Race paused" className="fixed inset-0 z-40 flex items-center justify-center bg-black/80 px-4 backdrop-blur-md">
-      <div className="animate-modal-rise flex max-h-[92dvh] w-full max-w-xs flex-col overflow-hidden rounded-3xl border border-white/25 bg-[#0A0A0A] shadow-[0_24px_60px_rgba(0,0,0,0.85)]">
-        <div className="checkered-strip h-2 w-full opacity-90" />
-        <div className="flex flex-col gap-3 overflow-y-auto p-5 text-center sm:p-6">
-          <h2 className="font-display text-3xl font-bold italic tracking-wider text-white">
+    <div role="dialog" aria-modal="true" aria-label="Race paused" className="fixed inset-0 z-40 flex items-center justify-center bg-[#0b0914]/82 px-4">
+      <div className="pixel-panel animate-modal-rise flex max-h-[92dvh] w-full max-w-xs flex-col overflow-hidden">
+        <div className="checkered-strip h-3 w-full border-b-2 border-[#f8f4e6]" />
+        <div className="flex flex-col gap-2.5 overflow-y-auto p-5 text-center sm:p-6">
+          <h2 className="pixel-logo text-xl leading-tight sm:text-2xl">
             PAUSED
           </h2>
 
           <button
             type="button"
             onClick={onResume}
-            className="font-display mt-1 flex w-full cursor-pointer items-center justify-center gap-2 rounded-xl bg-white py-3 text-base font-bold italic tracking-wider text-black shadow-lg shadow-white/15 transition hover:bg-neutral-200 active:scale-[0.98]"
+            className="pixel-btn-gold font-display mt-2 flex w-full cursor-pointer items-center justify-center gap-2 py-3 text-xs font-bold tracking-[0.1em] uppercase"
           >
-            <Play className="h-4 w-4 fill-black" />
+            <Play className="h-4 w-4 fill-current" />
             RESUME
           </button>
 
           <button
             type="button"
             onClick={onRestart}
-            className="font-display flex w-full cursor-pointer items-center justify-center gap-2 rounded-xl border border-white/20 bg-white/[0.06] py-3 text-sm font-bold italic tracking-wider text-white transition hover:bg-white/[0.14] active:scale-[0.98]"
+            className="pixel-btn font-mono-race flex w-full cursor-pointer items-center justify-center gap-2 py-2.5 text-xs font-bold tracking-[0.08em] uppercase"
           >
             <RotateCcw className="h-4 w-4" />
-            INSTANT RESTART
+            RESTART RACE
           </button>
 
-          <div className="grid grid-cols-2 gap-2 pt-1">
+          <div className="grid grid-cols-2 gap-2 pt-0.5">
             <button
               type="button"
               onClick={onToggleMute}
-              className="flex cursor-pointer items-center justify-center gap-1.5 rounded-xl border border-white/18 bg-white/[0.04] py-2.5 text-xs font-semibold text-neutral-200 transition hover:bg-white/[0.12]"
+              className="pixel-btn font-mono-race flex cursor-pointer items-center justify-center gap-1.5 py-2 text-[10px] font-bold uppercase"
             >
               {muted ? (
                 <>
-                  <VolumeX className="h-3.5 w-3.5 text-neutral-400" />
-                  Muted
+                  <VolumeX className="h-3.5 w-3.5 text-[#a89fc4]" />
+                  MUTED
                 </>
               ) : (
                 <>
-                  <Volume2 className="h-3.5 w-3.5 text-white" />
-                  Audio On
+                  <Volume2 className="h-3.5 w-3.5 text-[#fbbf24]" />
+                  SFX ON
                 </>
               )}
             </button>
@@ -68,22 +68,22 @@ export function PauseOverlay({
             <button
               type="button"
               onClick={onToggleKeyboard}
-              className="flex cursor-pointer items-center justify-center gap-1.5 rounded-xl border border-white/18 bg-white/[0.04] py-2.5 text-xs font-semibold text-neutral-200 transition hover:bg-white/[0.12]"
+              className="pixel-btn font-mono-race flex cursor-pointer items-center justify-center gap-1.5 py-2 text-[10px] font-bold uppercase"
             >
               <Keyboard
-                className={`h-3.5 w-3.5 ${showTouchKeyboard ? "text-white" : "text-neutral-500"}`}
+                className={`h-3.5 w-3.5 ${showTouchKeyboard ? "text-[#38bdf8]" : "text-[#6c6487]"}`}
               />
-              {showTouchKeyboard ? "Pad On" : "Pad Off"}
+              {showTouchKeyboard ? "PAD ON" : "PAD OFF"}
             </button>
           </div>
 
           <button
             type="button"
             onClick={onMenu}
-            className="mt-1 flex w-full cursor-pointer items-center justify-center gap-2 rounded-xl py-2.5 text-xs font-semibold tracking-wider text-neutral-400 uppercase transition hover:bg-white/[0.06] hover:text-white"
+            className="font-mono-race mt-1 flex w-full cursor-pointer items-center justify-center gap-2 border-2 border-transparent py-2 text-[10px] font-bold tracking-[0.1em] text-[#a89fc4] uppercase hover:border-[#6c6487] hover:text-[#f8f4e6]"
           >
             <Home className="h-3.5 w-3.5" />
-            Exit to Grid
+            EXIT TO GRID
           </button>
         </div>
       </div>

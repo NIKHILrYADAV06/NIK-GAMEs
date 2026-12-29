@@ -62,13 +62,13 @@ export function TouchKeyboard({
     <div
       role="group"
       aria-label="Touch racing keyboard"
-      className="touch-race-keyboard relative z-20 shrink-0 select-none border-t border-white/12 bg-[#050505] px-1 pt-1.5 pb-safe sm:px-3 sm:pt-2"
+      className="touch-race-keyboard pb-safe relative z-20 shrink-0 select-none border-t-2 border-[#3a3258] bg-[#0a0812] px-1 pt-1.5 sm:px-3 sm:pt-2"
     >
       <div className="mx-auto flex w-full max-w-[680px] flex-col gap-1 sm:gap-1.5">
         {ROWS.map((row, rowIdx) => (
           <div
             key={rowIdx}
-            className="flex w-full justify-center gap-[4px] sm:gap-1.5"
+            className="flex w-full justify-center gap-[3px] sm:gap-1"
             style={{
               paddingLeft: rowIdx === 1 ? "4.5%" : rowIdx === 2 ? "11%" : undefined,
               paddingRight: rowIdx === 1 ? "4.5%" : rowIdx === 2 ? "11%" : undefined,
@@ -94,12 +94,12 @@ export function TouchKeyboard({
                       onKey(ch);
                     }
                   }}
-                  className={`touch-key font-mono-race flex h-[clamp(34px,5.6dvh,50px)] flex-1 cursor-pointer items-center justify-center rounded-lg border text-[clamp(14px,3.9vw,19px)] font-bold uppercase ${
+                  className={`touch-key font-mono-race flex h-[clamp(34px,5.6dvh,50px)] flex-1 cursor-pointer items-center justify-center border-2 text-[clamp(13px,3.8vw,17px)] font-bold uppercase ${
                     isHeld
-                      ? "translate-y-[2px] scale-[0.96] border-white bg-white text-black shadow-none"
+                      ? "translate-y-[2px] border-[#fef08a] bg-[#fbbf24] text-[#0b0914] shadow-none"
                       : isNext
-                        ? "border-white/85 bg-[#242424] text-white shadow-[0_3px_0_#000000,0_0_12px_rgba(255,255,255,0.22)]"
-                        : "border-white/14 bg-[#121212] text-neutral-200 shadow-[0_3px_0_#000000] hover:bg-[#1B1B1B]"
+                        ? "border-[#fef08a] bg-[#2c244a] text-[#fef08a] shadow-[inset_0_2px_0_rgba(255,255,255,0.22),0_3px_0_#040308]"
+                        : "border-[#3a3258] bg-[#18132a] text-[#f8f4e6] shadow-[inset_0_2px_0_rgba(255,255,255,0.12),0_3px_0_#040308] hover:bg-[#231c3d]"
                   }`}
                 >
                   {ch}
@@ -109,7 +109,7 @@ export function TouchKeyboard({
           </div>
         ))}
 
-        {/* Ergonomic full-width thumb Nitro Overdrive bar */}
+        {/* Chunky pixel thumb Nitro button */}
         <div className="px-[8%] pt-0.5 sm:px-[10%]">
           <button
             type="button"
@@ -125,39 +125,39 @@ export function TouchKeyboard({
                 if (nitroReady) onNitro();
               }
             }}
-            className={`touch-key relative flex h-[clamp(34px,5.2dvh,44px)] w-full items-center justify-center gap-2 overflow-hidden rounded-xl border transition ${
+            className={`touch-key relative flex h-[clamp(34px,5.2dvh,44px)] w-full items-center justify-center gap-2 overflow-hidden ${
               nitroActive
-                ? "border-white bg-white text-black"
+                ? "pixel-btn-cyan"
                 : nitroReady
-                  ? "cursor-pointer border-white bg-white text-black shadow-[0_3px_0_#737373,0_0_20px_rgba(255,255,255,0.35)] active:translate-y-[2px]"
-                  : "border-white/18 bg-[#0C0C0C] text-white shadow-[0_2px_0_#000000]"
+                  ? "pixel-btn-gold cursor-pointer"
+                  : "pixel-well text-[#f8f4e6]"
             }`}
           >
             {!nitroReady && !nitroActive && (
               <div
-                className="absolute inset-y-0 left-0 border-r-2 border-white bg-gradient-to-r from-neutral-800 to-neutral-600 transition-[width] duration-100"
-                style={{ width: `${fillPct}%` }}
+                className="pixel-seg-bar absolute inset-y-0.5 left-0.5 text-[#38bdf8] opacity-85 transition-[width] duration-100"
+                style={{ width: `calc(${fillPct}% - 4px)` }}
               />
             )}
             {nitroActive && (
               <div
-                className="absolute inset-y-0 left-0 bg-neutral-200 transition-[width] duration-100"
-                style={{ width: `${fillPct}%` }}
+                className="pixel-seg-bar absolute inset-y-0.5 left-0.5 text-[#fef9c3] opacity-55 transition-[width] duration-100"
+                style={{ width: `calc(${fillPct}% - 4px)` }}
               />
             )}
             {(nitroReady || nitroActive) && (
-              <span className="animate-nitro-shimmer pointer-events-none absolute inset-y-0 w-24 bg-gradient-to-r from-transparent via-black/15 to-transparent" />
+              <span className="animate-nitro-shimmer pointer-events-none absolute inset-y-0 w-16 bg-white/25" />
             )}
             <Zap
               className={`relative z-10 h-4 w-4 ${
-                nitroReady || nitroActive ? "fill-black text-black" : "text-white opacity-85"
+                nitroReady || nitroActive ? "fill-current" : "text-[#38bdf8]"
               }`}
             />
-            <span className="font-display relative z-10 text-xs font-bold tracking-[0.16em] uppercase">
+            <span className="font-display relative z-10 text-[10px] font-bold tracking-[0.08em] uppercase">
               {nitroActive
-                ? `OVERDRIVE ×2 · ${nitroTimeLeft.toFixed(1)}s`
+                ? `OVERDRIVE x2 * ${nitroTimeLeft.toFixed(1)}S`
                 : nitroReady
-                  ? "TAP FOR NITRO BOOST!"
+                  ? "TAP NITRO BOOST!"
                   : `NITRO ${Math.floor(nitro)}%`}
             </span>
           </button>

@@ -1047,7 +1047,7 @@ export function App() {
       : null;
 
   return (
-    <main className="relative flex h-[100dvh] w-screen flex-col overflow-hidden bg-black text-white">
+    <main className="relative flex h-[100dvh] w-screen flex-col overflow-hidden bg-[#0b0914] text-[#f8f4e6]">
       {booting && (
         <LoadingScreen
           progress={bootProgress}
@@ -1057,18 +1057,20 @@ export function App() {
         />
       )}
 
-      {/* Full-bleed live Grand Prix track canvas */}
+      {/* Full-bleed live pixel-retro Grand Prix track canvas */}
       <div
         ref={stageRef}
         className="stage-short relative min-h-[110px] flex-1 w-full overflow-hidden sm:min-h-[180px]"
       >
         <canvas
           ref={glCanvasRef}
-          className={`absolute inset-0 block h-full w-full ${
+          className={`pixel-canvas absolute inset-0 block h-full w-full ${
             renderMode === "3d" ? "opacity-100" : "pointer-events-none opacity-0"
           }`}
         />
-        <canvas ref={canvasRef} className="pointer-events-none absolute inset-0 block h-full w-full" />
+        <canvas ref={canvasRef} className="pixel-canvas pointer-events-none absolute inset-0 block h-full w-full" />
+        {/* Subtle retro CRT scanlines across the arcade viewport */}
+        <div aria-hidden className="crt-scanlines pointer-events-none absolute inset-0 z-[5]" />
 
         {hud && hud.phase === "start" && (
           <StartOverlay

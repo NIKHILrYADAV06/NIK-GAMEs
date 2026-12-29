@@ -45,27 +45,27 @@ export function TrackConfigModal({
       role="dialog"
       aria-modal="true"
       aria-label="Track and word packs"
-      className="fixed inset-0 z-40 flex items-center justify-center bg-black/80 px-3 py-4 backdrop-blur-md sm:px-6"
+      className="fixed inset-0 z-40 flex items-center justify-center bg-[#0b0914]/84 px-3 py-4 sm:px-6"
       onClick={onClose}
     >
       <div
-        className="animate-modal-rise flex max-h-[92dvh] w-full max-w-lg flex-col overflow-hidden rounded-3xl border border-white/20 bg-neutral-950/95 shadow-[0_24px_80px_rgba(0,0,0,0.85)]"
+        className="pixel-panel animate-modal-rise flex max-h-[92dvh] w-full max-w-lg flex-col overflow-hidden"
         onClick={(e) => e.stopPropagation()}
       >
-        <div className="checkered-strip h-2 w-full shrink-0 opacity-90" />
+        <div className="checkered-strip h-2.5 w-full shrink-0 border-b-2 border-[#f8f4e6]" />
 
         {/* Header */}
-        <div className="flex items-center justify-between gap-2 border-b border-white/10 px-4 py-3">
+        <div className="flex items-center justify-between gap-2 border-b-2 border-[#3a3258] bg-[#1b162d] px-4 py-3">
           <div className="flex items-center gap-2">
-            <span className="flex h-8 w-8 items-center justify-center rounded-xl border border-white/20 bg-white/5">
-              <SlidersHorizontal className="h-4 w-4 text-white" />
+            <span className="pixel-well flex h-8 w-8 items-center justify-center text-[#fbbf24]">
+              <SlidersHorizontal className="h-4 w-4" />
             </span>
             <div>
-              <p className="font-display text-sm font-bold italic tracking-[0.14em] text-white uppercase">
-                TRACK &amp; WORDS
+              <p className="font-display text-xs font-bold text-[#fef08a] uppercase sm:text-sm">
+                TRACK &amp; ROM
               </p>
-              <p className="font-mono-race text-[9px] tracking-wide text-neutral-400">
-                CIRCUIT THEME · WORD PACK · PB GHOST
+              <p className="font-mono-race mt-0.5 text-[8.5px] text-[#a89fc4]">
+                THEME * WORD PACK * GHOST
               </p>
             </div>
           </div>
@@ -73,55 +73,55 @@ export function TrackConfigModal({
             type="button"
             onClick={onClose}
             aria-label="Close track and words"
-            className="tap-icon-sm flex h-8 w-8 cursor-pointer items-center justify-center rounded-full border border-white/15 text-white/70 transition hover:border-white hover:bg-white hover:text-black active:scale-95"
+            className="tap-icon-sm pixel-btn flex h-8 w-8 cursor-pointer items-center justify-center"
           >
             <X className="h-4 w-4" />
           </button>
         </div>
 
         <div className="min-h-0 flex-1 space-y-4 overflow-y-auto px-4 py-3.5">
-          {/* Camera / Render Mode */}
+          {/* Camera */}
           <div>
-            <div className="mb-1.5 flex items-center gap-1.5 text-white/70">
-              <Box className="h-3.5 w-3.5" />
-              <span className="font-display text-[11px] font-bold tracking-[0.16em] uppercase">
-                Camera View
+            <div className="mb-1.5 flex items-center gap-1.5 text-[#a89fc4]">
+              <Box className="h-3.5 w-3.5 text-[#38bdf8]" />
+              <span className="font-mono-race text-[10px] font-bold uppercase">
+                CAMERA MODE
               </span>
             </div>
-            <div className="grid grid-cols-2 gap-2 rounded-2xl border border-white/15 bg-black/60 p-1.5">
+            <div className="pixel-well grid grid-cols-2 gap-1.5 p-1.5">
               <button
                 type="button"
                 onClick={() => onSelectRenderMode("3d")}
                 aria-pressed={renderMode === "3d"}
-                className={`font-display flex cursor-pointer items-center justify-center gap-1.5 rounded-xl py-2 text-xs font-bold tracking-wider uppercase transition ${
+                className={`font-mono-race cursor-pointer border-2 py-2 text-[10px] font-bold uppercase ${
                   renderMode === "3d"
-                    ? "bg-white text-black"
-                    : "text-neutral-400 hover:bg-white/8 hover:text-white"
+                    ? "border-[#fef08a] bg-[#fbbf24] text-[#0b0914]"
+                    : "border-transparent bg-[#141122] text-[#a89fc4] hover:border-[#6c6487] hover:text-[#f8f4e6]"
                 }`}
               >
-                3D CHASE CAM
+                3D CHASE
               </button>
               <button
                 type="button"
                 onClick={() => onSelectRenderMode("2d")}
                 aria-pressed={renderMode === "2d"}
-                className={`font-display flex cursor-pointer items-center justify-center gap-1.5 rounded-xl py-2 text-xs font-bold tracking-wider uppercase transition ${
+                className={`font-mono-race cursor-pointer border-2 py-2 text-[10px] font-bold uppercase ${
                   renderMode === "2d"
-                    ? "bg-white text-black"
-                    : "text-neutral-400 hover:bg-white/8 hover:text-white"
+                    ? "border-[#fef08a] bg-[#fbbf24] text-[#0b0914]"
+                    : "border-transparent bg-[#141122] text-[#a89fc4] hover:border-[#6c6487] hover:text-[#f8f4e6]"
                 }`}
               >
-                2D CLASSIC
+                2D PIXEL
               </button>
             </div>
           </div>
 
-          {/* Track Theme */}
+          {/* Theme */}
           <div>
-            <div className="mb-1.5 flex items-center gap-1.5 text-white/70">
-              <Palette className="h-3.5 w-3.5" />
-              <span className="font-display text-[11px] font-bold tracking-[0.16em] uppercase">
-                Track Theme
+            <div className="mb-1.5 flex items-center gap-1.5 text-[#a89fc4]">
+              <Palette className="h-3.5 w-3.5 text-[#fbbf24]" />
+              <span className="font-mono-race text-[10px] font-bold uppercase">
+                CIRCUIT PALETTE
               </span>
             </div>
             <div className="grid grid-cols-3 gap-2">
@@ -133,10 +133,10 @@ export function TrackConfigModal({
                     type="button"
                     onClick={() => onSelectTrackTheme(theme.id)}
                     aria-pressed={selected}
-                    className={`relative flex cursor-pointer flex-col items-start gap-1.5 rounded-2xl border p-2.5 text-left transition active:scale-[0.98] ${
+                    className={`relative flex cursor-pointer flex-col items-start gap-1.5 border-2 p-2.5 text-left shadow-[2px_2px_0_#040308] ${
                       selected
-                        ? "border-white bg-white/12 shadow-[0_0_0_1px_rgba(255,255,255,0.6)_inset]"
-                        : "border-white/12 bg-white/4 hover:border-white/40 hover:bg-white/8"
+                        ? "border-[#fef08a] bg-[#2c244a]"
+                        : "border-[#3a3258] bg-[#141122] hover:border-[#f8f4e6]"
                     }`}
                   >
                     <div className="flex w-full items-center justify-between">
@@ -144,21 +144,21 @@ export function TrackConfigModal({
                         {theme.swatches.map((hex, i) => (
                           <span
                             key={i}
-                            className="h-3 w-3 rounded-full border border-white/25"
+                            className="h-3 w-3 border border-[#0b0914]"
                             style={{ backgroundColor: hex }}
                           />
                         ))}
                       </div>
                       {selected && (
-                        <span className="flex h-4 w-4 items-center justify-center rounded-full bg-white text-black">
+                        <span className="flex h-4 w-4 items-center justify-center border border-[#0b0914] bg-[#fbbf24] text-[#0b0914]">
                           <Check className="h-2.5 w-2.5" strokeWidth={3.5} />
                         </span>
                       )}
                     </div>
-                    <span className="font-display text-[11px] font-bold tracking-wider text-white uppercase">
+                    <span className="font-mono-race text-[10px] font-bold text-[#fef08a] uppercase">
                       {theme.label}
                     </span>
-                    <span className="font-mono-race text-[8.5px] leading-tight text-neutral-400">
+                    <span className="font-mono-race text-[8px] leading-tight text-[#a89fc4]">
                       {theme.description}
                     </span>
                   </button>
@@ -169,10 +169,10 @@ export function TrackConfigModal({
 
           {/* Word Pack */}
           <div>
-            <div className="mb-1.5 flex items-center gap-1.5 text-white/70">
-              <BookOpen className="h-3.5 w-3.5" />
-              <span className="font-display text-[11px] font-bold tracking-[0.16em] uppercase">
-                Word Pack
+            <div className="mb-1.5 flex items-center gap-1.5 text-[#a89fc4]">
+              <BookOpen className="h-3.5 w-3.5 text-[#34d399]" />
+              <span className="font-mono-race text-[10px] font-bold uppercase">
+                WORD PACK
               </span>
             </div>
             <div className="grid grid-cols-2 gap-2">
@@ -184,23 +184,23 @@ export function TrackConfigModal({
                     type="button"
                     onClick={() => onSelectWordPack(pack.id)}
                     aria-pressed={selected}
-                    className={`relative flex cursor-pointer flex-col items-start gap-0.5 rounded-2xl border p-2.5 text-left transition active:scale-[0.98] ${
+                    className={`relative flex cursor-pointer flex-col items-start gap-0.5 border-2 p-2.5 text-left shadow-[2px_2px_0_#040308] ${
                       selected
-                        ? "border-white bg-white/12 shadow-[0_0_0_1px_rgba(255,255,255,0.6)_inset]"
-                        : "border-white/12 bg-white/4 hover:border-white/40 hover:bg-white/8"
+                        ? "border-[#fef08a] bg-[#2c244a]"
+                        : "border-[#3a3258] bg-[#141122] hover:border-[#f8f4e6]"
                     }`}
                   >
                     <div className="flex w-full items-center justify-between">
-                      <span className="font-display text-xs font-bold tracking-wider text-white uppercase">
+                      <span className="font-mono-race text-[10px] font-bold text-[#f8f4e6] uppercase">
                         {pack.label}
                       </span>
                       {selected && (
-                        <span className="flex h-4 w-4 items-center justify-center rounded-full bg-white text-black">
+                        <span className="flex h-4 w-4 items-center justify-center border border-[#0b0914] bg-[#fbbf24] text-[#0b0914]">
                           <Check className="h-2.5 w-2.5" strokeWidth={3.5} />
                         </span>
                       )}
                     </div>
-                    <span className="font-mono-race text-[9px] leading-snug text-neutral-400">
+                    <span className="font-mono-race text-[8.5px] leading-snug text-[#a89fc4]">
                       {pack.description}
                     </span>
                   </button>
@@ -209,13 +209,13 @@ export function TrackConfigModal({
             </div>
 
             {wordPack === "custom" && (
-              <div className="mt-2.5 rounded-2xl border border-white/15 bg-black/70 p-2.5">
+              <div className="pixel-well mt-2.5 p-2.5">
                 <div className="mb-1 flex items-center justify-between">
-                  <span className="font-mono-race text-[9px] tracking-wider text-neutral-400 uppercase">
-                    CUSTOM PRACTICE TEXT (A–Z WORDS)
+                  <span className="font-mono-race text-[9px] text-[#a89fc4] uppercase">
+                    CUSTOM WORDS (A-Z)
                   </span>
-                  <span className="font-mono-race text-[9px] font-bold text-white/70">
-                    {customCount} WORDS
+                  <span className="font-mono-race text-[9px] font-bold text-[#fef08a]">
+                    {customCount} WRD
                   </span>
                 </div>
                 <textarea
@@ -224,36 +224,32 @@ export function TrackConfigModal({
                   value={customText}
                   onChange={(e) => onCustomTextChange(e.target.value)}
                   placeholder="Paste or type words to race on..."
-                  className="no-zoom font-mono-race w-full resize-none rounded-xl border border-white/12 bg-white/[0.03] p-2 text-xs leading-relaxed text-white outline-none placeholder:text-white/25 focus:border-white/50"
+                  className="no-zoom font-mono-race w-full resize-none border-2 border-[#3a3258] bg-[#0b0914] p-2 text-xs leading-relaxed text-[#f8f4e6] outline-none placeholder:text-[#6c6487] focus:border-[#fef08a]"
                 />
                 {customCount === 0 && (
-                  <p className="mt-1 font-mono-race text-[9px] text-amber-300">
-                    Enter at least one 2+ letter word (falls back to Standard if empty).
+                  <p className="font-mono-race mt-1 text-[9px] text-[#fbbf24]">
+                    Add 1+ word (2+ letters). Falls back to Standard if empty.
                   </p>
                 )}
               </div>
             )}
           </div>
 
-          {/* Personal Best Ghost Car */}
-          <div className="rounded-2xl border border-white/15 bg-white/[0.04] p-3">
+          {/* Ghost Car */}
+          <div className="pixel-panel-dim p-3">
             <div className="flex items-center justify-between gap-2">
               <div className="flex items-center gap-2.5">
-                <span className="flex h-8 w-8 items-center justify-center rounded-xl border border-white/20 bg-black text-white">
+                <span className="pixel-well flex h-8 w-8 items-center justify-center text-[#f8f4e6]">
                   <Ghost className="h-4 w-4" />
                 </span>
                 <div>
-                  <p className="font-display text-xs font-bold tracking-wider text-white uppercase">
-                    Personal Best Ghost
+                  <p className="font-mono-race text-[10px] font-bold text-[#f8f4e6] uppercase">
+                    PB GHOST CAR
                   </p>
-                  <p className="font-mono-race text-[9px] text-neutral-400">
+                  <p className="font-mono-race text-[8.5px] text-[#a89fc4]">
                     {activeGhost
-                      ? `${mode.toUpperCase()} · ${DIFFICULTIES[difficulty].label}: ${activeGhost.wpm} WPM (${
-                          mode === "gp"
-                            ? `${activeGhost.timeSeconds.toFixed(1)}s`
-                            : `${activeGhost.distanceMeters}m`
-                        })`
-                      : `No ${mode.toUpperCase()} · ${DIFFICULTIES[difficulty].label} ghost yet — finish a solo run!`}
+                      ? `${mode.toUpperCase()} * ${DIFFICULTIES[difficulty].label}: ${activeGhost.wpm} WPM`
+                      : `No ${mode.toUpperCase()} ghost saved yet`}
                   </p>
                 </div>
               </div>
@@ -262,10 +258,10 @@ export function TrackConfigModal({
                 type="button"
                 onClick={onToggleGhost}
                 aria-pressed={ghostEnabled}
-                className={`font-display cursor-pointer rounded-full border px-3 py-1 text-[10px] font-bold tracking-wider uppercase transition ${
+                className={`font-mono-race cursor-pointer border-2 px-3 py-1 text-[10px] font-bold uppercase ${
                   ghostEnabled
-                    ? "border-white bg-white text-black"
-                    : "border-white/25 bg-black text-neutral-400 hover:text-white"
+                    ? "border-[#fef08a] bg-[#fbbf24] text-[#0b0914]"
+                    : "border-[#3a3258] bg-[#0b0914] text-[#a89fc4] hover:border-[#f8f4e6]"
                 }`}
               >
                 {ghostEnabled ? "ON" : "OFF"}
@@ -273,26 +269,25 @@ export function TrackConfigModal({
             </div>
 
             {activeGhost && (
-              <div className="mt-2.5 flex justify-end border-t border-white/10 pt-2">
+              <div className="mt-2.5 flex justify-end border-t-2 border-[#3a3258] pt-2">
                 <button
                   type="button"
                   onClick={onClearGhosts}
-                  className="flex cursor-pointer items-center gap-1 font-mono-race text-[9px] text-neutral-400 transition hover:text-white"
+                  className="font-mono-race flex cursor-pointer items-center gap-1 text-[9px] text-[#a89fc4] hover:text-[#ef4444]"
                 >
                   <Trash2 className="h-3 w-3" />
-                  Clear saved ghosts
+                  CLEAR GHOSTS
                 </button>
               </div>
             )}
           </div>
         </div>
 
-        {/* Footer */}
-        <div className="flex items-center justify-end border-t border-white/10 px-4 py-3">
+        <div className="flex items-center justify-end border-t-2 border-[#3a3258] bg-[#1b162d] px-4 py-3">
           <button
             type="button"
             onClick={onClose}
-            className="font-display cursor-pointer rounded-xl bg-white px-5 py-2.5 text-xs font-bold italic tracking-[0.16em] text-black uppercase transition hover:bg-neutral-100 active:translate-y-px"
+            className="pixel-btn-gold font-display cursor-pointer px-5 py-2 text-[10px] font-bold uppercase"
           >
             DONE
           </button>

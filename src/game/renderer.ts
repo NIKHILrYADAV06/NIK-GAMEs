@@ -144,6 +144,25 @@ export class RaceRenderer {
   private asphaltTile: HTMLCanvasElement | null = null;
   private asphaltPattern: CanvasPattern | null = null;
   private patternCtx: CanvasRenderingContext2D | null = null;
+  private pixelCanvas: HTMLCanvasElement | null = null;
+  private pixelCtx: CanvasRenderingContext2D | null = null;
+
+  private ensurePixelBuffer(lw: number, lh: number): CanvasRenderingContext2D | null {
+    if (typeof document === "undefined") return null;
+    if (!this.pixelCanvas) {
+      this.pixelCanvas = document.createElement("canvas");
+      this.pixelCtx = this.pixelCanvas.getContext("2d");
+    }
+    if (this.pixelCanvas.width !== lw || this.pixelCanvas.height !== lh) {
+      this.pixelCanvas.width = lw;
+      this.pixelCanvas.height = lh;
+      this.asphaltPattern = null;
+    }
+    if (this.pixelCtx) {
+      this.pixelCtx.imageSmoothingEnabled = false;
+    }
+    return this.pixelCtx;
+  }
 
   private ensureAsphaltPattern(ctx: CanvasRenderingContext2D): CanvasPattern | null {
     if (this.asphaltPattern && this.patternCtx === ctx) {
@@ -252,62 +271,121 @@ export class RaceRenderer {
   ): void {
     if (width <= 0 || height <= 0) return;
 
-    const m = this.computeMetrics(width, height, engine);
+    // Choose authentic 16-bit pixel block size (~200-440 logical px wide)
+    const pixelScale = width < 480 ? 2 : width < 960 ? 3 : 3.5;
+    const lw = Math.max(180, Math.round(width / pixelScale));
+    const lh = Math.max(110, Math.round(height / pixelScale));
+    const pctx = this.ensurePixelBuffer(lw, lh);
+
+    const targetCtx = pctx ?? ctx;
+    const m = this.computeMetrics(lw, lh, engine);
+    const nativeM = this.computeMetrics(width, height, engine);
     const palette = THEME_PALETTES[engine.trackTheme] ?? THEME_PALETTES.sunset;
     const scrollX = engine.cameraX;
     const player = engine.getPlayer();
 
-    ctx.save();
-    // Apply bounded screen shake centered cleanly on viewport
+    targetCtx.save();
+    targetCtx.clearRect(0, 0, lw, lh);
+    targetCtx.imageSmoothingEnabled = false;
+
+    // Apply bounded integer-snapped screen shake for crisp pixel motion
     if (engine.shakeIntensity > 0.05) {
-      const overscan = 1.018;
-      ctx.translate(width / 2 + engine.shakeX, height / 2 + engine.shakeY);
-      ctx.rotate(engine.shakeAngle);
-      ctx.scale(overscan, overscan);
-      ctx.translate(-width / 2, -height / 2);
+      const sx = Math.round(engine.shakeX / pixelScale);
+      const sy = Math.round(engine.shakeY / pixelScale);
+      targetCtx.translate(Math.round(lw / 2) + sx, Math.round(lh / 2) + sy);
+      targetCtx.translate(-Math.round(lw / 2), -Math.round(lh / 2));
     }
 
-    this.drawSkyAndSun(ctx, m, engine, palette);
-    this.drawClouds(ctx, m, scrollX, engine.worldTime, palette);
-    this.drawMountainsAndBay(ctx, m, scrollX, engine.worldTime, palette);
-    this.drawTracksideFurniture(ctx, m, scrollX, engine.worldTime, palette);
-    this.drawRoadSurface(ctx, m, scrollX, engine, palette);
-    this.drawStartAndMilestones(ctx, m, engine, "ground");
-    this.drawSkidMarks(ctx, m, engine);
-    this.drawSlipstreamRibbon(ctx, m, engine, player);
+    this.drawSkyAndSun(targetCtx, m, engine, palette);
+    this.drawClouds(targetCtx, m, scrollX, engine.worldTime, palette);
+    this.drawMountainsAndBay(targetCtx, m, scrollX, engine.worldTime, palette);
+    this.drawTracksideFurniture(targetCtx, m, scrollX, engine.worldTime, palette);
+    this.drawRoadSurface(targetCtx, m, scrollX, engine, palette);
+    this.drawStartAndMilestones(targetCtx, m, engine, "ground");
+    this.drawSkidMarks(targetCtx, m, engine);
+    this.drawSlipstreamRibbon(targetCtx, m, engine, player);
 
     // Draw ground-level particles (rings, smoke)
-    this.drawParticlesByLayer(ctx, m, engine, "under");
+    this.drawParticlesByLayer(targetCtx, m, engine, "under");
 
     // Draw Personal Best ghost car behind live cars on the player's lane
     if (engine.phase === "racing" && engine.ghostX !== null) {
-      this.drawGhostCar(ctx, m, engine, engine.ghostX);
+      this.drawGhostCar(targetCtx, m, engine, engine.ghostX);
     }
 
     // Draw GT cars ordered cleanly top lane to bottom lane for natural slight perspective overlap
     const ordered = engine.racers.slice().sort((a, b) => a.lane - b.lane);
     for (const car of ordered) {
-      this.drawCar(ctx, m, engine, car);
+      this.drawCar(targetCtx, m, engine, car);
     }
 
     // Draw bright spark/nitro/confetti layers above chassis
-    this.drawParticlesByLayer(ctx, m, engine, "over");
+    this.drawParticlesByLayer(targetCtx, m, engine, "over");
 
     // Foreground overhead gantry crossbeams & flags
-    this.drawStartAndMilestones(ctx, m, engine, "overhead");
+    this.drawStartAndMilestones(targetCtx, m, engine, "overhead");
 
     // Lower trackside shoulder
-    this.drawLowerApron(ctx, m, scrollX, palette);
+    this.drawLowerApron(targetCtx, m, scrollX, palette);
 
-    // Rising world-space telemetry popups
-    this.drawCallouts(ctx, m, engine);
+    // Screen-space atmospheric velocity lines, nitro rim vignette & finish gleam
+    this.drawSpeedEffects(targetCtx, lw, lh, engine, player);
 
-    ctx.restore();
+    targetCtx.restore();
 
-    // Screen-space atmospheric velocity lines, nitro rim vignette & finish gleam.
-    // The progress rail lives in the HUD only — drawing a second one on the canvas
-    // duplicated the race tracker and collided with the HUD on phone viewports.
-    this.drawSpeedEffects(ctx, width, height, engine, player);
+    // Nearest-neighbor blit to full canvas for genuine 16-bit pixel-art look
+    if (pctx && this.pixelCanvas) {
+      ctx.save();
+      ctx.imageSmoothingEnabled = false;
+      ctx.clearRect(0, 0, width, height);
+      ctx.drawImage(this.pixelCanvas, 0, 0, lw, lh, 0, 0, width, height);
+      ctx.restore();
+    }
+
+    // Crisp native-res pixel-font driver badges & rising world callouts
+    this.drawCarBadges(ctx, nativeM, engine);
+    this.drawCallouts(ctx, nativeM, engine);
+  }
+
+  private drawCarBadges(
+    ctx: CanvasRenderingContext2D,
+    m: TrackMetrics,
+    engine: TypingRaceEngine
+  ): void {
+    const ordered = engine.racers.slice().sort((a, b) => a.lane - b.lane);
+    for (const car of ordered) {
+      if (engine.phase === "start" && !car.remote) continue;
+      const sx = Math.round(this.worldToScreenX(car.x, engine, m));
+      if (sx < -120 || sx > m.width + 120) continue;
+      const sy = Math.round(this.laneToScreenY(car.lane + 0.5, m));
+      const s = m.carScale;
+      const label = car.name;
+      const fontSize = Math.max(8, Math.round(8.5 * Math.max(0.85, s)));
+      ctx.save();
+      ctx.font = `700 ${fontSize}px "Silkscreen", "Press Start 2P", monospace`;
+      const textW = ctx.measureText(label).width;
+      const bw = Math.ceil(Math.max(30, textW + 10));
+      const bh = Math.ceil(fontSize + 6);
+      const bx = Math.round(sx - bw / 2 - 4 * s);
+      const by = Math.round(sy - 28 * s - bh * 0.45);
+
+      // Hard pixel offset shadow
+      ctx.fillStyle = "rgba(4, 3, 8, 0.9)";
+      ctx.fillRect(bx + 2, by + 2, bw, bh);
+
+      ctx.fillStyle = car.livery.badgeBg;
+      ctx.fillRect(bx, by, bw, bh);
+
+      ctx.strokeStyle = car.isPlayer ? "#fef08a" : "#0b0914";
+      ctx.lineWidth = car.isPlayer ? 2 : 1.5;
+      ctx.strokeRect(bx, by, bw, bh);
+
+      ctx.fillStyle = car.isPlayer ? "#fef08a" : car.livery.badgeText;
+      ctx.textAlign = "center";
+      ctx.textBaseline = "middle";
+      ctx.fillText(label, bx + bw / 2, by + bh / 2 + 0.5);
+      ctx.restore();
+    }
   }
 
   private drawSkyAndSun(
@@ -552,7 +630,7 @@ export class RaceRenderer {
       ctx.strokeRect(sx - bw / 2, by, bw, bh);
 
       ctx.fillStyle = "rgba(247, 243, 232, 0.85)";
-      ctx.font = '700 8.5px "Chakra Petch", sans-serif';
+      ctx.font = '700 8px "Silkscreen", monospace';
       ctx.textAlign = "center";
       ctx.textBaseline = "middle";
       ctx.fillText(labels[Math.abs(idx) % labels.length], sx + 2, by + bh / 2 + 0.5);
@@ -889,7 +967,7 @@ export class RaceRenderer {
     }
 
     ctx.fillStyle = "#FAF6EE";
-    ctx.font = `italic 700 ${isFinish ? 11.5 : 9.5}px "Chakra Petch", sans-serif`;
+    ctx.font = `700 ${isFinish ? 9 : 8}px "Press Start 2P", "Silkscreen", monospace`;
     ctx.textAlign = "center";
     ctx.textBaseline = "middle";
     ctx.fillText(label, sx, by + beamH / 2 + 2.5);
@@ -996,7 +1074,7 @@ export class RaceRenderer {
     // PB badge above ghost
     ctx.globalAlpha = 0.72;
     ctx.fillStyle = "#FFFFFF";
-    ctx.font = `italic 700 ${Math.round(8.5 * Math.max(0.85, s))}px "Chakra Petch", sans-serif`;
+    ctx.font = `700 ${Math.round(8 * Math.max(0.85, s))}px "Silkscreen", monospace`;
     ctx.textAlign = "center";
     ctx.textBaseline = "middle";
     ctx.fillText("PB GHOST", 0, -24 * s);
@@ -1239,7 +1317,7 @@ export class RaceRenderer {
     if (!car.isPlayer && s > 0.6) {
       const num = RIVAL_NUMBERS[car.lane] ?? "08";
       ctx.fillStyle = withAlpha(car.livery.badgeText, 0.85);
-      ctx.font = `italic 700 ${Math.round(9 * s)}px "Chakra Petch", sans-serif`;
+      ctx.font = `700 ${Math.round(8 * s)}px "Silkscreen", monospace`;
       ctx.textAlign = "center";
       ctx.textBaseline = "middle";
       ctx.fillText(num, -3.6 * s, 0.2 * s);
@@ -1292,33 +1370,6 @@ export class RaceRenderer {
     ctx.fillRect(-39 * s, 7.4 * s, 2.1 * s, 4.4 * s);
 
     ctx.restore();
-
-    // Compact driver callsign badge tucked cleanly above-left of car
-    if (engine.phase !== "start" || car.remote) {
-      const label = car.name;
-      const bw = Math.max(28, (label.length * 6.5 + 10) * Math.max(0.84, s));
-      const bh = 14.5 * Math.max(0.84, s);
-      const bx = sx - bw / 2 - 4 * s;
-      const by = sy - 27 * s - bh * 0.25;
-
-      ctx.save();
-      ctx.fillStyle = car.livery.badgeBg;
-      ctx.globalAlpha = car.isPlayer ? 0.96 : 0.82;
-      this.roundRect(ctx, bx, by, bw, bh, 4);
-      ctx.fill();
-      if (car.isPlayer) {
-        ctx.strokeStyle = "#FFF7E8";
-        ctx.lineWidth = 1.2;
-        ctx.stroke();
-      }
-      ctx.globalAlpha = 1;
-      ctx.fillStyle = car.livery.badgeText;
-      ctx.font = `italic 700 ${Math.round(9.2 * Math.max(0.85, s))}px "Chakra Petch", sans-serif`;
-      ctx.textAlign = "center";
-      ctx.textBaseline = "middle";
-      ctx.fillText(label, bx + bw / 2, by + bh / 2 + 0.5);
-      ctx.restore();
-    }
   }
 
   private drawParticlesByLayer(
@@ -1425,25 +1476,29 @@ export class RaceRenderer {
 
       ctx.save();
       ctx.globalAlpha = alpha;
-      ctx.translate(sx, sy);
+      ctx.translate(Math.round(sx), Math.round(sy));
       ctx.scale(c.scale * pop, c.scale * pop);
-      ctx.font = 'italic 700 13.5px "Chakra Petch", sans-serif';
+      ctx.font = '700 10px "Press Start 2P", "Silkscreen", monospace';
       ctx.textAlign = "center";
       ctx.textBaseline = "middle";
 
-      // Crisp dark backing stroke for rock-solid legibility over asphalt and sunset sky
-      ctx.lineWidth = 4;
-      ctx.strokeStyle = "rgba(12, 15, 23, 0.92)";
+      // Hard stepped pixel outline shadow for arcade legibility
+      ctx.fillStyle = "#040308";
+      ctx.fillText(c.text, 2, 2);
+      ctx.lineWidth = 3;
+      ctx.strokeStyle = "#040308";
       ctx.strokeText(c.text, 0, 0);
       ctx.fillStyle = c.color;
       ctx.fillText(c.text, 0, 0);
 
       if (c.subtext) {
-        ctx.font = '700 9.5px "JetBrains Mono", monospace';
-        ctx.lineWidth = 3;
-        ctx.strokeText(c.subtext, 0, 14);
+        ctx.font = '700 9px "Silkscreen", monospace';
+        ctx.fillStyle = "#040308";
+        ctx.fillText(c.subtext, 1, 16);
+        ctx.lineWidth = 2.5;
+        ctx.strokeText(c.subtext, 0, 15);
         ctx.fillStyle = c.accent;
-        ctx.fillText(c.subtext, 0, 14);
+        ctx.fillText(c.subtext, 0, 15);
       }
       ctx.restore();
     }
@@ -1464,46 +1519,33 @@ export class RaceRenderer {
 
     if (intensity > 0.04) {
       ctx.save();
-      const lineCount = Math.floor(8 + intensity * 16);
+      const lineCount = Math.floor(8 + intensity * 14);
       for (let i = 0; i < lineCount; i++) {
         const edgeBand = i % 2 === 0 ? 0.04 + ((i * 37) % 19) * 0.01 : 0.77 + ((i * 29) % 19) * 0.01;
-        const y = height * edgeBand;
-        const period = width + 280;
-        const speed = 780 + (i % 5) * 210 + engine.nitroVisual * 620;
-        const x = width - (((engine.worldTime * speed + i * 173) % period));
-        const len = (55 + (i % 4) * 34) * (0.6 + intensity * 0.9);
-        ctx.strokeStyle =
+        const y = Math.round(height * edgeBand);
+        const period = width + 90;
+        const speed = 260 + (i % 5) * 70 + engine.nitroVisual * 210;
+        const x = Math.round(width - (((engine.worldTime * speed + i * 57) % period)));
+        const len = Math.max(10, Math.round((18 + (i % 4) * 10) * (0.6 + intensity * 0.85)));
+        ctx.fillStyle =
           engine.nitroVisual > 0.3 && i % 2 === 0
-            ? `rgba(125, 211, 252, ${0.34 * intensity})`
-            : `rgba(255, 240, 205, ${0.24 * intensity})`;
-        ctx.lineWidth = engine.nitroVisual > 0.3 ? 1.8 : 1.2;
-        ctx.beginPath();
-        ctx.moveTo(x, y);
-        ctx.lineTo(x + len, y);
-        ctx.stroke();
+            ? `rgba(125, 211, 252, ${0.42 * intensity})`
+            : `rgba(254, 240, 138, ${0.28 * intensity})`;
+        ctx.fillRect(x, y, len, 1);
       }
       ctx.restore();
     }
 
-    // Subtle cool-gold overdrive edge framing glow
-    if (engine.nitroVisual > 0.02) {
-      const vig = ctx.createRadialGradient(
-        width / 2,
-        height / 2,
-        Math.min(width, height) * 0.3,
-        width / 2,
-        height / 2,
-        Math.max(width, height) * 0.72
-      );
-      vig.addColorStop(0, "rgba(56, 189, 248, 0)");
-      vig.addColorStop(1, `rgba(14, 165, 233, ${engine.nitroVisual * 0.24})`);
-      ctx.fillStyle = vig;
-      ctx.fillRect(0, 0, width, height);
+    // Crisp pixel nitro border pulse
+    if (engine.nitroVisual > 0.08) {
+      ctx.strokeStyle = `rgba(56, 189, 248, ${engine.nitroVisual * 0.55})`;
+      ctx.lineWidth = 3;
+      ctx.strokeRect(1.5, 1.5, width - 3, height - 3);
     }
 
-    // Brief sparkling flash on crossing the checkered finish strip
+    // Brief flash on crossing the checkered finish strip
     if (engine.finishBannerFlash > 0.01) {
-      ctx.fillStyle = `rgba(255, 247, 224, ${engine.finishBannerFlash * 0.42})`;
+      ctx.fillStyle = `rgba(254, 240, 138, ${engine.finishBannerFlash * 0.42})`;
       ctx.fillRect(0, 0, width, height);
     }
   }
@@ -1514,19 +1556,11 @@ export class RaceRenderer {
     y: number,
     w: number,
     h: number,
-    r: number
+    _r: number
   ): void {
-    const rad = Math.min(r, w / 2, h / 2);
+    // Crisp sharp pixel-art rectangle (no rounded corners)
     ctx.beginPath();
-    ctx.moveTo(x + rad, y);
-    ctx.lineTo(x + w - rad, y);
-    ctx.quadraticCurveTo(x + w, y, x + w, y + rad);
-    ctx.lineTo(x + w, y + h - rad);
-    ctx.quadraticCurveTo(x + w, y + h, x + w - rad, y + h);
-    ctx.lineTo(x + rad, y + h);
-    ctx.quadraticCurveTo(x, y + h, x, y + h - rad);
-    ctx.lineTo(x, y + rad);
-    ctx.quadraticCurveTo(x, y, x + rad, y);
+    ctx.rect(Math.round(x), Math.round(y), Math.max(1, Math.round(w)), Math.max(1, Math.round(h)));
     ctx.closePath();
   }
 }

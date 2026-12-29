@@ -498,10 +498,10 @@ export function DriveGame(props: DriveGameProps) {
         }
         bctx.fillStyle = def.colors.accent;
         bctx.fillRect(0, 30, 1024, 6);
-        bctx.fillStyle = "#FFFFFF";
-        bctx.font = 'italic 700 74px "Chakra Petch", sans-serif';
+        bctx.fillStyle = "#FEF08A";
+        bctx.font = '700 48px "Press Start 2P", "Silkscreen", monospace';
         bctx.textAlign = "center";
-        bctx.fillText(def.name, 512, 108);
+        bctx.fillText(def.name, 512, 104);
         const btex = new THREE.CanvasTexture(bc);
         btex.colorSpace = THREE.SRGBColorSpace;
         const boardGeo = new THREE.PlaneGeometry(Math.min(11, def.roadWidth + 1), 1.9);
@@ -867,7 +867,7 @@ export function DriveGame(props: DriveGameProps) {
     if (!canvas || !container) return;
     let renderer: THREE.WebGLRenderer;
     try {
-      renderer = new THREE.WebGLRenderer({ canvas, antialias: true, powerPreference: "high-performance" });
+      renderer = new THREE.WebGLRenderer({ canvas, antialias: false, powerPreference: "high-performance" });
       renderer.outputColorSpace = THREE.SRGBColorSpace;
       renderer.toneMapping = THREE.ACESFilmicToneMapping;
       renderer.toneMappingExposure = 1.12;
@@ -895,8 +895,9 @@ export function DriveGame(props: DriveGameProps) {
       const rect = container.getBoundingClientRect();
       const w = Math.max(1, Math.floor(rect.width));
       const h = Math.max(1, Math.floor(rect.height));
-      renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
-      renderer.setSize(w, h, false);
+      const pixelScale = w < 480 ? 2 : w < 960 ? 2.6 : 3.2;
+      renderer.setPixelRatio(1);
+      renderer.setSize(Math.max(180, Math.round(w / pixelScale)), Math.max(110, Math.round(h / pixelScale)), false);
       const cam = cameraRef.current;
       if (cam) {
         cam.aspect = w / h;
@@ -1302,60 +1303,63 @@ export function DriveGame(props: DriveGameProps) {
   const countdownStep = hud?.countdownStep ?? 0;
 
   return (
-    <div ref={containerRef} className="fixed inset-0 z-30 overflow-hidden bg-black text-white select-none">
-      <canvas ref={canvasRef} className="absolute inset-0 block h-full w-full" />
+    <div ref={containerRef} className="fixed inset-0 z-30 overflow-hidden bg-[#0b0914] text-[#f8f4e6] select-none">
+      <canvas ref={canvasRef} className="pixel-canvas absolute inset-0 block h-full w-full" />
+      <div aria-hidden className="crt-scanlines pointer-events-none absolute inset-0 z-[5]" />
       {!webglOk && (
-        <div className="absolute inset-0 z-50 flex items-center justify-center bg-black/90 px-6 text-center">
-          <p className="font-display text-sm tracking-widest text-white/70 uppercase">
-            WebGL is unavailable on this device — try the Typing GP mode instead.
+        <div className="absolute inset-0 z-50 flex items-center justify-center bg-[#0b0914]/92 px-6 text-center">
+          <p className="pixel-panel font-mono-race px-5 py-4 text-xs text-[#fef08a] uppercase">
+            WebGL unavailable — play Typing GP 2D pixel mode instead!
           </p>
         </div>
       )}
 
-      {/* Nitro vignette */}
+      {/* Pixel Nitro Border */}
       {hud?.nitroActive && (
-        <div className="pointer-events-none absolute inset-0 z-10 bg-[radial-gradient(ellipse_at_center,transparent_52%,rgba(56,189,248,0.28)_100%)]" />
+        <div className="pointer-events-none absolute inset-0 z-10 border-4 border-[#38bdf8]" />
       )}
 
       {/* ---------- Top HUD ---------- */}
       {inRace && hud && (
         <>
-          <div className="absolute top-0 left-0 z-20 p-3 pt-safe edge-safe-hud sm:p-4">
-            <div className="flex items-end gap-2">
-              <Gauge className="mb-1 h-5 w-5 text-white/60" />
+          <div className="pt-safe edge-safe-hud absolute top-0 left-0 z-20 p-3 sm:p-4">
+            <div className="pixel-panel-dim flex items-center gap-2 px-2.5 py-1.5">
+              <Gauge className="h-5 w-5 text-[#fbbf24]" />
               <div>
-                <p className="font-display text-4xl leading-none font-bold italic tabular-nums sm:text-5xl">
+                <p className="font-display text-lg leading-none font-bold text-[#fef08a] sm:text-2xl">
                   {hud.speedKmh}
-                  <span className="ml-1 text-sm text-white/50 not-italic">km/h</span>
+                  <span className="font-mono-race ml-1 text-[9px] text-[#a89fc4]">KM/H</span>
                 </p>
-                <div className="mt-1.5 h-1.5 w-36 overflow-hidden rounded-full bg-white/15 sm:w-44">
+                <div className="pixel-well mt-1.5 h-2.5 w-32 overflow-hidden p-0.5 sm:w-40">
                   <div
-                    className={cn("h-full rounded-full transition-[width] duration-100", hud.nitroActive ? "bg-sky-300" : "bg-white/80")}
+                    className={cn("pixel-seg-bar h-full transition-[width] duration-100", hud.nitroActive ? "text-[#38bdf8]" : "text-[#fbbf24]")}
                     style={{ width: `${Math.min(100, hud.speedNorm * 100)}%` }}
                   />
                 </div>
               </div>
             </div>
             {hud.offroad && hud.speedKmh > 25 && (
-              <p className="font-display mt-1 text-[10px] font-bold tracking-[0.2em] text-amber-300 uppercase">Off road!</p>
+              <p className="font-mono-race animate-pixel-blink mt-1 inline-block border-2 border-[#ef4444] bg-[#2e0e14] px-2 py-0.5 text-[9px] font-bold text-[#fecaca] uppercase">
+                OFF ROAD!
+              </p>
             )}
           </div>
 
-          <div className="absolute top-0 left-1/2 z-20 -translate-x-1/2 pt-3 pt-safe sm:pt-4">
-            <div className="flex flex-col items-center">
-              <p className="font-display text-2xl leading-none font-bold italic sm:text-3xl">
-                P{hud.placement}<span className="text-white/40">/{hud.totalRacers}</span>
+          <div className="pt-safe absolute top-0 left-1/2 z-20 -translate-x-1/2 pt-3 sm:pt-4">
+            <div className="pixel-panel-dim flex flex-col items-center px-3 py-1.5">
+              <p className="font-display text-sm leading-none font-bold text-[#fef08a] sm:text-lg">
+                P{hud.placement}<span className="text-[#a89fc4]">/{hud.totalRacers}</span>
               </p>
-              <p className="font-mono-race mt-1 text-[10px] font-bold tracking-[0.22em] text-white/55 uppercase">
-                Lap {hud.lap}/{trackDef.laps} · {fmtTime(hud.raceTime)}
+              <p className="font-mono-race mt-1 text-[9px] font-bold text-[#f8f4e6] uppercase">
+                L{hud.lap}/{trackDef.laps} * {fmtTime(hud.raceTime)}
               </p>
             </div>
           </div>
 
-          <div className="absolute top-0 right-0 z-20 flex flex-col items-end gap-2 p-3 pt-safe edge-safe-hud sm:p-4">
+          <div className="pt-safe edge-safe-hud absolute top-0 right-0 z-20 flex flex-col items-end gap-2 p-3 sm:p-4">
             <div className="flex items-center gap-1.5">
               {netStatus === "live" && (
-                <span className="flex items-center gap-1 rounded-full border border-emerald-300/50 bg-emerald-400/15 px-2 py-1 text-[9px] font-bold tracking-widest text-emerald-100 uppercase">
+                <span className="font-mono-race flex items-center gap-1 border-2 border-[#34d399] bg-[#06291f] px-2 py-1 text-[9px] font-bold text-[#6ee7b7] uppercase">
                   <Wifi className="h-3 w-3" /> {roomCode || "LIVE"}
                 </span>
               )}
@@ -1363,71 +1367,88 @@ export function DriveGame(props: DriveGameProps) {
                 type="button"
                 onClick={togglePause}
                 aria-label={screen === "paused" ? "Resume race" : "Pause race"}
-                className="tap-icon-sm flex h-9 w-9 cursor-pointer items-center justify-center rounded-full border border-white/20 bg-black/55 backdrop-blur-md transition hover:border-white/60 active:scale-95"
+                className="tap-icon-sm pixel-btn flex h-9 w-9 cursor-pointer items-center justify-center"
               >
                 {screen === "paused" ? <Play className="h-4 w-4" /> : <Pause className="h-4 w-4" />}
               </button>
             </div>
             {/* Standings */}
-            <div className="hidden w-44 rounded-2xl border border-white/12 bg-black/55 p-2 backdrop-blur-md sm:block">
+            <div className="pixel-panel-dim hidden w-44 p-1.5 sm:block">
               {hud.standings.slice(0, 6).map((sRow, i) => (
-                <div key={sRow.id} className={cn("flex items-center gap-1.5 rounded-lg px-1.5 py-[3px] text-[10px]", sRow.isPlayer && "bg-white/12")}>
-                  <span className="font-display w-4 font-bold text-white/50">{i + 1}</span>
-                  <span className="h-2 w-2 shrink-0 rounded-full ring-1 ring-white/35" style={{ backgroundColor: sRow.color }} />
-                  <span className={cn("font-display flex-1 truncate font-bold tracking-wide", sRow.isPlayer ? "text-white" : "text-white/70")}>{sRow.name}</span>
-                  <span className="font-mono-race text-white/45">{sRow.gap}</span>
+                <div
+                  key={sRow.id}
+                  className={cn(
+                    "font-mono-race flex items-center gap-1.5 px-1.5 py-[3px] text-[9px]",
+                    sRow.isPlayer && "border border-[#fef08a] bg-[#2c244a] font-bold text-[#fef08a]"
+                  )}
+                >
+                  <span className="w-3 font-bold text-[#a89fc4]">{i + 1}</span>
+                  <span className="h-2 w-2 shrink-0 border border-[#0b0914]" style={{ backgroundColor: sRow.color }} />
+                  <span className="flex-1 truncate font-bold">{sRow.name}</span>
+                  <span className="text-[#a89fc4]">{sRow.gap}</span>
                 </div>
               ))}
             </div>
             {/* Mini-map */}
-            <div className="hidden rounded-2xl border border-white/12 bg-black/55 p-2 backdrop-blur-md md:block">
+            <div className="pixel-panel-dim hidden p-2 md:block">
               <svg width="132" height="92" viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden>
-                <path d={minimapPath} fill="none" stroke="rgba(255,255,255,0.35)" strokeWidth="3.2" strokeLinejoin="round" />
+                <path d={minimapPath} fill="none" stroke="#a89fc4" strokeWidth="3.5" strokeLinejoin="miter" />
                 {hud.dots.map((d) => (
-                  <circle key={d.id} cx={d.mx * 100} cy={d.my * 100} r={d.isPlayer ? 3.4 : 2.4} fill={d.isPlayer ? "#FFFFFF" : "rgba(255,255,255,0.65)"} stroke="rgba(0,0,0,0.6)" strokeWidth="0.8" />
+                  <rect
+                    key={d.id}
+                    x={d.mx * 100 - (d.isPlayer ? 4 : 2.5)}
+                    y={d.my * 100 - (d.isPlayer ? 4 : 2.5)}
+                    width={d.isPlayer ? 8 : 5}
+                    height={d.isPlayer ? 8 : 5}
+                    fill={d.isPlayer ? "#fef08a" : "#38bdf8"}
+                    stroke="#0b0914"
+                    strokeWidth="1"
+                  />
                 ))}
               </svg>
             </div>
           </div>
 
-          {/* Landscape nudge (portrait phones only, dismissible) */}
+          {/* Landscape nudge */}
           {isPortrait && isTouchUi && !rotateDismissed && screen === "racing" && (
             <div className="absolute top-16 left-1/2 z-20 -translate-x-1/2 sm:top-20">
-              <div className="flex items-center gap-1 rounded-full border border-sky-300/50 bg-black/65 py-1 pr-1 pl-3 backdrop-blur-md">
-                <button type="button" onClick={() => void tryLockLandscape()} className="font-display flex cursor-pointer items-center gap-1.5 text-[9px] font-bold tracking-[0.14em] text-sky-100 uppercase">
-                  <RotateCw className="h-3 w-3" /> Rotate for landscape 3D
+              <div className="pixel-panel-dim flex items-center gap-1 border-[#38bdf8] py-1 pr-1 pl-2.5">
+                <button type="button" onClick={() => void tryLockLandscape()} className="font-mono-race flex cursor-pointer items-center gap-1.5 text-[9px] font-bold text-[#7dd3fc] uppercase">
+                  <RotateCw className="h-3 w-3" /> ROTATE FOR 3D
                 </button>
-                <button type="button" onClick={() => setRotateDismissed(true)} aria-label="Dismiss rotation hint" className="flex h-6 w-6 cursor-pointer items-center justify-center rounded-full text-white/60 transition hover:text-white active:scale-95">
+                <button type="button" onClick={() => setRotateDismissed(true)} aria-label="Dismiss rotation hint" className="flex h-6 w-6 cursor-pointer items-center justify-center text-[#a89fc4] hover:text-[#f8f4e6]">
                   <X className="h-3 w-3" />
                 </button>
               </div>
             </div>
           )}
 
-          {/* Centre message */}
+          {/* Centre callout */}
           {hud.message && (
             <div key={hud.message + hud.raceTime} className="pointer-events-none absolute top-[26%] left-1/2 z-20 -translate-x-1/2">
-              <p className="animate-go-burst font-display bg-gradient-to-b from-white to-neutral-400 bg-clip-text text-center text-3xl font-bold italic tracking-wide text-transparent drop-shadow-[0_2px_16px_rgba(0,0,0,0.8)] sm:text-5xl">
+              <p className="pixel-logo animate-go-burst text-center text-2xl sm:text-4xl">
                 {hud.message}
               </p>
             </div>
           )}
 
           {/* Nitro bar */}
-          <div className={cn("absolute bottom-0 left-1/2 z-20 w-full max-w-md -translate-x-1/2 px-4 pb-safe", isTouchUi ? "pb-40 sm:pb-44" : "pb-3")}>
+          <div className={cn("pb-safe absolute bottom-0 left-1/2 z-20 w-full max-w-md -translate-x-1/2 px-4", isTouchUi ? "pb-40 sm:pb-44" : "pb-3")}>
             {hud.drafting && !hud.nitroActive && (
-              <p className="font-display animate-pulse mb-1 text-center text-[10px] font-bold tracking-[0.3em] text-teal-300 uppercase">Drafting · charging nitro</p>
+              <p className="font-mono-race animate-pixel-blink mb-1 text-center text-[9px] font-bold text-[#34d399] uppercase">
+                SLIPSTREAM * CHARGING NITRO
+              </p>
             )}
-            <div className={cn("flex items-center gap-2 rounded-full border px-3 py-1.5 backdrop-blur-md transition", hud.nitro >= 100 ? "border-sky-300/70 bg-sky-400/20" : "border-white/15 bg-black/55")}>
-              <Zap className={cn("h-4 w-4 shrink-0", hud.nitroActive ? "fill-sky-300 text-sky-300" : hud.nitro >= 100 ? "animate-pulse text-sky-200" : "text-white/50")} />
-              <div className="h-2.5 flex-1 overflow-hidden rounded-full bg-white/12">
+            <div className={cn("pixel-panel-dim flex items-center gap-2 px-2.5 py-1.5", hud.nitro >= 100 && "border-[#fef08a]")}>
+              <Zap className={cn("h-4 w-4 shrink-0", hud.nitroActive ? "fill-[#38bdf8] text-[#38bdf8]" : hud.nitro >= 100 ? "animate-pixel-blink text-[#fef08a]" : "text-[#a89fc4]")} />
+              <div className="pixel-well h-3 flex-1 overflow-hidden p-0.5">
                 <div
-                  className={cn("h-full rounded-full bg-gradient-to-r from-cyan-400 to-sky-300", hud.nitroActive && "animate-pulse")}
+                  className={cn("pixel-seg-bar h-full", hud.nitroActive ? "text-[#38bdf8]" : hud.nitro >= 100 ? "text-[#fbbf24]" : "text-[#38bdf8]")}
                   style={{ width: `${hud.nitro}%` }}
                 />
               </div>
-              <span className="font-display hidden text-[9px] font-bold tracking-[0.18em] text-white/60 uppercase sm:block">
-                {hud.nitroActive ? "NITRO!" : hud.nitro >= 100 ? "Hold Shift / Space" : "Nitro"}
+              <span className="font-mono-race hidden text-[9px] font-bold text-[#f8f4e6] uppercase sm:block">
+                {hud.nitroActive ? "NITRO!" : hud.nitro >= 100 ? "SPACE/SHIFT" : "NITRO"}
               </span>
             </div>
           </div>
@@ -1437,51 +1458,53 @@ export function DriveGame(props: DriveGameProps) {
       {/* Countdown lights */}
       {screen === "racing" && countdownStep > 0 && (
         <div className="absolute top-[18%] left-1/2 z-30 -translate-x-1/2">
-          <div className="flex items-center gap-3 rounded-full border border-white/20 bg-black/70 px-5 py-3 backdrop-blur-md">
+          <div className="pixel-panel flex items-center gap-3 px-5 py-3">
             {[3, 2, 1].map((n) => (
               <span
                 key={n}
                 className={cn(
-                  "h-5 w-5 rounded-full transition-all duration-150",
-                  countdownStep <= n ? "animate-light-pop bg-red-500 shadow-[0_0_18px_rgba(239,68,68,0.9)]" : "bg-white/12"
+                  "h-6 w-6 border-2 transition-colors",
+                  countdownStep <= n ? "animate-light-pop border-[#fecaca] bg-[#ef4444]" : "border-[#3a3258] bg-[#141122]"
                 )}
               />
             ))}
           </div>
-          <p className="font-display mt-3 text-center text-sm font-bold tracking-[0.4em] text-white/70 uppercase">Get ready</p>
+          <p className="pixel-logo-sub font-mono-race mt-3 text-center text-xs font-bold text-[#fef08a] uppercase">
+            GET READY!
+          </p>
         </div>
       )}
 
       {/* ---------- Touch driving controls ---------- */}
       {isTouchUi && screen === "racing" && (
         <>
-          <div className="absolute bottom-0 left-0 z-20 flex gap-3 p-4 pb-safe edge-safe-hud" style={{ paddingBottom: "max(1rem, env(safe-area-inset-bottom))" }}>
-            <button type="button" {...bindTouch("left")} aria-label="Steer left" className="flex h-20 w-20 touch-none items-center justify-center rounded-full border border-white/25 bg-black/55 backdrop-blur-md active:bg-white/25">
+          <div className="pb-safe edge-safe-hud absolute bottom-0 left-0 z-20 flex gap-2.5 p-4" style={{ paddingBottom: "max(1rem, env(safe-area-inset-bottom))" }}>
+            <button type="button" {...bindTouch("left")} aria-label="Steer left" className="pixel-btn flex h-20 w-20 touch-none items-center justify-center bg-[#141122]/90">
               <ChevronLeft className="h-9 w-9" />
             </button>
-            <button type="button" {...bindTouch("right")} aria-label="Steer right" className="flex h-20 w-20 touch-none items-center justify-center rounded-full border border-white/25 bg-black/55 backdrop-blur-md active:bg-white/25">
+            <button type="button" {...bindTouch("right")} aria-label="Steer right" className="pixel-btn flex h-20 w-20 touch-none items-center justify-center bg-[#141122]/90">
               <ChevronRight className="h-9 w-9" />
             </button>
           </div>
-          <div className="absolute right-0 bottom-0 z-20 flex items-end gap-3 p-4 pb-safe edge-safe-hud" style={{ paddingBottom: "max(1rem, env(safe-area-inset-bottom))" }}>
+          <div className="pb-safe edge-safe-hud absolute right-0 bottom-0 z-20 flex items-end gap-2.5 p-4" style={{ paddingBottom: "max(1rem, env(safe-area-inset-bottom))" }}>
             <button
               type="button"
               {...bindTouch("nitro")}
               aria-label="Nitro boost"
               className={cn(
-                "flex h-16 w-16 touch-none flex-col items-center justify-center rounded-full border backdrop-blur-md transition",
-                hud && hud.nitro > 2 ? "border-sky-300/70 bg-sky-400/25 text-sky-100" : "border-white/20 bg-black/55 text-white/50"
+                "flex h-16 w-16 touch-none flex-col items-center justify-center",
+                hud && hud.nitro > 2 ? "pixel-btn-cyan" : "pixel-btn opacity-60"
               )}
             >
-              <Zap className="h-6 w-6" />
-              <span className="font-display text-[8px] font-bold tracking-widest">NITRO</span>
+              <Zap className="h-5 w-5" />
+              <span className="font-mono-race text-[8px] font-bold">NTR</span>
             </button>
-            <button type="button" {...bindTouch("brake")} aria-label="Brake" className="flex h-16 w-16 touch-none flex-col items-center justify-center rounded-full border border-red-300/40 bg-red-500/20 backdrop-blur-md active:bg-red-400/40">
-              <span className="font-display text-[10px] font-bold tracking-widest">BRK</span>
+            <button type="button" {...bindTouch("brake")} aria-label="Brake" className="pixel-btn flex h-16 w-16 touch-none flex-col items-center justify-center border-[#ef4444] bg-[#2e0e14]/95 text-[#fecaca]">
+              <span className="font-mono-race text-[10px] font-bold">BRK</span>
             </button>
             {!autoThrottle && (
-              <button type="button" {...bindTouch("gas")} aria-label="Accelerate" className="flex h-20 w-20 touch-none flex-col items-center justify-center rounded-full border border-emerald-300/50 bg-emerald-400/20 backdrop-blur-md active:bg-emerald-400/40">
-                <span className="font-display text-[10px] font-bold tracking-widest">GAS</span>
+              <button type="button" {...bindTouch("gas")} aria-label="Accelerate" className="pixel-btn flex h-20 w-20 touch-none flex-col items-center justify-center border-[#34d399] bg-[#06291f]/95 text-[#6ee7b7]">
+                <span className="font-mono-race text-[10px] font-bold">GAS</span>
               </button>
             )}
           </div>
@@ -1491,32 +1514,32 @@ export function DriveGame(props: DriveGameProps) {
       {/* ---------- Lobby ---------- */}
       {screen === "lobby" && (
         <div className="absolute inset-0 z-20 flex flex-col justify-between overflow-y-auto">
-          <div className="pointer-events-none absolute inset-x-0 top-0 h-28 bg-gradient-to-b from-black/80 to-transparent" />
-          <div className="pointer-events-none absolute inset-x-0 bottom-0 h-56 bg-gradient-to-t from-black/90 via-black/60 to-transparent" />
+          <div className="pointer-events-none absolute inset-x-0 top-0 h-28 bg-gradient-to-b from-[#0b0914]/88 to-transparent" />
+          <div className="pointer-events-none absolute inset-x-0 bottom-0 h-60 bg-gradient-to-t from-[#0b0914]/94 via-[#0b0914]/70 to-transparent" />
 
-          <div className="relative flex items-center justify-between gap-2 p-3 pt-safe edge-safe-hud sm:p-4">
-            <button type="button" onClick={onExit} className="tap-pill flex cursor-pointer items-center gap-1 rounded-full border border-white/20 bg-black/60 px-3 py-2 text-[10px] font-bold tracking-[0.16em] uppercase backdrop-blur-md transition hover:border-white/60 active:scale-95">
-              <ChevronLeft className="h-4 w-4" /> Typing GP
+          <div className="pt-safe edge-safe-hud relative flex items-center justify-between gap-2 p-3 sm:p-4">
+            <button type="button" onClick={onExit} className="tap-pill pixel-btn font-mono-race flex cursor-pointer items-center gap-1 px-3 py-2 text-[9.5px] font-bold uppercase">
+              <ChevronLeft className="h-4 w-4" /> TYPING GP
             </button>
             <div className="flex items-center gap-1.5">
-              <span className="flex items-center gap-1.5 rounded-full border border-amber-300/40 bg-amber-400/15 px-3 py-1.5 text-[11px] font-bold text-amber-100">
-                <Coins className="h-3.5 w-3.5" /> {coins.toLocaleString()}
+              <span className="font-mono-race flex items-center gap-1.5 border-2 border-[#fbbf24] bg-[#2a1f0b] px-2.5 py-1 text-[10px] font-bold text-[#fef08a]">
+                <Coins className="h-3.5 w-3.5 text-[#fbbf24]" /> {coins.toLocaleString()}
               </span>
-              <button type="button" onClick={onOpenRecords} aria-label="Track records" className="tap-icon-sm flex h-9 w-9 cursor-pointer items-center justify-center rounded-full border border-white/20 bg-black/60 backdrop-blur-md transition hover:border-white/60 active:scale-95">
-                <Trophy className="h-4 w-4" />
+              <button type="button" onClick={onOpenRecords} aria-label="Track records" className="tap-icon-sm pixel-btn flex h-9 w-9 cursor-pointer items-center justify-center">
+                <Trophy className="h-4 w-4 text-[#fbbf24]" />
               </button>
-              <button type="button" onClick={onToggleMute} aria-label={muted ? "Unmute" : "Mute"} className="tap-icon-sm flex h-9 w-9 cursor-pointer items-center justify-center rounded-full border border-white/20 bg-black/60 backdrop-blur-md transition hover:border-white/60 active:scale-95">
-                {muted ? <VolumeX className="h-4 w-4" /> : <Volume2 className="h-4 w-4" />}
+              <button type="button" onClick={onToggleMute} aria-label={muted ? "Unmute" : "Mute"} className="tap-icon-sm pixel-btn flex h-9 w-9 cursor-pointer items-center justify-center">
+                {muted ? <VolumeX className="h-4 w-4 opacity-60" /> : <Volume2 className="h-4 w-4" />}
               </button>
             </div>
           </div>
 
-          <div className="relative px-3 pb-safe edge-safe-hud sm:px-4" style={{ paddingBottom: "max(0.75rem, env(safe-area-inset-bottom))" }}>
+          <div className="pb-safe edge-safe-hud relative px-3 sm:px-4" style={{ paddingBottom: "max(0.75rem, env(safe-area-inset-bottom))" }}>
             <div className="mx-auto w-full max-w-3xl">
-              <div className="mx-auto w-fit rounded-2xl bg-black/45 px-4 py-1.5 backdrop-blur-sm">
-                <p className="font-mono-race text-center text-[9px] font-semibold tracking-[0.44em] text-white/65 uppercase">Steering GP · Third-person chase cam</p>
-                <h2 className="font-display mt-0.5 text-center text-3xl font-bold italic tracking-tight drop-shadow-[0_4px_16px_rgba(0,0,0,0.9)] sm:text-4xl">
-                  DRIVE <span className="bg-gradient-to-b from-white to-neutral-400 bg-clip-text text-transparent">GP</span>
+              <div className="pixel-panel-dim mx-auto w-fit px-4 py-2 text-center">
+                <p className="font-mono-race text-[8.5px] font-bold tracking-[0.2em] text-[#a89fc4] uppercase">3D CHASE * ARCADE GP</p>
+                <h2 className="pixel-logo mt-1 text-xl sm:text-2xl">
+                  DRIVE GP
                 </h2>
               </div>
               {isPortrait && isTouchUi && !rotateDismissed && (
@@ -1524,9 +1547,9 @@ export function DriveGame(props: DriveGameProps) {
                   <button
                     type="button"
                     onClick={() => void tryLockLandscape()}
-                    className="font-display flex cursor-pointer items-center gap-1.5 rounded-full border border-sky-300/50 bg-sky-400/20 px-3 py-1.5 text-[10px] font-bold tracking-[0.14em] text-sky-100 uppercase backdrop-blur-md transition hover:bg-sky-300 hover:text-black active:scale-95"
+                    className="pixel-btn font-mono-race flex cursor-pointer items-center gap-1.5 border-[#38bdf8] px-3 py-1.5 text-[9.5px] font-bold text-[#7dd3fc] uppercase"
                   >
-                    <RotateCw className="h-3.5 w-3.5" /> Rotate device — best in landscape 3D
+                    <RotateCw className="h-3.5 w-3.5" /> ROTATE FOR LANDSCAPE 3D
                   </button>
                 </div>
               )}
@@ -1543,17 +1566,17 @@ export function DriveGame(props: DriveGameProps) {
                       onClick={() => props.onTrackChange(t.id)}
                       aria-pressed={active}
                       className={cn(
-                        "min-w-[178px] flex-1 cursor-pointer snap-start rounded-2xl border p-3 text-left backdrop-blur-md transition active:scale-[0.98]",
-                        active ? "border-white bg-white/16 shadow-[0_0_0_1px_rgba(255,255,255,0.5)_inset]" : "border-white/14 bg-black/55 hover:border-white/40"
+                        "min-w-[178px] flex-1 cursor-pointer snap-start border-2 p-3 text-left shadow-[3px_3px_0_#040308]",
+                        active ? "border-[#fef08a] bg-[#2c244a]" : "border-[#3a3258] bg-[#141122]/95 hover:border-[#f8f4e6]"
                       )}
                     >
                       <span className="flex items-center gap-1.5">
-                        <Flag className="h-3.5 w-3.5 shrink-0" style={{ color: t.colors.accent === "#FFFFFF" ? "#fff" : t.colors.accent }} />
-                        <span className="font-display whitespace-nowrap text-[12px] font-bold tracking-wide">{t.name}</span>
+                        <Flag className="h-3.5 w-3.5 shrink-0" style={{ color: t.colors.accent }} />
+                        <span className="font-mono-race whitespace-nowrap text-[11px] font-bold text-[#fef08a]">{t.name}</span>
                       </span>
-                      <span className="mt-0.5 block text-[10px] leading-snug text-white/50">{t.tagline}</span>
-                      <span className="font-mono-race mt-1.5 block whitespace-nowrap text-[9px] tracking-wider text-white/55 uppercase">
-                        {t.laps} laps · {lenKm.toFixed(1)} km · ×{t.rewardMult.toFixed(2)}
+                      <span className="font-mono-race mt-0.5 block text-[9px] leading-snug text-[#a89fc4]">{t.tagline}</span>
+                      <span className="font-mono-race mt-1.5 block whitespace-nowrap text-[8.5px] text-[#f8f4e6] uppercase">
+                        {t.laps}L * {lenKm.toFixed(1)}KM * x{t.rewardMult.toFixed(1)}
                       </span>
                     </button>
                   );
@@ -1574,42 +1597,42 @@ export function DriveGame(props: DriveGameProps) {
                       aria-pressed={active}
                       aria-label={owned ? `Drive ${car.name}` : `${car.name}, ${meta.price} coins in garage`}
                       className={cn(
-                        "relative min-w-[88px] flex-1 cursor-pointer rounded-2xl border p-2 backdrop-blur-md transition active:scale-[0.98]",
-                        active ? "border-white bg-white/16" : "border-white/14 bg-black/55 hover:border-white/40"
+                        "relative min-w-[88px] flex-1 cursor-pointer border-2 p-2 shadow-[2px_2px_0_#040308]",
+                        active ? "border-[#fef08a] bg-[#2c244a]" : "border-[#3a3258] bg-[#141122]/95 hover:border-[#f8f4e6]"
                       )}
                     >
                       <span className="block h-8">
                         <CarPreview livery={car.id === carId ? livery : car.livery} idSuffix={`drive-${car.id}`} />
                       </span>
-                      <span className="font-display block truncate text-center text-[9px] font-bold tracking-wider">{car.name}</span>
+                      <span className="font-mono-race block truncate text-center text-[8.5px] font-bold uppercase">{car.name}</span>
                       {!owned && (
-                        <span className="font-mono-race mt-0.5 flex items-center justify-center gap-1 text-[8px] text-amber-200/90">
+                        <span className="font-mono-race mt-0.5 flex items-center justify-center gap-1 text-[7.5px] text-[#fbbf24]">
                           <Coins className="h-2.5 w-2.5" /> {meta.price.toLocaleString()}
                         </span>
                       )}
                     </button>
                   );
                 })}
-                <button type="button" onClick={onOpenGarage} className="flex min-w-[86px] shrink-0 cursor-pointer flex-col items-center justify-center gap-1 rounded-2xl border border-dashed border-white/25 bg-black/40 p-2 backdrop-blur-md transition hover:border-white/60 active:scale-[0.98]">
-                  <Wrench className="h-5 w-5 text-white/70" />
-                  <span className="font-display whitespace-nowrap text-[9px] font-bold tracking-wider text-white/70">PAINT SHOP</span>
+                <button type="button" onClick={onOpenGarage} className="pixel-btn flex min-w-[86px] shrink-0 cursor-pointer flex-col items-center justify-center gap-1 p-2">
+                  <Wrench className="h-4 w-4 text-[#fbbf24]" />
+                  <span className="font-mono-race whitespace-nowrap text-[8px] font-bold">GARAGE</span>
                 </button>
               </div>
 
               {/* Room + race controls */}
               <div className="mt-3 flex flex-col gap-2 sm:flex-row sm:items-stretch">
-                <div className="flex flex-1 items-center gap-1.5 rounded-2xl border border-white/14 bg-black/60 p-1.5 backdrop-blur-md">
-                  <Users className="ml-1.5 h-4 w-4 shrink-0 text-white/50" />
+                <div className="pixel-panel-dim flex flex-1 items-center gap-1.5 p-1.5">
+                  <Users className="ml-1.5 h-4 w-4 shrink-0 text-[#a89fc4]" />
                   {netStatus === "live" ? (
                     <>
                       <div className="min-w-0 flex-1 px-1">
-                        <p className="font-display truncate text-[11px] font-bold tracking-widest text-emerald-200">
-                          ROOM {roomCode} · {peerNames.length + 1}/6
+                        <p className="font-mono-race truncate text-[10px] font-bold text-[#34d399]">
+                          RM {roomCode} * {peerNames.length + 1}/6
                         </p>
-                        <p className="truncate text-[9px] text-white/45">{peerNames.length ? peerNames.join(" · ") : "Waiting for drivers…"}</p>
+                        <p className="font-mono-race truncate text-[8.5px] text-[#a89fc4]">{peerNames.length ? peerNames.join(" * ") : "Waiting..."}</p>
                       </div>
-                      <button type="button" onClick={leaveNet} className="cursor-pointer rounded-xl border border-white/20 px-3 py-2 text-[10px] font-bold tracking-widest uppercase transition hover:border-red-300 hover:text-red-200 active:scale-95">
-                        Leave
+                      <button type="button" onClick={leaveNet} className="pixel-btn font-mono-race cursor-pointer px-2.5 py-1.5 text-[9px] font-bold text-[#fecaca]">
+                        LEAVE
                       </button>
                     </>
                   ) : (
@@ -1618,24 +1641,24 @@ export function DriveGame(props: DriveGameProps) {
                         type="button"
                         onClick={() => setupNet(randomDriveRoomCode(), true)}
                         disabled={netStatus === "connecting"}
-                        className="font-display cursor-pointer rounded-xl bg-white px-3 py-2 text-[10px] font-bold tracking-widest text-black uppercase transition hover:bg-neutral-200 active:scale-95 disabled:opacity-50"
+                        className="pixel-btn-gold font-mono-race cursor-pointer px-2.5 py-2 text-[9px] font-bold uppercase disabled:opacity-50"
                       >
-                        {netStatus === "connecting" ? "Linking…" : "Create room"}
+                        {netStatus === "connecting" ? "LINK..." : "HOST"}
                       </button>
                       <input
                         value={joinCode}
                         onChange={(e) => setJoinCode(e.target.value.toUpperCase().replace(/[^A-Z0-9]/g, "").slice(0, 5))}
                         placeholder="CODE"
                         aria-label="Room code"
-                        className="font-display min-w-0 flex-1 bg-transparent px-1 text-center text-xs font-bold tracking-[0.3em] text-white uppercase outline-none placeholder:text-white/25"
+                        className="font-display min-w-0 flex-1 bg-transparent px-1 text-center text-xs font-bold tracking-[0.2em] text-[#fef08a] uppercase outline-none placeholder:text-[#6c6487]"
                       />
                       <button
                         type="button"
                         onClick={() => joinCode.length >= 4 && setupNet(joinCode, false)}
                         disabled={joinCode.length < 4 || netStatus === "connecting"}
-                        className="cursor-pointer rounded-xl border border-white/25 px-3 py-2 text-[10px] font-bold tracking-widest uppercase transition hover:border-white/70 active:scale-95 disabled:opacity-40"
+                        className="pixel-btn font-mono-race cursor-pointer px-2.5 py-2 text-[9px] font-bold uppercase disabled:opacity-40"
                       >
-                        Join
+                        JOIN
                       </button>
                     </>
                   )}
@@ -1644,30 +1667,28 @@ export function DriveGame(props: DriveGameProps) {
                   type="button"
                   onClick={startRacePressed}
                   disabled={netStatus === "live" && !isHost}
-                  className="group relative flex cursor-pointer items-center justify-center gap-2 overflow-hidden rounded-2xl bg-white px-6 py-3.5 text-black shadow-[0_16px_40px_rgba(255,255,255,0.18)] transition hover:bg-neutral-100 active:translate-y-px disabled:cursor-wait disabled:opacity-60 sm:min-w-[220px]"
+                  className="pixel-btn-gold font-display flex cursor-pointer items-center justify-center gap-2 px-6 py-3.5 text-xs font-bold uppercase disabled:opacity-60 sm:min-w-[200px]"
                 >
-                  <Play className="h-4 w-4 fill-black" />
-                  <span className="font-display text-base font-bold italic tracking-[0.18em] uppercase">
-                    {netStatus === "live" && !isHost ? "Waiting for host" : "Race"}
-                  </span>
+                  <Play className="h-4 w-4 fill-current" />
+                  <span>{netStatus === "live" && !isHost ? "WAIT HOST" : "RACE!"}</span>
                 </button>
               </div>
               {netMessage && (
-                <p className={cn("font-mono-race mt-1.5 text-center text-[9px] tracking-wider uppercase", netStatus === "error" ? "text-red-300" : "text-white/40")}>
+                <p className={cn("font-mono-race mt-1.5 text-center text-[9px] uppercase", netStatus === "error" ? "text-[#fecaca]" : "text-[#a89fc4]")}>
                   {netMessage}
                 </p>
               )}
-              <div className="mt-2 flex flex-wrap items-center justify-center gap-1.5 text-[9px] font-bold tracking-[0.14em] uppercase">
+              <div className="mt-2 flex flex-wrap items-center justify-center gap-1.5 text-[9px] font-bold uppercase">
                 <button
                   type="button"
                   onClick={() => setAutoThrottle((v) => !v)}
                   aria-pressed={autoThrottle}
-                  className={cn("cursor-pointer rounded-full border px-2.5 py-1.5 backdrop-blur-md transition active:scale-95", autoThrottle ? "border-emerald-300/60 bg-emerald-400/15 text-emerald-100" : "border-white/20 bg-black/50 text-white/60")}
+                  className={cn("pixel-btn font-mono-race cursor-pointer px-2.5 py-1", autoThrottle ? "border-[#34d399] text-[#6ee7b7]" : "text-[#a89fc4]")}
                 >
-                  Auto-throttle {autoThrottle ? "On" : "Off"}
+                  AUTO-GAS {autoThrottle ? "ON" : "OFF"}
                 </button>
-                <span className="font-mono-race px-1 text-white/35 normal-case">
-                  {isTouchUi ? "Steer pads · hold NITRO to boost · draft rivals to charge it" : "←/→ or A/D steer · W/↑ gas · S/↓ brake · hold Space nitro · Esc pause"}
+                <span className="font-mono-race px-1 text-[#a89fc4]">
+                  {isTouchUi ? "Pads to steer * Nitro to boost" : "A/D steer * W gas * S brake * Space nitro * Esc pause"}
                 </span>
               </div>
             </div>
@@ -1677,51 +1698,53 @@ export function DriveGame(props: DriveGameProps) {
 
       {/* ---------- Pause ---------- */}
       {screen === "paused" && (
-        <div className="absolute inset-0 z-40 flex items-center justify-center bg-black/70 px-4 backdrop-blur-sm">
-          <div className="animate-modal-rise w-full max-w-xs rounded-3xl border border-white/20 bg-neutral-950/95 p-5 shadow-2xl">
-            <div className="checkered-strip mx-auto h-2 w-16 rounded" />
-            <h3 className="font-display mt-3 text-center text-xl font-bold italic tracking-widest uppercase">Paused</h3>
-            <div className="mt-4 flex flex-col gap-2">
-              <button type="button" onClick={togglePause} className="flex cursor-pointer items-center justify-center gap-2 rounded-2xl bg-white py-3 text-sm font-bold tracking-widest text-black uppercase transition hover:bg-neutral-200 active:scale-[0.98]">
-                <Play className="h-4 w-4 fill-black" /> Resume
-              </button>
-              <button
-                type="button"
-                onClick={() => {
-                  if (netStatus === "live" && !isHost) return;
-                  pausedRef.current = false;
-                  setScreen("lobby");
-                  if (netStatus === "live" && isHost) {
-                    const startAt = Date.now() + 3600;
-                    netRef.current?.publishStart(startAt);
-                    pendingStartAtRef.current = startAt;
-                  } else {
-                    beginCountdown();
-                  }
-                }}
-                disabled={netStatus === "live" && !isHost}
-                className="flex cursor-pointer items-center justify-center gap-2 rounded-2xl border border-white/25 py-3 text-sm font-bold tracking-widest uppercase transition hover:border-white/60 active:scale-[0.98] disabled:opacity-40"
-              >
-                <RotateCcw className="h-4 w-4" /> Restart race
-              </button>
-              <button type="button" onClick={() => setAutoThrottle((v) => !v)} className="flex cursor-pointer items-center justify-between rounded-2xl border border-white/15 px-4 py-3 text-xs font-bold tracking-widest uppercase transition hover:border-white/40 active:scale-[0.98]">
-                <span>Auto-throttle</span>
-                <span className={autoThrottle ? "text-emerald-300" : "text-white/40"}>{autoThrottle ? "ON" : "OFF"}</span>
-              </button>
-              <div className="flex gap-2">
-                <button type="button" onClick={onToggleMute} className="flex flex-1 cursor-pointer items-center justify-center gap-2 rounded-2xl border border-white/15 py-3 text-xs font-bold tracking-widest uppercase transition hover:border-white/40 active:scale-[0.98]">
-                  {muted ? <VolumeX className="h-4 w-4" /> : <Volume2 className="h-4 w-4" />} Sound
+        <div className="absolute inset-0 z-40 flex items-center justify-center bg-[#0b0914]/82 px-4">
+          <div className="pixel-panel animate-modal-rise w-full max-w-xs overflow-hidden">
+            <div className="checkered-strip h-3 w-full border-b-2 border-[#f8f4e6]" />
+            <div className="p-5">
+              <h3 className="pixel-logo text-center text-lg uppercase">PAUSED</h3>
+              <div className="mt-4 flex flex-col gap-2">
+                <button type="button" onClick={togglePause} className="pixel-btn-gold font-display flex cursor-pointer items-center justify-center gap-2 py-3 text-[11px] font-bold uppercase">
+                  <Play className="h-4 w-4 fill-current" /> RESUME
                 </button>
-                <button type="button" onClick={onOpenGarage} className="flex flex-1 cursor-pointer items-center justify-center gap-2 rounded-2xl border border-white/15 py-3 text-xs font-bold tracking-widest uppercase transition hover:border-white/40 active:scale-[0.98]">
-                  <Wrench className="h-4 w-4" /> Garage
+                <button
+                  type="button"
+                  onClick={() => {
+                    if (netStatus === "live" && !isHost) return;
+                    pausedRef.current = false;
+                    setScreen("lobby");
+                    if (netStatus === "live" && isHost) {
+                      const startAt = Date.now() + 3600;
+                      netRef.current?.publishStart(startAt);
+                      pendingStartAtRef.current = startAt;
+                    } else {
+                      beginCountdown();
+                    }
+                  }}
+                  disabled={netStatus === "live" && !isHost}
+                  className="pixel-btn font-mono-race flex cursor-pointer items-center justify-center gap-2 py-2.5 text-[10px] font-bold uppercase disabled:opacity-40"
+                >
+                  <RotateCcw className="h-4 w-4" /> RESTART
+                </button>
+                <button type="button" onClick={() => setAutoThrottle((v) => !v)} className="pixel-btn font-mono-race flex cursor-pointer items-center justify-between px-4 py-2.5 text-[10px] font-bold uppercase">
+                  <span>AUTO-GAS</span>
+                  <span className={autoThrottle ? "text-[#34d399]" : "text-[#a89fc4]"}>{autoThrottle ? "ON" : "OFF"}</span>
+                </button>
+                <div className="flex gap-2">
+                  <button type="button" onClick={onToggleMute} className="pixel-btn font-mono-race flex flex-1 cursor-pointer items-center justify-center gap-1.5 py-2.5 text-[10px] font-bold uppercase">
+                    {muted ? <VolumeX className="h-4 w-4" /> : <Volume2 className="h-4 w-4 text-[#fbbf24]" />} SFX
+                  </button>
+                  <button type="button" onClick={onOpenGarage} className="pixel-btn font-mono-race flex flex-1 cursor-pointer items-center justify-center gap-1.5 py-2.5 text-[10px] font-bold uppercase">
+                    <Wrench className="h-4 w-4 text-[#fbbf24]" /> GARAGE
+                  </button>
+                </div>
+                <button type="button" onClick={quitToLobby} className="pixel-btn font-mono-race flex cursor-pointer items-center justify-center gap-2 py-2.5 text-[10px] font-bold text-[#a89fc4] uppercase">
+                  <Home className="h-4 w-4" /> LOBBY
+                </button>
+                <button type="button" onClick={() => { pausedRef.current = false; onExit(); }} className="font-mono-race flex cursor-pointer items-center justify-center gap-2 py-2 text-[9.5px] font-bold text-[#6c6487] uppercase hover:text-[#f8f4e6]">
+                  <X className="h-4 w-4" /> EXIT DRIVE GP
                 </button>
               </div>
-              <button type="button" onClick={quitToLobby} className="flex cursor-pointer items-center justify-center gap-2 rounded-2xl border border-white/15 py-3 text-xs font-bold tracking-widest text-white/70 uppercase transition hover:border-white/40 active:scale-[0.98]">
-                <Home className="h-4 w-4" /> Back to lobby
-              </button>
-              <button type="button" onClick={() => { pausedRef.current = false; onExit(); }} className="flex cursor-pointer items-center justify-center gap-2 rounded-2xl py-2.5 text-[11px] font-bold tracking-widest text-white/45 uppercase transition hover:text-white active:scale-[0.98]">
-                <X className="h-4 w-4" /> Exit DRIVE GP
-              </button>
             </div>
           </div>
         </div>
@@ -1729,52 +1752,58 @@ export function DriveGame(props: DriveGameProps) {
 
       {/* ---------- Results ---------- */}
       {screen === "results" && result && hud && (
-        <div className="absolute inset-0 z-40 flex items-center justify-center bg-black/75 px-3 py-4 backdrop-blur-sm">
-          <div className="animate-modal-rise flex max-h-[92dvh] w-full max-w-md flex-col overflow-hidden rounded-3xl border border-white/25 bg-[#0A0A0A] shadow-2xl">
-            <div className="checkered-strip h-2.5 w-full shrink-0" />
+        <div className="absolute inset-0 z-40 flex items-center justify-center bg-[#0b0914]/84 px-3 py-4">
+          <div className="pixel-panel animate-modal-rise flex max-h-[92dvh] w-full max-w-md flex-col overflow-hidden">
+            <div className="checkered-strip h-3 w-full shrink-0 border-b-2 border-[#f8f4e6]" />
             <div className="overflow-y-auto px-4 py-4 sm:px-6 sm:py-5">
               <div className="flex flex-col items-center text-center">
-                <span className="flex items-center gap-1.5 rounded-md border border-white/20 bg-white/[0.06] px-2 py-0.5 text-[10px] font-bold tracking-[0.18em] text-neutral-300 uppercase">
-                  <Flag className="h-3 w-3" /> {trackDef.name} · {trackDef.laps} laps
+                <span className="font-mono-race flex items-center gap-1.5 border-2 border-[#3a3258] bg-[#1d1831] px-2 py-0.5 text-[9px] font-bold text-[#a89fc4] uppercase">
+                  <Flag className="h-3 w-3 text-[#fbbf24]" /> {trackDef.name} * {trackDef.laps}L
                 </span>
-                <div className="mt-2 flex items-center gap-2">
-                  {result.placement === 1 && <Crown className="h-7 w-7 text-amber-300" />}
-                  <h3 className="font-display bg-gradient-to-b from-white via-neutral-100 to-neutral-400 bg-clip-text text-4xl font-bold italic tracking-tight text-transparent">
+                <div className="mt-2.5 flex items-center gap-2">
+                  {result.placement === 1 && <Crown className="h-6 w-6 text-[#fbbf24]" />}
+                  <h3 className="pixel-logo text-xl sm:text-2xl">
                     {result.placement === 1 ? "VICTORY!" : `P${result.placement} FINISH`}
                   </h3>
                 </div>
-                <p className="font-mono-race mt-1 text-xs text-white/50">
-                  TIME {fmtTime(result.timeSeconds)} · OVERTAKES {result.overtakes} · NEAR MISS {result.nearMisses}
+                <p className="font-mono-race mt-2 text-[10px] text-[#a89fc4]">
+                  TIME {fmtTime(result.timeSeconds)} * PASS {result.overtakes} * MISS {result.nearMisses}
                 </p>
                 <div className="mt-2 flex flex-wrap items-center justify-center gap-1.5">
                   {result.isBest && (
-                    <span className="font-display flex items-center gap-1 rounded-md bg-white px-2 py-0.5 text-[10px] font-bold tracking-wider text-black uppercase">
-                      <Timer className="h-3 w-3" /> New track record
+                    <span className="font-mono-race animate-pixel-blink flex items-center gap-1 border-2 border-[#fef08a] bg-[#fbbf24] px-2 py-0.5 text-[9px] font-bold text-[#0b0914] uppercase">
+                      <Timer className="h-3 w-3" /> RECORD!
                     </span>
                   )}
-                  <span className="font-display flex items-center gap-1 rounded-md border border-amber-300/50 bg-amber-400/15 px-2 py-0.5 text-[10px] font-bold tracking-wider text-amber-100 uppercase">
-                    <Coins className="h-3 w-3" /> +{result.coinsEarned.toLocaleString()} coins
+                  <span className="font-mono-race flex items-center gap-1 border-2 border-[#fbbf24] bg-[#2a1f0b] px-2 py-0.5 text-[9px] font-bold text-[#fef08a] uppercase">
+                    <Coins className="h-3 w-3 text-[#fbbf24]" /> +{result.coinsEarned.toLocaleString()}
                   </span>
                 </div>
               </div>
 
-              <div className="mt-4 overflow-hidden rounded-2xl border border-white/12">
+              <div className="pixel-well mt-4 p-2">
                 {hud.standings.map((row, i) => (
-                  <div key={row.id} className={cn("flex items-center gap-2 px-3 py-2 text-xs", i % 2 === 0 ? "bg-white/[0.04]" : "bg-transparent", row.isPlayer && "bg-white/12")}>
-                    <span className="font-display w-5 font-bold text-white/60">{i + 1}</span>
-                    <span className="h-2.5 w-2.5 rounded-full" style={{ backgroundColor: row.color }} />
-                    <span className={cn("font-display flex-1 truncate font-bold tracking-wide", row.isPlayer ? "text-white" : "text-white/70")}>{row.name}</span>
-                    {i === 0 && <Crown className="h-3.5 w-3.5 text-amber-300" />}
-                    <span className="font-mono-race text-white/50">{row.gap}</span>
+                  <div
+                    key={row.id}
+                    className={cn(
+                      "font-mono-race flex items-center gap-2 border-2 px-2.5 py-1.5 text-[10px]",
+                      row.isPlayer ? "border-[#fef08a] bg-[#fbbf24] font-bold text-[#0b0914]" : "border-transparent text-[#f8f4e6]"
+                    )}
+                  >
+                    <span className="w-4 font-bold">{i + 1}</span>
+                    <span className="h-2.5 w-2.5 border border-[#0b0914]" style={{ backgroundColor: row.color }} />
+                    <span className="flex-1 truncate font-bold">{row.name}</span>
+                    {i === 0 && <Crown className="h-3.5 w-3.5 text-[#fbbf24]" />}
+                    <span>{row.gap}</span>
                   </div>
                 ))}
               </div>
 
-              <div className="font-mono-race mt-3 space-y-1 rounded-2xl border border-white/12 bg-black/50 px-3 py-2.5 text-[10px] tracking-wider text-white/55 uppercase">
-                <div className="flex justify-between"><span>Placement reward</span><span className="text-white/85">{result.breakdown.base.toLocaleString()}</span></div>
-                <div className="flex justify-between"><span>{trackDef.name} bonus ×{trackDef.rewardMult.toFixed(2)}</span><span className="text-white/85">+{result.breakdown.trackBonus.toLocaleString()}</span></div>
-                <div className="flex justify-between"><span>Overtakes ×{result.overtakes}</span><span className="text-white/85">+{result.breakdown.overtakeBonus.toLocaleString()}</span></div>
-                <div className="flex justify-between"><span>Near misses ×{result.nearMisses}</span><span className="text-white/85">+{result.breakdown.nearMissBonus.toLocaleString()}</span></div>
+              <div className="pixel-well font-mono-race mt-3 space-y-1 px-3 py-2.5 text-[9px] text-[#a89fc4] uppercase">
+                <div className="flex justify-between"><span>PLACEMENT</span><span className="text-[#f8f4e6]">{result.breakdown.base.toLocaleString()}</span></div>
+                <div className="flex justify-between"><span>TRACK x{trackDef.rewardMult.toFixed(1)}</span><span className="text-[#f8f4e6]">+{result.breakdown.trackBonus.toLocaleString()}</span></div>
+                <div className="flex justify-between"><span>PASSES x{result.overtakes}</span><span className="text-[#f8f4e6]">+{result.breakdown.overtakeBonus.toLocaleString()}</span></div>
+                <div className="flex justify-between"><span>NEAR MISS x{result.nearMisses}</span><span className="text-[#f8f4e6]">+{result.breakdown.nearMissBonus.toLocaleString()}</span></div>
               </div>
 
               <div className="mt-4 flex gap-2">
@@ -1791,16 +1820,16 @@ export function DriveGame(props: DriveGameProps) {
                     }
                   }}
                   disabled={netStatus === "live" && !isHost}
-                  className="flex flex-1 cursor-pointer items-center justify-center gap-2 rounded-2xl bg-white py-3.5 text-sm font-bold tracking-widest text-black uppercase transition hover:bg-neutral-200 active:scale-[0.98] disabled:opacity-50"
+                  className="pixel-btn-gold font-display flex flex-1 cursor-pointer items-center justify-center gap-2 py-3 text-[11px] font-bold uppercase disabled:opacity-50"
                 >
-                  <RotateCcw className="h-4 w-4" /> {netStatus === "live" && !isHost ? "Waiting for host" : "Race again"}
+                  <RotateCcw className="h-4 w-4" /> {netStatus === "live" && !isHost ? "WAIT HOST" : "RACE AGAIN"}
                 </button>
-                <button type="button" onClick={quitToLobby} className="cursor-pointer rounded-2xl border border-white/25 px-4 py-3.5 text-sm font-bold tracking-widest uppercase transition hover:border-white/60 active:scale-[0.98]">
+                <button type="button" onClick={quitToLobby} className="pixel-btn cursor-pointer px-4 py-3">
                   <Home className="h-4 w-4" />
                 </button>
               </div>
-              <button type="button" onClick={onOpenGarage} className="mt-2 flex w-full cursor-pointer items-center justify-center gap-2 rounded-2xl border border-white/15 py-2.5 text-[11px] font-bold tracking-widest text-white/60 uppercase transition hover:border-white/40 hover:text-white active:scale-[0.98]">
-                <Wrench className="h-3.5 w-3.5" /> Spend coins in the garage
+              <button type="button" onClick={onOpenGarage} className="pixel-btn font-mono-race mt-2 flex w-full cursor-pointer items-center justify-center gap-2 py-2.5 text-[10px] font-bold text-[#fef08a] uppercase">
+                <Wrench className="h-3.5 w-3.5" /> OPEN PIT GARAGE
               </button>
             </div>
           </div>
