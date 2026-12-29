@@ -1,5 +1,6 @@
 import * as THREE from "three";
 import type { CarLivery } from "../game/types";
+import { getBlobShadowTexture, getRadialGlowTexture, getTreadBumpTexture } from "../game/visualFx";
 
 /**
  * Procedural "detailed" GT car built from an extruded side profile (bevelled
@@ -28,6 +29,8 @@ const SILHOUETTES: Silhouette[] = [
 
 export interface DriveCarBuild {
   group: THREE.Group;
+  /** Inner chassis group — DriveGame applies spring-suspension offsets here. */
+  body: THREE.Group;
   steerPivots: THREE.Group[];
   spinners: THREE.Object3D[];
   flames: THREE.Mesh[];
@@ -83,7 +86,12 @@ export function buildDriveCar(opts: {
   });
   const darkTrimMat = new THREE.MeshStandardMaterial({ color: 0x11141c, roughness: 0.6, metalness: 0.3 });
   const chromeMat = new THREE.MeshStandardMaterial({ color: 0xd7dee8, roughness: 0.22, metalness: 0.9 });
-  const tireMat = new THREE.MeshStandardMaterial({ color: 0x0c0e13, roughness: 0.92 });
+  const tireMat = new THREE.MeshStandardMaterial({
+    color: 0x0c0e13,
+    roughness: 0.92,
+    bumpMap: getTreadBumpTexture(),
+    bumpScale: 0.6,
+  });
   const rimMat = new THREE.MeshStandardMaterial({ color: opts.rimHex ?? "#CBD5E1", roughness: 0.28, metalness: 0.85 });
   const tailMat = new THREE.MeshBasicMaterial({ color: 0xff2438 });
   const headMat = new THREE.MeshBasicMaterial({ color: 0xfff6da });
@@ -91,7 +99,7 @@ export function buildDriveCar(opts: {
   // ---- Ground shadow + underglow ------------------------------------------
   const blobShadow = new THREE.Mesh(
     new THREE.PlaneGeometry(W + 0.55, L + 0.45),
-    new THREE.MeshBasicMaterial({ color: 0x000000, transparent: true, opacity: 0.42, depthWrite: false })
+    new THREE.MeshBasicMaterial({ map: getBlobShadowTexture(), transparent: true, opacity: 0.95, depthWrite: false })
   );
   blobShadow.rotation.x = -Math.PI / 2;
   blobShadow.position.y = 0.02;
@@ -106,8 +114,31 @@ export function buildDriveCar(opts: {
   });
   const underGlow = new THREE.Mesh(new THREE.PlaneGeometry(W + 0.9, L + 0.8), glowMat);
   underGlow.rotation.x = -Math.PI / 2;
-  underGlow.position.y = 0.035;
+  underGlow.position.y = 0.03;
   group.add(underGlow);
+
+  // Neon light pooling on the asphalt (radial falloff additively blended)
+  const neonPoolMat = new THREE.MeshBasicMaterial({
+    map: getRadialGlowTexture(),
+    color: livery.glow,
+    transparent: true,
+    opacity: opts.isPlayer ? 0.34 : 0.18,
+    blending: THREE.AdditiveBlending,
+    depthWrite: false,
+  });
+  const neonPool = new THREE.Mesh(new THREE.PlaneGeometry(W + 1.7, L + 1.4), neonPoolMat);
+  neonPool.rotation.x = -Math.PI / 2;
+  neonPool.position.y = 0.045;
+  group.add(neonPool);
+
+  // Neon underglow light strips tucked under the side skirts
+  const neonStripMat = new THREE.MeshBasicMaterial({
+    color: livery.glow,
+    transparent: true,
+    opacity: opts.isPlayer ? 0.95 : 0.7,
+    blending: THREE.AdditiveBlending,
+    depthWrite: false,
+  });
 
   // ---- Main body: extruded side profile ------------------------------------
   const profile = new THREE.Shape();
@@ -132,6 +163,7 @@ export function buildDriveCar(opts: {
   bodyGeo.translate(0, 0, -(W - 0.16) / 2);
   const bodyMesh = new THREE.Mesh(bodyGeo, bodyMat);
   bodyMesh.rotation.y = -Math.PI / 2; // shape +x (front) -> world +z
+  bodyMesh.castShadow = true;
   body.add(bodyMesh);
 
   // ---- Glass canopy ---------------------------------------------------------
@@ -154,6 +186,7 @@ export function buildDriveCar(opts: {
   canopyGeo.translate(0, 0, -(W * 0.72) / 2);
   const canopy = new THREE.Mesh(canopyGeo, glassMat);
   canopy.rotation.y = -Math.PI / 2;
+  canopy.castShadow = true;
   body.add(canopy);
 
   // Painted roof cap
@@ -180,6 +213,33 @@ export function buildDriveCar(opts: {
     fin.position.set(i * W * 0.17, 0.26, -L / 2 + 0.14);
     fin.rotation.x = 0.22;
     body.add(fin);
+  }
+
+  // ---- Custom body kit extras: canards, hood vents, neon strips -------------
+  for (const sx of [-1, 1]) {
+    // Front canard winglets beside the splitter
+    const canard = new THREE.Mesh(new THREE.BoxGeometry(0.3, 0.045, 0.44), accentMat);
+    canard.position.set(sx * (W / 2 + 0.06), 0.3, L / 2 - 0.32);
+    canard.rotation.z = sx > 0 ? -0.3 : 0.3;
+    body.add(canard);
+    // Hood vent slats
+    for (let v = 0; v < 3; v++) {
+      const vent = new THREE.Mesh(new THREE.BoxGeometry(0.34, 0.03, 0.09), darkTrimMat);
+      vent.position.set(sx * W * 0.26, sil.hoodY + 0.055, L * (0.3 - v * 0.09));
+      vent.rotation.x = -0.13;
+      body.add(vent);
+    }
+    // Neon underglow strip under the side skirt
+    const strip = new THREE.Mesh(new THREE.BoxGeometry(0.05, 0.05, L * 0.5), neonStripMat);
+    strip.position.set(sx * (W / 2 - 0.01), 0.13, -L * 0.02);
+    body.add(strip);
+    // Wide-arch fender flare over each wheel arch
+    for (const wz of [L * 0.32, -L * 0.33]) {
+      const flare = new THREE.Mesh(new THREE.TorusGeometry(0.42, 0.075, 8, 14, Math.PI), bodyMat);
+      flare.position.set(sx * (W / 2 - 0.02), 0.36, wz);
+      flare.rotation.y = Math.PI / 2;
+      body.add(flare);
+    }
   }
 
   // ---- Racing stripes (twin / center / offset groups) -----------------------
@@ -397,6 +457,7 @@ export function buildDriveCar(opts: {
 
   const build: DriveCarBuild = {
     group,
+    body,
     steerPivots,
     spinners,
     flames,
@@ -418,6 +479,8 @@ export function buildDriveCar(opts: {
       accentMat.color.set(next.accent);
       wingMat.color.set(next.wing);
       glowMat.color.set(next.glow);
+      neonPoolMat.color.set(next.glow);
+      neonStripMat.color.set(next.glow);
       if (rimHex) rimMat.color.set(rimHex);
       const [twin, center, offset] = stripeGroups;
       twin.visible = next.stripeStyle === "twin";

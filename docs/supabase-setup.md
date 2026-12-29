@@ -35,6 +35,8 @@ dashboard shows on-device stats and the Global tab explains this setup.
    The anon key is designed to be public: RLS only allows signed-in users to
    insert *their own* rows and anyone to read leaderboards. Never use the
    `service_role` key in the website.
+> The game also ships with this project's public anon key built in as a fallback (`src/cloud/supabase.ts`), so the deployed game connects out of the box. The env vars below override that fallback (useful for staging/other projects).
+
 2. Set these environment variables:
 
    | Where | How |

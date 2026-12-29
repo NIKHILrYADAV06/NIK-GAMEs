@@ -39,9 +39,24 @@ export class CloudError extends Error {
   }
 }
 
+/**
+ * Built-in project connection for NIK-GAME (see supabase/schema.sql).
+ * FALLBACK_SUPABASE_ANON_KEY is the project's PUBLIC anon key: it is designed
+ * to ship in client apps (it will be visible in the built JS either way), and
+ * Row Level Security is what actually protects the data — writes are only
+ * accepted from signed-in owners. Never put a secret/service_role key here.
+ * VITE_SUPABASE_URL / VITE_SUPABASE_ANON_KEY env vars override these defaults.
+ */
+const FALLBACK_SUPABASE_URL = "https://fvvvumrwvzajexfssuia.supabase.co";
+const FALLBACK_SUPABASE_ANON_KEY =
+  "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6ImZ2dnZ1bXJ3dnphamV4ZnNzdWlhIiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTg0OTkyMzEsImV4cCI6MjExNDA3NTIzMX0.8_xmt3FPl5SzEfvY2ueRb_RfZscD47vE64qdMZeGrDQ";
+
 export function getCloudConfig(): CloudConfig | null {
-  const url = (import.meta.env.VITE_SUPABASE_URL ?? "").trim().replace(/\/+$/, "");
-  const anonKey = (import.meta.env.VITE_SUPABASE_ANON_KEY ?? "").trim();
+  const url =
+    (import.meta.env.VITE_SUPABASE_URL ?? "").trim().replace(/\/+$/, "") ||
+    FALLBACK_SUPABASE_URL;
+  const anonKey =
+    (import.meta.env.VITE_SUPABASE_ANON_KEY ?? "").trim() || FALLBACK_SUPABASE_ANON_KEY;
   return url && anonKey ? { url, anonKey } : null;
 }
 
@@ -494,7 +509,7 @@ export async function fetchTypingLeaderboard(
   });
   const data = await fetchJson(cfg, `/rest/v1/leaderboard_best?${qs.toString()}`, {
     method: "GET",
-    headers: { apikey: cfg.anonKey },
+    headers: { apikey: cfg.anonKey, Authorization: `Bearer ${cfg.anonKey}` },
   });
   return asRows(data).map((r) => ({
     userId: str(r.user_id),
@@ -520,7 +535,7 @@ export async function fetchDriveLeaderboard(
   });
   const data = await fetchJson(cfg, `/rest/v1/drive_leaderboard_best?${qs.toString()}`, {
     method: "GET",
-    headers: { apikey: cfg.anonKey },
+    headers: { apikey: cfg.anonKey, Authorization: `Bearer ${cfg.anonKey}` },
   });
   return asRows(data).map((r) => ({
     userId: str(r.user_id),
