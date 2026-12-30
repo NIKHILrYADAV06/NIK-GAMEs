@@ -1,8 +1,7 @@
-import { sanitizeDriverName } from "../game/storage";
-import type { DifficultyId, GameMode } from "../game/types";
+import { sanitizeDriverName } from "../drive/storage";
 
 /**
- * Minimal Supabase client for NIK RACE accounts + global records.
+ * Minimal Supabase client for APEX GP accounts + global race records.
  *
  * Talks to Supabase Auth (`/auth/v1`) and PostgREST (`/rest/v1`) directly so
  * the single-file build stays lean. Everything is a safe no-op when the
@@ -392,48 +391,6 @@ const clamp = (value: number, min: number, max: number): number =>
   Number.isFinite(value) ? Math.min(max, Math.max(min, value)) : min;
 const round1 = (value: number): number => Math.round(value * 10) / 10;
 
-export interface TypingScoreInput {
-  mode: GameMode;
-  difficulty: DifficultyId;
-  score: number;
-  wpm: number;
-  accuracy: number;
-  timeSeconds: number;
-  distanceMeters: number;
-  placement: number | null;
-  carId: string;
-  driverName: string;
-}
-
-/** Submit a typing result to the global board. Returns false when signed out/unconfigured. */
-export async function submitTypingScore(input: TypingScoreInput): Promise<boolean> {
-  if (!getCloudConfig()) return false;
-  const session = await getValidCloudSession();
-  if (!session) return false;
-  try {
-    await authedRequest("/rest/v1/scores", {
-      method: "POST",
-      headers: { "Content-Type": "application/json", Prefer: "return=minimal" },
-      body: JSON.stringify({
-        user_id: session.user.id,
-        driver_name: sanitizeDriverName(input.driverName),
-        mode: input.mode,
-        difficulty: input.difficulty,
-        score: Math.round(clamp(input.score, 0, 1_000_000)),
-        wpm: round1(clamp(input.wpm, 0, 400)),
-        accuracy: round1(clamp(input.accuracy, 0, 100)),
-        time_seconds: round1(clamp(input.timeSeconds, 0, 86_400)),
-        distance_meters: round1(clamp(input.distanceMeters, 0, 100_000)),
-        placement: input.placement,
-        car_id: input.carId ? input.carId.slice(0, 32) : null,
-      }),
-    });
-    return true;
-  } catch {
-    return false;
-  }
-}
-
 export interface DriveScoreInput {
   trackId: string;
   totalTimeSeconds: number;
@@ -466,16 +423,6 @@ export async function submitDriveScore(input: DriveScoreInput): Promise<boolean>
   }
 }
 
-export interface TypingLeaderRow {
-  userId: string;
-  driverName: string;
-  score: number;
-  wpm: number;
-  accuracy: number;
-  carId: string | null;
-  createdAt: string;
-}
-
 export interface DriveLeaderRow {
   userId: string;
   driverName: string;
@@ -493,34 +440,6 @@ function asRows(data: unknown): Array<Record<string, unknown>> {
 
 const str = (v: unknown): string => (typeof v === "string" ? v : "");
 const num = (v: unknown): number => (typeof v === "number" && Number.isFinite(v) ? v : 0);
-
-export async function fetchTypingLeaderboard(
-  mode: GameMode,
-  difficulty: DifficultyId,
-  limit = 50
-): Promise<TypingLeaderRow[]> {
-  const cfg = requireConfig();
-  const qs = new URLSearchParams({
-    select: "user_id,driver_name,score,wpm,accuracy,car_id,created_at",
-    mode: `eq.${mode}`,
-    difficulty: `eq.${difficulty}`,
-    order: "score.desc",
-    limit: String(Math.min(Math.max(1, Math.round(limit)), 100)),
-  });
-  const data = await fetchJson(cfg, `/rest/v1/leaderboard_best?${qs.toString()}`, {
-    method: "GET",
-    headers: { apikey: cfg.anonKey, Authorization: `Bearer ${cfg.anonKey}` },
-  });
-  return asRows(data).map((r) => ({
-    userId: str(r.user_id),
-    driverName: str(r.driver_name) || "DRIVER",
-    score: num(r.score),
-    wpm: num(r.wpm),
-    accuracy: num(r.accuracy),
-    carId: typeof r.car_id === "string" ? r.car_id : null,
-    createdAt: str(r.created_at),
-  }));
-}
 
 export async function fetchDriveLeaderboard(
   trackId: string,

@@ -1,5 +1,5 @@
 import { CarPreview } from "./CarPreview";
-import { getCarById } from "../game/constants";
+import { getCarById } from "../drive/cars";
 
 interface LoadingScreenProps {
   /** 0 → 1 warm-up progress. */
