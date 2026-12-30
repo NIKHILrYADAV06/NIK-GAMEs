@@ -1,7 +1,7 @@
 import { Check, Coins, Lock, X } from "lucide-react";
-import { CAR_CATALOG, GLOW_PRESETS, PAINT_PRESETS, RIM_PRESETS, getCarById, getCarMeta } from "../game/constants";
-import { applyCustomization } from "../game/storage";
-import type { CarCustomization, StripeStyle, WingStyle } from "../game/types";
+import { CAR_CATALOG, GLOW_PRESETS, PAINT_PRESETS, RIM_PRESETS, getCarById, getCarMeta } from "../drive/cars";
+import { applyCustomization } from "../drive/storage";
+import type { CarCustomization, StripeStyle, WingStyle } from "../drive/types";
 import { cn } from "../utils/cn";
 import { CarPreview } from "./CarPreview";
 

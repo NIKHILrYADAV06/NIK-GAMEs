@@ -1,6 +1,6 @@
 import * as THREE from "three";
-import type { CarLivery } from "../game/types";
-import { getBlobShadowTexture, getRadialGlowTexture, getTreadBumpTexture } from "../game/visualFx";
+import type { CarLivery } from "./types";
+import { getBlobShadowTexture, getRadialGlowTexture, getTreadBumpTexture } from "./visualFx";
 
 /**
  * Procedural "detailed" GT car built from an extruded side profile (bevelled

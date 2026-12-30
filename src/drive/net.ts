@@ -2,13 +2,14 @@ import { connect as mqttConnect, type MqttClient } from "mqtt";
 
 /**
  * Lightweight real-time multiplayer for drive mode over the same public MQTT
- * relays as the typing rooms. Every client simulates its own car locally and
+ * relays. Every client simulates its own car locally and
  * broadcasts {totalDist, lat, speed} at ~10 Hz; peers render each other and
  * the local field counts everyone toward placement. The host publishes a
  * shared start timestamp so the grid launches together.
  */
 
-const RELAYS = [
+/** Public MQTT relays (first reachable wins — peers must land on the same one). */
+export const DRIVE_RELAYS = [
   "wss://broker.emqx.io:8084/mqtt",
   "wss://broker.hivemq.com:8884/mqtt",
   "wss://test.mosquitto.org:8081/mqtt",
@@ -136,7 +137,7 @@ export class DriveNet {
     this.topic = `nik-race/drive/${roomCode.toUpperCase().replace(/[^A-Z0-9]/g, "").slice(0, 6)}`;
     this.onStatus?.("connecting", "Reaching relay…");
     let lastError = "Couldn't reach a race relay.";
-    for (const url of RELAYS) {
+    for (const url of DRIVE_RELAYS) {
       if (this.closed) return;
       try {
         await this.openClient(url);

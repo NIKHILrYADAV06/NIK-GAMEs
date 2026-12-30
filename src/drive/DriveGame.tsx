@@ -4,13 +4,13 @@ import { EffectComposer } from "three/examples/jsm/postprocessing/EffectComposer
 import { RenderPass } from "three/examples/jsm/postprocessing/RenderPass.js";
 import { AfterimagePass } from "three/examples/jsm/postprocessing/AfterimagePass.js";
 import { OutputPass } from "three/examples/jsm/postprocessing/OutputPass.js";
-import { createEnvironmentTexture, createNoiseNormalTexture } from "../game/visualFx";
+import { createEnvironmentTexture, createNoiseNormalTexture } from "./visualFx";
 import {
   ChevronLeft, ChevronRight, Coins, Crown, Flag, Gauge, Home, Pause, Play,
   Link2, RotateCcw, RotateCw, Swords, Timer, Trophy, Users, Volume2, VolumeX, Wifi, Wrench, X, Zap,
 } from "lucide-react";
-import { CAR_CATALOG, DRIVE_PLACEMENT_COINS, getCarById, getCarMeta } from "../game/constants";
-import type { CarLivery } from "../game/types";
+import { CAR_CATALOG, DRIVE_PLACEMENT_COINS, getCarById, getCarMeta } from "./cars";
+import type { CarLivery } from "./types";
 import { CarPreview } from "../components/CarPreview";
 import { cn } from "../utils/cn";
 import { DriveAudio } from "./audio";
@@ -45,6 +45,12 @@ interface DriveGameProps {
   onOpenRecords: () => void;
   onExit: () => void;
   onRaceComplete: (result: DriveRaceResult) => { isBest: boolean };
+  /**
+   * Room handed over by the main menu (private room or quick match).
+   * When set, DriveGame joins/hosts it on mount and hides its own
+   * HOST/JOIN row; autoStart makes a quick-match host launch the race.
+   */
+  initialNet?: { code: string; host: boolean; duel: boolean; autoStart?: boolean } | null;
 }
 
 const AI_GRID = [
@@ -95,6 +101,7 @@ export function DriveGame(props: DriveGameProps) {
     onToggleMute, onSelectCar, onOpenGarage, onOpenRecords, onExit, onRaceComplete,
   } = props;
   const trackId = props.trackId;
+  const initialNet = props.initialNet ?? null;
   const trackDef = getTrackById(trackId);
 
   // Landscape guidance for the 3D chase view on portrait phones.
@@ -157,6 +164,8 @@ export function DriveGame(props: DriveGameProps) {
   const netRef = useRef<DriveNet | null>(null);
   const peersRef = useRef<DrivePeerState[]>([]);
   const duelRef = useRef(false);
+  const autoStartRef = useRef(false);
+  const autoStartedRef = useRef(false);
   const peerNamesSigRef = useRef("");
   const clientIdRef = useRef(`drv-${Math.random().toString(16).slice(2, 10)}`);
   const screenRef = useRef(screen);
@@ -938,8 +947,35 @@ export function DriveGame(props: DriveGameProps) {
     reconcilePeers();
   }, [reconcilePeers, applyDuel]);
 
-  // Invite link: ?drive=CODE&duel=1 joins that room on mount
+  // Room handed over by the main menu (quick match or private room code)
   useEffect(() => {
+    if (!initialNet) return;
+    autoStartRef.current = Boolean(initialNet.autoStart);
+    setupNet(initialNet.code, initialNet.host, initialNet.duel);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+
+  // Quick-match host: launch as soon as an opponent lands (or after a grace
+  // period in open grid races, where AI fills the field). Duels wait for
+  // the challenger indefinitely — the player can always leave manually.
+  useEffect(() => {
+    if (!autoStartRef.current || autoStartedRef.current) return;
+    if (!isHost || netStatus !== "live" || screen !== "lobby") return;
+    const peerHere = peerNames.length >= 1;
+    if (duelRef.current && !peerHere) return;
+    const delay = peerHere ? 900 : 5000;
+    const timer = window.setTimeout(() => {
+      if (autoStartedRef.current) return;
+      autoStartedRef.current = true;
+      startRacePressed();
+    }, delay);
+    return () => window.clearTimeout(timer);
+  }, [isHost, netStatus, screen, peerNames.length, startRacePressed]);
+
+  // Invite link: ?drive=CODE&duel=1 joins that room on mount (unless the
+  // main menu already handed us a room via initialNet).
+  useEffect(() => {
+    if (initialNet) return;
     const params = new URLSearchParams(window.location.search);
     const code = (params.get("drive") ?? "").toUpperCase().replace(/[^A-Z0-9]/g, "").slice(0, 6);
     if (code.length >= 4) setupNet(code, false, params.get("duel") !== null);
@@ -1456,7 +1492,7 @@ export function DriveGame(props: DriveGameProps) {
       {!webglOk && (
         <div className="absolute inset-0 z-50 flex items-center justify-center bg-[#0b0914]/92 px-6 text-center">
           <p className="panel font-data px-5 py-4 text-xs text-[#fef08a] uppercase">
-            WebGL unavailable — play Typing GP instead!
+            WebGL unavailable — APEX GP needs a WebGL-capable browser.
           </p>
         </div>
       )}
@@ -1666,7 +1702,7 @@ export function DriveGame(props: DriveGameProps) {
 
           <div className="pt-safe edge-safe-hud relative flex items-center justify-between gap-2 p-3 sm:p-4">
             <button type="button" onClick={onExit} className="tap-pill btn font-data flex cursor-pointer items-center gap-1 px-3 py-2 text-[11px] font-bold uppercase">
-              <ChevronLeft className="h-4 w-4" /> TYPING GP
+              <ChevronLeft className="h-4 w-4" /> Main menu
             </button>
             <div className="flex items-center gap-1.5">
               <span className="font-data flex items-center gap-1.5 border-2 border-[#fbbf24] bg-[#2a1f0b] px-2.5 py-1 text-[12px] font-bold text-[#fef08a]">
@@ -1808,6 +1844,12 @@ export function DriveGame(props: DriveGameProps) {
                     </>
                   ) : (
                     <>
+                      {initialNet ? (
+                        <p className="font-data flex-1 px-2 text-[11px] font-bold text-[#7dd3fc] uppercase">
+                          LINKING TO ROOM {initialNet.code}…
+                        </p>
+                      ) : (
+                        <>
                       <button
                         type="button"
                         onClick={() => setupNet(randomDriveRoomCode(), true)}
@@ -1840,6 +1882,8 @@ export function DriveGame(props: DriveGameProps) {
                       >
                         <Swords className="h-3.5 w-3.5 text-[#fbbf24]" /> 1V1
                       </button>
+                        </>
+                      )}
                     </>
                   )}
                 </div>

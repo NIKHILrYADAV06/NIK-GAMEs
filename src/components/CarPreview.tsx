@@ -1,5 +1,5 @@
 import { useId } from "react";
-import type { CarLivery } from "../game/types";
+import type { CarLivery } from "../drive/types";
 import { cn } from "../utils/cn";
 
 interface CarPreviewProps {
