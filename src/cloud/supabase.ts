@@ -235,24 +235,36 @@ export async function getValidCloudSession(): Promise<CloudSession | null> {
   return refreshCloudSession();
 }
 
+let inflightRefresh: Promise<CloudSession | null> | null = null;
+
 export async function refreshCloudSession(): Promise<CloudSession | null> {
+  if (inflightRefresh) return inflightRefresh;
   const cfg = getCloudConfig();
   const session = getStoredSession();
   if (!cfg || !session) return null;
-  try {
-    const data = await fetchJson(cfg, "/auth/v1/token?grant_type=refresh_token", {
-      method: "POST",
-      headers: jsonHeaders(cfg),
-      body: JSON.stringify({ refresh_token: session.refreshToken }),
-    });
-    if (!isTokenResponse(data)) throw new CloudError("Invalid refresh response.", 401);
-    const next = toSession(data);
-    persistSession(next);
-    return next;
-  } catch {
-    clearSession();
-    return null;
-  }
+  inflightRefresh = (async () => {
+    try {
+      const data = await fetchJson(cfg, "/auth/v1/token?grant_type=refresh_token", {
+        method: "POST",
+        headers: jsonHeaders(cfg),
+        body: JSON.stringify({ refresh_token: session.refreshToken }),
+      });
+      if (!isTokenResponse(data)) throw new CloudError("Invalid refresh response.", 401);
+      const next = toSession(data);
+      persistSession(next);
+      return next;
+    } catch (err) {
+      // Only clear the session on explicit auth rejection; keep it when offline
+      // or experiencing a transient server/network error.
+      if (err instanceof CloudError && (err.status === 400 || err.status === 401 || err.status === 403)) {
+        clearSession();
+      }
+      return null;
+    } finally {
+      inflightRefresh = null;
+    }
+  })();
+  return inflightRefresh;
 }
 
 /** Authenticated PostgREST/Auth request with one automatic token refresh on 401. */
@@ -402,6 +414,7 @@ export interface DriveScoreInput {
 /** Submit a Drive GP result (best finish times chart per track). */
 export async function submitDriveScore(input: DriveScoreInput): Promise<boolean> {
   if (!getCloudConfig()) return false;
+  if (!Number.isFinite(input.totalTimeSeconds) || input.totalTimeSeconds < 1) return false;
   const session = await getValidCloudSession();
   if (!session) return false;
   try {
@@ -412,7 +425,7 @@ export async function submitDriveScore(input: DriveScoreInput): Promise<boolean>
         user_id: session.user.id,
         driver_name: sanitizeDriverName(input.driverName),
         track_id: input.trackId.slice(0, 32),
-        total_time_sec: round1(clamp(input.totalTimeSeconds, 0, 86_400)),
+        total_time_sec: round1(clamp(input.totalTimeSeconds, 1, 86_400)),
         placement: input.placement,
         car_id: input.carId ? input.carId.slice(0, 32) : null,
       }),
@@ -452,9 +465,14 @@ export async function fetchDriveLeaderboard(
     order: "total_time_sec.asc",
     limit: String(Math.min(Math.max(1, Math.round(limit)), 100)),
   });
+  const headers: Record<string, string> = { apikey: cfg.anonKey };
+  // Legacy JWT anon keys work in Authorization Bearer; new sb_publishable_ keys should rely on apikey.
+  if (cfg.anonKey.startsWith("eyJ")) {
+    headers.Authorization = `Bearer ${cfg.anonKey}`;
+  }
   const data = await fetchJson(cfg, `/rest/v1/drive_leaderboard_best?${qs.toString()}`, {
     method: "GET",
-    headers: { apikey: cfg.anonKey, Authorization: `Bearer ${cfg.anonKey}` },
+    headers,
   });
   return asRows(data).map((r) => ({
     userId: str(r.user_id),

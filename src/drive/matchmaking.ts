@@ -1,5 +1,5 @@
 import { connect as mqttConnect, type MqttClient } from "mqtt";
-import { DRIVE_RELAYS, randomDriveRoomCode } from "./net";
+import { getDriveRelays, randomDriveRoomCode } from "./net";
 
 /**
  * One-tap quick matchmaking over the same public MQTT relays as race rooms.
@@ -74,10 +74,11 @@ export class QuickMatch {
   private client: MqttClient | null = null;
   private heartbeat: ReturnType<typeof setInterval> | null = null;
   private deadline: ReturnType<typeof setTimeout> | null = null;
+  private flushTimer: ReturnType<typeof setTimeout> | null = null;
   private settled = false;
   private offeredTo = new Set<string>();
   private pendingOffer: { to: string; code: string } | null = null;
-  private finishFn: ((result: QuickMatchResult) => void) | null = null;
+  private finishFn: ((result: QuickMatchResult, flushFirst?: boolean) => void) | null = null;
   private topic = "";
   private rejectFn: ((err: Error) => void) | null = null;
 
@@ -115,11 +116,20 @@ export class QuickMatch {
 
     return new Promise<QuickMatchResult>((resolve, reject) => {
       this.rejectFn = reject;
-      const finish = (result: QuickMatchResult) => {
+      const finish = (result: QuickMatchResult, flushFirst = false) => {
         if (this.settled) return;
         this.settled = true;
         onStatus("found");
-        this.cleanup();
+        if (flushFirst && this.client?.connected) {
+          // Let the queued QoS 0 accept frame flush over the WebSocket before closing.
+          if (this.heartbeat) clearInterval(this.heartbeat);
+          if (this.deadline) clearTimeout(this.deadline);
+          this.heartbeat = null;
+          this.deadline = null;
+          this.flushTimer = setTimeout(() => this.cleanup(), 180);
+        } else {
+          this.cleanup();
+        }
         resolve(result);
       };
       this.finishFn = finish;
@@ -150,7 +160,7 @@ export class QuickMatch {
 
   private async connectWithFallback(): Promise<void> {
     let lastErr: unknown = null;
-    for (const url of DRIVE_RELAYS) {
+    for (const url of getDriveRelays()) {
       if (this.settled) return;
       try {
         await this.openClient(url);
@@ -220,8 +230,19 @@ export class QuickMatch {
     if (msg.k === "look") {
       const otherId = msg.id;
       if (!otherId || otherId === this.me.id) return;
-      if (this.offeredTo.has(otherId)) return;
       if (!isOfferer(this.me.id, otherId)) return;
+      // Re-send the same pending offer if the peer missed the first QoS 0 packet.
+      if (this.pendingOffer && this.pendingOffer.to === otherId) {
+        this.publish({
+          k: "offer",
+          from: this.me.id,
+          to: otherId,
+          code: this.pendingOffer.code,
+          ts: Date.now(),
+        });
+        return;
+      }
+      if (this.offeredTo.has(otherId)) return;
       const code = randomDriveRoomCode();
       this.offeredTo.add(otherId);
       this.pendingOffer = { to: otherId, code };
@@ -231,16 +252,18 @@ export class QuickMatch {
 
     if (msg.k === "offer") {
       if (msg.to !== this.me.id || !msg.from || !msg.code) return;
-      if (msg.code.replace(/[^A-Z0-9]/g, "").length < 4) return;
-      this.publish({ k: "accept", from: this.me.id, to: msg.from, code: msg.code, ts: Date.now() });
-      finish?.({ code: msg.code.toUpperCase(), isHost: false });
+      const cleanCode = msg.code.toUpperCase().replace(/[^A-Z0-9]/g, "").slice(0, 6);
+      if (cleanCode.length < 4) return;
+      this.publish({ k: "accept", from: this.me.id, to: msg.from, code: cleanCode, ts: Date.now() });
+      finish?.({ code: cleanCode, isHost: false }, true);
       return;
     }
 
     if (msg.k === "accept") {
       if (msg.to !== this.me.id || !msg.from || !msg.code) return;
+      const cleanCode = msg.code.toUpperCase().replace(/[^A-Z0-9]/g, "").slice(0, 6);
       if (!this.pendingOffer || this.pendingOffer.to !== msg.from) return;
-      if (this.pendingOffer.code !== msg.code.toUpperCase()) return;
+      if (this.pendingOffer.code !== cleanCode) return;
       finish?.({ code: this.pendingOffer.code, isHost: true });
     }
   }
@@ -270,8 +293,10 @@ export class QuickMatch {
   private cleanup(): void {
     if (this.heartbeat) clearInterval(this.heartbeat);
     if (this.deadline) clearTimeout(this.deadline);
+    if (this.flushTimer) clearTimeout(this.flushTimer);
     this.heartbeat = null;
     this.deadline = null;
+    this.flushTimer = null;
     this.teardownClient();
   }
 }

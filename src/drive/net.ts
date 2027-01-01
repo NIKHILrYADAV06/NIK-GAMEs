@@ -15,6 +15,18 @@ export const DRIVE_RELAYS = [
   "wss://test.mosquitto.org:8081/mqtt",
 ];
 
+/** Active relay list, honoring the optional `/?relay=wss://...` override from main.tsx. */
+export function getDriveRelays(): string[] {
+  const override =
+    typeof window !== "undefined"
+      ? (window as unknown as { __NIK_RACE_RELAY__?: unknown }).__NIK_RACE_RELAY__
+      : undefined;
+  if (typeof override === "string" && /^wss?:\/\//.test(override)) {
+    return [override, ...DRIVE_RELAYS.filter((u) => u !== override)];
+  }
+  return DRIVE_RELAYS;
+}
+
 export interface DrivePeerProfile {
   id: string;
   name: string;
@@ -137,7 +149,7 @@ export class DriveNet {
     this.topic = `nik-race/drive/${roomCode.toUpperCase().replace(/[^A-Z0-9]/g, "").slice(0, 6)}`;
     this.onStatus?.("connecting", "Reaching relay…");
     let lastError = "Couldn't reach a race relay.";
-    for (const url of DRIVE_RELAYS) {
+    for (const url of getDriveRelays()) {
       if (this.closed) return;
       try {
         await this.openClient(url);
@@ -273,14 +285,40 @@ export class DriveNet {
 
   leave(): void {
     this.closed = true;
-    if (this.client?.connected) {
-      const msg: WireMsg = { kind: "bye", id: this.me.id, ts: Date.now() };
-      this.client.publish(this.topic, JSON.stringify(msg), { qos: 0 }, () => {});
-    }
-    this.teardown();
+    const client = this.client;
+    this.client = null;
     this.peers.clear();
     this.lastMsgTs.clear();
     this.onStatus?.("idle", "");
+    if (client?.connected) {
+      const msg: WireMsg = { kind: "bye", id: this.me.id, ts: Date.now() };
+      let ended = false;
+      const done = () => {
+        if (ended) return;
+        ended = true;
+        try {
+          client.end(true);
+        } catch {
+          // ignore
+        }
+      };
+      const flushTimer = window.setTimeout(done, 150);
+      try {
+        client.publish(this.topic, JSON.stringify(msg), { qos: 0 }, () => {
+          window.clearTimeout(flushTimer);
+          done();
+        });
+      } catch {
+        window.clearTimeout(flushTimer);
+        done();
+      }
+      return;
+    }
+    try {
+      client?.end(true);
+    } catch {
+      // ignore
+    }
   }
 
   private teardown(): void {

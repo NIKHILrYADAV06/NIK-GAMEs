@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState, type FormEvent, type ReactNode } from "react";
+import { useEffect, useMemo, useRef, useState, type FormEvent, type ReactNode } from "react";
 import {
   Coins,
   Flag,
@@ -93,11 +93,20 @@ export function DashboardModal({ driverName, onDriverNameChange, onClose }: Dash
   const [syncMsg, setSyncMsg] = useState<string | null>(null);
 
   // Account forms
+  const formRef = useRef<HTMLFormElement | null>(null);
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [authBusy, setAuthBusy] = useState(false);
   const [authError, setAuthError] = useState<string | null>(null);
   const [authNotice, setAuthNotice] = useState<string | null>(null);
+
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === "Escape") onClose();
+    };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, [onClose]);
 
   useEffect(() => {
     if (tab !== "global" || !cloud.configured) {
@@ -127,9 +136,11 @@ export function DashboardModal({ driverName, onDriverNameChange, onClose }: Dash
     setSyncing(true);
     setSyncMsg(null);
     try {
+      let eligible = 0;
       let sent = 0;
       for (const rec of Object.values(records)) {
-        if (rec.bestTimeSeconds !== null) {
+        if (rec.bestTimeSeconds !== null && rec.bestTimeSeconds >= 1) {
+          eligible++;
           const ok = await submitDriveScore({
             trackId: rec.trackId,
             totalTimeSeconds: rec.bestTimeSeconds,
@@ -141,9 +152,11 @@ export function DashboardModal({ driverName, onDriverNameChange, onClose }: Dash
         }
       }
       setSyncMsg(
-        sent > 0
-          ? `Synced ${sent} best time${sent === 1 ? "" : "s"} to the global board.`
-          : "Nothing to sync yet — finish a race first."
+        eligible === 0
+          ? "Nothing to sync yet — finish a race first."
+          : sent > 0
+            ? `Synced ${sent} of ${eligible} best time${eligible === 1 ? "" : "s"} to the global board.`
+            : "Sync failed — check your connection and try again."
       );
     } catch {
       setSyncMsg("Sync failed — check your connection and try again.");
@@ -152,24 +165,28 @@ export function DashboardModal({ driverName, onDriverNameChange, onClose }: Dash
     }
   };
 
-  const handleAuth = async (mode: "in" | "up", e: FormEvent) => {
-    e.preventDefault();
+  const handleAuth = async (mode: "in" | "up", e?: FormEvent) => {
+    e?.preventDefault();
+    if (mode === "up" && formRef.current && !formRef.current.reportValidity()) return;
     setAuthBusy(true);
     setAuthError(null);
     setAuthNotice(null);
     try {
+      let hasSession = false;
       if (mode === "up") {
         const res = await signUpWithEmail(email.trim(), password, sanitizeDriverName(driverName));
         if (res.confirmationRequired) {
           setAuthNotice("Account created — check your inbox to confirm, then sign in.");
         } else {
+          hasSession = true;
           setAuthNotice("Welcome to APEX GP! Your best times now sync to the global boards.");
         }
       } else {
         await signInWithEmail(email.trim(), password);
+        hasSession = true;
         setAuthNotice("Signed in — race results will sync automatically.");
       }
-      void upsertDriverProfile(driverName).catch(() => {});
+      if (hasSession) void upsertDriverProfile(driverName).catch(() => {});
     } catch (err) {
       setAuthError(err instanceof CloudError ? err.message : "Something went wrong. Try again.");
     } finally {
@@ -194,8 +211,12 @@ export function DashboardModal({ driverName, onDriverNameChange, onClose }: Dash
       aria-modal="true"
       aria-label="Driver dashboard"
       className="fixed inset-0 z-40 flex items-center justify-center bg-[#0b0914]/84 px-3 py-4 sm:px-6"
+      onClick={onClose}
     >
-      <div className="panel animate-modal-rise relative flex max-h-full w-full max-w-lg flex-col overflow-hidden">
+      <div
+        className="panel animate-modal-rise relative flex max-h-full w-full max-w-lg flex-col overflow-hidden"
+        onClick={(e) => e.stopPropagation()}
+      >
         <div className="checkered-flag h-2.5 w-full shrink-0 border-b-2 border-[#f8f4e6]" />
         <div className="flex items-center justify-between gap-2 border-b-2 border-[#3a3258] bg-[#1b162d] px-4 py-3">
           <div className="flex items-center gap-2">
@@ -205,7 +226,9 @@ export function DashboardModal({ driverName, onDriverNameChange, onClose }: Dash
             <div>
               <p className="font-display text-xs font-bold text-[#fef08a] uppercase">APEX GP</p>
               <p className="font-data mt-0.5 text-[10px] text-[#a89fc4]">
-                {cloud.user ? `${driverName} * ${cloud.user.email ?? "cloud driver"}` : driverName}
+                {cloud.user
+                  ? `${sanitizeDriverName(driverName)} * ${cloud.user.email ?? "cloud driver"}`
+                  : sanitizeDriverName(driverName)}
               </p>
             </div>
           </div>
@@ -449,7 +472,7 @@ export function DashboardModal({ driverName, onDriverNameChange, onClose }: Dash
                   </button>
                 </>
               ) : (
-                <form className="flex flex-col gap-2" onSubmit={(e) => void handleAuth("in", e)}>
+                <form ref={formRef} className="flex flex-col gap-2" onSubmit={(e) => void handleAuth("in", e)}>
                   <label className="font-data flex items-center gap-2 text-[10px] font-bold text-[#a89fc4] uppercase">
                     <Mail className="h-3.5 w-3.5" /> Email
                     <input
@@ -491,7 +514,7 @@ export function DashboardModal({ driverName, onDriverNameChange, onClose }: Dash
                     <button
                       type="button"
                       disabled={authBusy}
-                      onClick={(e) => void handleAuth("up", e as unknown as FormEvent)}
+                      onClick={() => void handleAuth("up")}
                       className="btn font-data flex-1 cursor-pointer px-3 py-2.5 text-[11px] font-bold uppercase disabled:opacity-50"
                     >
                       Create account

@@ -74,9 +74,14 @@ const PROP_URLS: Record<TrackPropKind, string> = {
 
 const props = new Map<TrackPropKind, PreparedTrackProp>();
 let loadPromise: Promise<void> | null = null;
+let loaded = false;
 
 export function getTrackProp(kind: TrackPropKind): PreparedTrackProp | null {
   return props.get(kind) ?? null;
+}
+
+export function areTrackModelsLoaded(): boolean {
+  return loaded;
 }
 
 /** Kicks off (once) loading of every track prop. Never rejects. */
@@ -94,6 +99,7 @@ export function loadTrackModels(): Promise<void> {
           }
         })
       );
+      loaded = true;
     })();
   }
   return loadPromise;
@@ -116,6 +122,8 @@ function prepareProp(kind: TrackPropKind, scene: THREE.Group): PreparedTrackProp
   });
 
   const { geometry, material } = bakeProp(scene, kind);
+  // Cached prop materials are shared across every circuit rebuild; never dispose them on scene swap.
+  material.userData.keep = true;
 
   // Ground-center the baked geometry: origin at ground center, min.y = 0.
   geometry.computeBoundingBox();
@@ -209,6 +217,7 @@ function bakeProp(
     const merged = mergeGeometries(geos, false);
     if (!merged) throw new Error("texture bake merge failed");
     const mat = singleMat.clone() as THREE.MeshStandardMaterial;
+    delete mat.userData.keep;
     mat.flatShading = true;
     mat.needsUpdate = true;
     return { geometry: merged, material: mat };

@@ -243,18 +243,35 @@ export class TrackCurve {
   }
 
   frameAt(s: number): TrackFrame {
-    const idx = this.indexAt(s);
     const n = this.samples.length;
-    const cur = this.samples[idx];
-    const prev = this.samples[(idx - 1 + n) % n];
-    const next = this.samples[(idx + 1) % n];
     const w = this.wrap(s);
-    const segLen = Math.max(0.0001, cur.cum - prev.cum);
-    const f = Math.min(1, Math.max(0, (w - prev.cum) / segLen));
-    const x = prev.x + (cur.x - prev.x) * f;
-    const z = prev.z + (cur.z - prev.z) * f;
-    let tx = next.x - prev.x;
-    let tz = next.z - prev.z;
+    const last = this.samples[n - 1];
+    let p0: Sample;
+    let p1: Sample;
+    let segLen: number;
+    let localW: number;
+    let nextIdx: number;
+    if (w >= last.cum) {
+      // Closing segment from the last sample back to sample 0.
+      p0 = last;
+      p1 = this.samples[0];
+      segLen = Math.max(0.0001, this.length - last.cum);
+      localW = w - last.cum;
+      nextIdx = 1;
+    } else {
+      const idx = this.indexAt(w);
+      p0 = this.samples[idx - 1];
+      p1 = this.samples[idx];
+      segLen = Math.max(0.0001, p1.cum - p0.cum);
+      localW = w - p0.cum;
+      nextIdx = (idx + 1) % n;
+    }
+    const f = Math.min(1, Math.max(0, localW / segLen));
+    const x = p0.x + (p1.x - p0.x) * f;
+    const z = p0.z + (p1.z - p0.z) * f;
+    const next = this.samples[nextIdx];
+    let tx = next.x - p0.x;
+    let tz = next.z - p0.z;
     const tl = Math.hypot(tx, tz) || 1;
     tx /= tl; tz /= tl;
     return { x, z, tx, tz, nx: -tz, nz: tx, kappa: 0 };
@@ -276,7 +293,10 @@ export class TrackCurve {
     const t1 = tangent(idx - 2);
     const t2 = tangent(idx + 2);
     const cross = t1.tx * t2.tz - t1.tz * t2.tx; // ≈ sin Δθ, + when turning right
-    const arc = Math.max(1, this.samples[(idx + 2) % n].cum - this.samples[(idx - 2 + n) % n].cum);
+    const c1 = this.samples[(idx - 2 + n) % n].cum;
+    const c2 = this.samples[(idx + 2) % n].cum;
+    const rawArc = c2 - c1;
+    const arc = rawArc > 0 ? rawArc : rawArc + this.length;
     const ds = arc > 0 && arc < this.length / 2 ? arc : 6;
     return cross / Math.max(3, ds);
   }

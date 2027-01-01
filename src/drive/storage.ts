@@ -186,7 +186,8 @@ export function awardCoins(amount: number, opts?: { win?: boolean }): Wallet {
 
 export function buyCar(carId: string): { wallet: Wallet; ok: boolean } {
   const w = loadWallet();
-  const price = CAR_META[carId]?.price ?? 0;
+  if (!(carId in CAR_META)) return { wallet: w, ok: false };
+  const price = CAR_META[carId].price;
   if (w.ownedCars.includes(carId)) return { wallet: w, ok: true };
   if (w.coins < price) return { wallet: w, ok: false };
   const next = saveWallet({ ...w, coins: w.coins - price, ownedCars: [...w.ownedCars, carId] });

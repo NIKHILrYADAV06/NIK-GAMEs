@@ -1,3 +1,4 @@
+import { useEffect } from "react";
 import { Check, Coins, Lock, X } from "lucide-react";
 import { CAR_CATALOG, GLOW_PRESETS, PAINT_PRESETS, RIM_PRESETS, getCarById, getCarMeta } from "../drive/cars";
 import { applyCustomization } from "../drive/storage";
@@ -60,6 +61,14 @@ export function GarageModal({
   const speedStat = Math.round(((meta.topSpeedMps - 40) / 10) * 100);
   const set = (patch: Partial<CarCustomization>) => onCustomizationChange({ ...customization, ...patch });
 
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === "Escape") onClose();
+    };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, [onClose]);
+
   const swatchBtn = (active: boolean, hex: string, title: string, onClick: () => void) => (
     <button
       key={hex + title}
@@ -82,8 +91,12 @@ export function GarageModal({
       aria-modal="true"
       aria-label="Car garage and paint shop"
       className="fixed inset-0 z-50 flex items-center justify-center bg-[#0b0914]/84 px-3 py-4 sm:px-6"
+      onClick={onClose}
     >
-      <div className="panel animate-modal-rise flex max-h-[94dvh] w-full max-w-lg flex-col overflow-hidden">
+      <div
+        className="panel animate-modal-rise flex max-h-[94dvh] w-full max-w-lg flex-col overflow-hidden"
+        onClick={(e) => e.stopPropagation()}
+      >
         <div className="checkered-flag h-2.5 w-full shrink-0 border-b-2 border-[#f8f4e6]" />
         {/* Header */}
         <div className="flex items-center justify-between gap-2 border-b-2 border-[#3a3258] bg-[#1b162d] px-4 py-3">

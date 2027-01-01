@@ -64,7 +64,7 @@ begin
   insert into public.profiles (id, driver_name)
   values (
     new.id,
-    coalesce(nullif(new.raw_user_meta_data ->> 'driver_name', ''), 'RACER')
+    left(coalesce(nullif(btrim(new.raw_user_meta_data ->> 'driver_name'), ''), 'RACER'), 24)
   )
   on conflict (id) do nothing;
   return new;

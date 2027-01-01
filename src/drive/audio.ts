@@ -8,6 +8,7 @@ export class DriveAudio {
   private engineGain: GainNode | null = null;
   private noiseBuffer: AudioBuffer | null = null;
   private muted: boolean;
+  private timers: number[] = [];
 
   constructor(muted = false) {
     this.muted = muted;
@@ -131,9 +132,17 @@ export class DriveAudio {
     this.blip(300, 0.5, "sawtooth", 0.08, 900);
   }
 
+  private schedule(fn: () => void, ms: number): void {
+    const id = window.setTimeout(() => {
+      this.timers = this.timers.filter((t) => t !== id);
+      fn();
+    }, ms);
+    this.timers.push(id);
+  }
+
   overtake(): void {
     this.blip(660, 0.12, "sine", 0.12);
-    window.setTimeout(() => this.blip(990, 0.16, "sine", 0.12), 70);
+    this.schedule(() => this.blip(990, 0.16, "sine", 0.12), 70);
   }
 
   nearMiss(): void {
@@ -142,18 +151,20 @@ export class DriveAudio {
 
   lap(): void {
     this.blip(784, 0.14, "triangle", 0.14);
-    window.setTimeout(() => this.blip(1046, 0.2, "triangle", 0.14), 90);
+    this.schedule(() => this.blip(1046, 0.2, "triangle", 0.14), 90);
   }
 
   finish(win: boolean): void {
     const notes = win ? [523, 659, 784, 1046] : [523, 659, 784];
     notes.forEach((f, i) => {
-      window.setTimeout(() => this.blip(f, 0.32, "triangle", 0.16), i * 130);
+      this.schedule(() => this.blip(f, 0.32, "triangle", 0.16), i * 130);
     });
-    if (win) window.setTimeout(() => this.blip(1318, 0.6, "triangle", 0.16), notes.length * 130);
+    if (win) this.schedule(() => this.blip(1318, 0.6, "triangle", 0.16), notes.length * 130);
   }
 
   dispose(): void {
+    for (const id of this.timers) window.clearTimeout(id);
+    this.timers = [];
     try {
       this.engineOsc?.stop();
       this.engineSub?.stop();

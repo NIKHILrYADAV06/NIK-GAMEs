@@ -600,6 +600,7 @@ function buildModelCar(opts: BuildOpts, tpl: PreparedCarModel): DriveCarBuild {
       if (/^Brakelight/i.test(name)) {
         return cached(m, () => {
           const c = (m as THREE.MeshStandardMaterial).clone();
+          delete c.userData.keep;
           if (c.emissive.getHex() === 0) c.emissive.set(0xff2438);
           c.emissiveIntensity = 0.55;
           brakeMat = c;
@@ -609,6 +610,7 @@ function buildModelCar(opts: BuildOpts, tpl: PreparedCarModel): DriveCarBuild {
       if (/^Rim/i.test(name)) {
         return cached(m, () => {
           const c = (m as THREE.MeshStandardMaterial).clone();
+          delete c.userData.keep;
           c.metalness = 0.9;
           c.roughness = 0.32;
           rimMats.push(c);
@@ -618,6 +620,7 @@ function buildModelCar(opts: BuildOpts, tpl: PreparedCarModel): DriveCarBuild {
       if (name === "truck") {
         return cached(m, () => {
           const c = (m as THREE.MeshStandardMaterial).clone();
+          delete c.userData.keep;
           c.map = null;
           truckMat = c;
           return c;
@@ -846,4 +849,24 @@ function buildModelCar(opts: BuildOpts, tpl: PreparedCarModel): DriveCarBuild {
   };
   build.setLivery(livery, opts.rimHex);
   return build;
+}
+
+/** Dispose per-car GPU resources while preserving shared GLB/texture assets. */
+export function disposeDriveCar(build: DriveCarBuild): void {
+  const TEX_KEYS = ["map", "normalMap", "roughnessMap", "metalnessMap", "emissiveMap", "aoMap", "bumpMap"] as const;
+  build.group.traverse((obj) => {
+    const mesh = obj as THREE.Mesh;
+    if (mesh.geometry && !mesh.geometry.userData.keep) mesh.geometry.dispose();
+    const mat = (mesh as { material?: THREE.Material | THREE.Material[] }).material;
+    const disposeMat = (m: THREE.Material) => {
+      if (m.userData.keep) return;
+      for (const key of TEX_KEYS) {
+        const tex = (m as unknown as Record<string, unknown>)[key] as THREE.Texture | undefined;
+        if (tex && !tex.userData.keep) tex.dispose();
+      }
+      m.dispose();
+    };
+    if (Array.isArray(mat)) mat.forEach(disposeMat);
+    else if (mat) disposeMat(mat);
+  });
 }

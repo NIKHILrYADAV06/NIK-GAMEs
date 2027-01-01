@@ -106,7 +106,6 @@ export default function App() {
 
   const showToast = useCallback((msg: string) => {
     setToast(msg);
-    window.setTimeout(() => setToast(null), 2400);
   }, []);
 
   // Boot splash (~1s), then the menu. The GLB car models (~12 MB) start
@@ -114,18 +113,21 @@ export default function App() {
   useEffect(() => {
     void loadCarTemplates();
     void loadTrackModels();
+    let progress = 0;
+    let leaveTimer: number | null = null;
     const t = window.setInterval(() => {
-      setBootProgress((p) => {
-        const next = Math.min(1, p + 0.14);
-        if (next >= 1) {
-          window.clearInterval(t);
-          setBootLeaving(true);
-          window.setTimeout(() => setBooted(true), 450);
-        }
-        return next;
-      });
+      progress = Math.min(1, progress + 0.14);
+      setBootProgress(progress);
+      if (progress >= 1) {
+        window.clearInterval(t);
+        setBootLeaving(true);
+        leaveTimer = window.setTimeout(() => setBooted(true), 450);
+      }
     }, 90);
-    return () => window.clearInterval(t);
+    return () => {
+      window.clearInterval(t);
+      if (leaveTimer !== null) window.clearTimeout(leaveTimer);
+    };
   }, []);
 
   // Invite deep link: ?drive=CODE&duel=1 → straight into that room.
@@ -148,6 +150,13 @@ export default function App() {
     const t = window.setTimeout(() => setToast(null), 2600);
     return () => window.clearTimeout(t);
   }, [toast]);
+
+  useEffect(() => {
+    return () => {
+      quickRef.current?.cancel();
+      quickRef.current = null;
+    };
+  }, []);
 
   const car = getCarById(carId);
   const livery = useMemo(
@@ -494,6 +503,12 @@ export default function App() {
                     onChange={(e) =>
                       setJoinCode(e.target.value.toUpperCase().replace(/[^A-Z0-9]/g, "").slice(0, 6))
                     }
+                    onKeyDown={(e) => {
+                      if (e.key === "Enter") {
+                        e.preventDefault();
+                        joinPrivateRoom();
+                      }
+                    }}
                     placeholder="CODE"
                     aria-label="Private room code"
                     className="inset-panel font-display min-w-[92px] flex-1 px-2.5 py-2 text-sm font-bold tracking-[0.18em] text-[#fef08a] uppercase outline-none placeholder:text-[#6c6487] focus:border-[#fef08a]"

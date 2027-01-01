@@ -14,9 +14,9 @@ import type { CarLivery } from "./types";
 import { CarPreview } from "../components/CarPreview";
 import { cn } from "../utils/cn";
 import { DriveAudio } from "./audio";
-import { buildDriveCar, type DriveCarBuild } from "./carFactory";
+import { buildDriveCar, disposeDriveCar, type DriveCarBuild } from "./carFactory";
 import { loadCarTemplates, type CarModelKind } from "./carModel";
-import { getTrackProp, loadTrackModels, type TrackPropKind } from "./trackModel";
+import { areTrackModelsLoaded, getTrackProp, loadTrackModels, type TrackPropKind } from "./trackModel";
 import { DriveNet, randomDriveRoomCode, type DriveNetStatus, type DrivePeerState } from "./net";
 import { DriveSim, type DriveInput, type SimRacer } from "./sim";
 import { DRIVE_TRACKS, TrackCurve, getTrackById, type DriveTrackDef } from "./tracks";
@@ -102,6 +102,7 @@ interface HudState {
   standings: Array<{ id: string; name: string; isPlayer: boolean; gap: string; color: string }>;
   dots: Array<{ id: string; mx: number; my: number; isPlayer: boolean }>;
   message: string | null;
+  messageId: number;
 }
 
 export function DriveGame(props: DriveGameProps) {
@@ -147,7 +148,7 @@ export function DriveGame(props: DriveGameProps) {
   const [roomCode, setRoomCode] = useState("");
   const [joinCode, setJoinCode] = useState("");
   const [isHost, setIsHost] = useState(false);
-  const [duel, setDuel] = useState(false);
+  const [duel, setDuel] = useState(() => Boolean(initialNet?.duel));
   const [linkCopied, setLinkCopied] = useState(false);
   const [peerNames, setPeerNames] = useState<string[]>([]);
   const [autoThrottle, setAutoThrottle] = useState(true);
@@ -184,7 +185,7 @@ export function DriveGame(props: DriveGameProps) {
   const audioRef = useRef<DriveAudio | null>(null);
   const netRef = useRef<DriveNet | null>(null);
   const peersRef = useRef<DrivePeerState[]>([]);
-  const duelRef = useRef(false);
+  const duelRef = useRef(Boolean(initialNet?.duel));
   const autoStartRef = useRef(false);
   const autoStartedRef = useRef(false);
   const peerNamesSigRef = useRef("");
@@ -193,7 +194,9 @@ export function DriveGame(props: DriveGameProps) {
   const pausedRef = useRef(false);
   const awardedRef = useRef(false);
   const pendingStartAtRef = useRef<number | null>(null);
-  const messageRef = useRef<{ text: string; until: number } | null>(null);
+  const messageRef = useRef<{ text: string; until: number; id: number } | null>(null);
+  const messageSeqRef = useRef(0);
+  const linkCopiedTimerRef = useRef<number | null>(null);
   const shakeRef = useRef(0);
   const camPosRef = useRef(new THREE.Vector3(0, 6, 14));
   const camLookRef = useRef(new THREE.Vector3());
@@ -284,7 +287,10 @@ export function DriveGame(props: DriveGameProps) {
         return carMeshes.current.get(racer.id) ?? null;
       }
       const old = carMeshes.current.get(racer.id);
-      if (old) sceneCars.remove(old.group);
+      if (old) {
+        sceneCars.remove(old.group);
+        disposeDriveCar(old);
+      }
       const build = buildDriveCar({ livery: carLivery, name, variant, rimHex: rim ?? undefined, isPlayer, modelKind });
       build.group.rotation.order = "YXZ";
       sceneCars.add(build.group);
@@ -337,16 +343,25 @@ export function DriveGame(props: DriveGameProps) {
   /* ------------------------------------------------------------------ */
 
   const disposeScene = useCallback((scene: THREE.Scene) => {
+    const TEX_KEYS = ["map", "normalMap", "roughnessMap", "metalnessMap", "emissiveMap", "aoMap", "bumpMap"] as const;
     scene.environment?.dispose();
     scene.traverse((obj) => {
+      const light = obj as THREE.DirectionalLight;
+      if (light.isLight && light.shadow?.map) {
+        light.shadow.map.dispose();
+        light.shadow.map = null;
+      }
       const mesh = obj as THREE.Mesh;
-      // GLB template geometry/textures are shared by every cloned car and
-      // flagged `keep` in carModel.ts — never free them here.
+      // GLB template geometry/materials/textures are shared by every cloned car
+      // and instanced track prop and flagged `keep` — never free them here.
       if (mesh.geometry && !mesh.geometry.userData.keep) mesh.geometry.dispose();
       const mat = (mesh as THREE.Mesh).material as THREE.Material | THREE.Material[] | undefined;
       const disposeMat = (m: THREE.Material) => {
-        const map = (m as THREE.MeshBasicMaterial).map;
-        if (map && !map.userData.keep) map.dispose();
+        if (m.userData.keep) return;
+        for (const key of TEX_KEYS) {
+          const tex = (m as unknown as Record<string, unknown>)[key] as THREE.Texture | undefined;
+          if (tex && !tex.userData.keep) tex.dispose();
+        }
         m.dispose();
       };
       if (Array.isArray(mat)) mat.forEach(disposeMat);
@@ -1083,8 +1098,9 @@ export function DriveGame(props: DriveGameProps) {
   const trackDefRef = useRef(trackDef);
   trackDefRef.current = trackDef;
   // Rebuild the circuit with modeled scenery once the GLB props land
-  // (procedural scenery shows until then).
+  // (procedural scenery shows until then; skip if already loaded on mount).
   useEffect(() => {
+    if (areTrackModelsLoaded()) return;
     let live = true;
     void loadTrackModels().then(() => {
       if (!live) return;
@@ -1149,6 +1165,12 @@ export function DriveGame(props: DriveGameProps) {
     setResult(null);
     prevSpeeds.current.clear();
     suspState.current.clear();
+    inputRef.current.left = false;
+    inputRef.current.right = false;
+    inputRef.current.gas = false;
+    inputRef.current.brake = false;
+    inputRef.current.nitro = false;
+    inputRef.current.steerSmooth = 0;
     const p = sim.player;
     const pose = sim.poseOf(p);
     camPosRef.current.set(pose.x - pose.tx * 10, 4.2, pose.z - pose.tz * 10);
@@ -1166,6 +1188,7 @@ export function DriveGame(props: DriveGameProps) {
   }, [resetRace]);
 
   const startRacePressed = useCallback(() => {
+    if (netStatus === "connecting") return;
     const net = netRef.current;
     if (netStatus === "live" && net) {
       if (!isHost) return;
@@ -1215,6 +1238,7 @@ export function DriveGame(props: DriveGameProps) {
 
   const quitToLobby = useCallback(() => {
     pausedRef.current = false;
+    pendingStartAtRef.current = null;
     resetRace();
     setScreen("lobby");
   }, [resetRace]);
@@ -1228,13 +1252,15 @@ export function DriveGame(props: DriveGameProps) {
     (next: boolean) => {
       if (duelRef.current === next) return;
       duelRef.current = next;
+      pendingStartAtRef.current = null;
       setDuel(next);
       const sim = buildSim(trackDef);
-      buildTrackScene(trackDef, sim.curve);
+      reconcilePeers();
+      if (rendererRef.current) buildTrackScene(trackDef, sim.curve);
       resetRace();
       setScreen("lobby");
     },
-    [buildSim, buildTrackScene, resetRace, trackDef]
+    [buildSim, buildTrackScene, reconcilePeers, resetRace, trackDef]
   );
 
   const setupNet = useCallback(
@@ -1274,6 +1300,9 @@ export function DriveGame(props: DriveGameProps) {
   );
 
   const leaveNet = useCallback(() => {
+    pendingStartAtRef.current = null;
+    autoStartRef.current = false;
+    autoStartedRef.current = false;
     netRef.current?.leave();
     netRef.current = null;
     peersRef.current = [];
@@ -1286,14 +1315,6 @@ export function DriveGame(props: DriveGameProps) {
     applyDuel(false);
     reconcilePeers();
   }, [reconcilePeers, applyDuel]);
-
-  // Room handed over by the main menu (quick match or private room code)
-  useEffect(() => {
-    if (!initialNet) return;
-    autoStartRef.current = Boolean(initialNet.autoStart);
-    setupNet(initialNet.code, initialNet.host, initialNet.duel);
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, []);
 
   // Quick-match host: launch as soon as an opponent lands (or after a grace
   // period in open grid races, where AI fills the field). Duels wait for
@@ -1311,16 +1332,6 @@ export function DriveGame(props: DriveGameProps) {
     }, delay);
     return () => window.clearTimeout(timer);
   }, [isHost, netStatus, screen, peerNames.length, startRacePressed]);
-
-  // Invite link: ?drive=CODE&duel=1 joins that room on mount (unless the
-  // main menu already handed us a room via initialNet).
-  useEffect(() => {
-    if (initialNet) return;
-    const params = new URLSearchParams(window.location.search);
-    const code = (params.get("drive") ?? "").toUpperCase().replace(/[^A-Z0-9]/g, "").slice(0, 6);
-    if (code.length >= 4) setupNet(code, false, params.get("duel") !== null);
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, []);
 
   /* ------------------------------------------------------------------ */
   /* Main loop                                                           */
@@ -1441,7 +1452,13 @@ export function DriveGame(props: DriveGameProps) {
           return { id: r.id, mx, my, isPlayer: r.isPlayer };
         }),
         message: messageRef.current && Date.now() < messageRef.current.until ? messageRef.current.text : null,
+        messageId: messageRef.current ? messageRef.current.id : 0,
       });
+    };
+
+    const showBanner = (text: string, ms: number) => {
+      messageSeqRef.current += 1;
+      messageRef.current = { text, until: Date.now() + ms, id: messageSeqRef.current };
     };
 
     const frame = (now: number) => {
@@ -1453,8 +1470,8 @@ export function DriveGame(props: DriveGameProps) {
       const s = simRef.current;
       if (!scene || !cam || !s) return;
 
-      // Networked countdown trigger
-      if (pendingStartAtRef.current !== null && screenRef.current !== "racing") {
+      // Networked countdown trigger (works from lobby, pause, results, or mid-race restart)
+      if (pendingStartAtRef.current !== null) {
         if (Date.now() >= pendingStartAtRef.current - 3450) {
           pendingStartAtRef.current = null;
           beginCountdown();
@@ -1491,32 +1508,31 @@ export function DriveGame(props: DriveGameProps) {
             case "countdown": audio?.beep(false); break;
             case "go":
               audio?.beep(true);
-              messageRef.current = { text: "GO!", until: Date.now() + 1100 };
+              showBanner("GO!", 1100);
               break;
             case "crash": {
               audio?.crash();
               shakeRef.current = Math.min(1.2, shakeRef.current + 0.8);
               const pp = s.poseOf(s.player);
               emitParticles(pp.x + pp.tx * 2, 0.7, pp.z + pp.tz * 2, 16, sparkColor, 7, 4, 0.55);
-              break;
-            }
               try { navigator.vibrate?.(60); } catch { /* noop */ }
               break;
+            }
             case "overtake":
               audio?.overtake();
-              messageRef.current = { text: "OVERTAKE!", until: Date.now() + 1300 };
+              showBanner("OVERTAKE!", 1300);
               break;
             case "nearmiss":
               audio?.nearMiss();
-              messageRef.current = { text: "NEAR MISS +NITRO", until: Date.now() + 1300 };
+              showBanner("NEAR MISS +NITRO", 1300);
               break;
             case "lap":
               audio?.lap();
-              messageRef.current = { text: `LAP ${ev.lap}`, until: Date.now() + 1600 };
+              showBanner(`LAP ${ev.lap}`, 1600);
               break;
             case "finalLap":
               audio?.lap();
-              messageRef.current = { text: "FINAL LAP!", until: Date.now() + 1900 };
+              showBanner("FINAL LAP!", 1900);
               break;
             case "nitroOn": audio?.nitroOn(); break;
             case "finish": break;
@@ -1657,6 +1673,7 @@ export function DriveGame(props: DriveGameProps) {
           : 0;
         const dampUniform = afterimageRef.current.uniforms["damp"];
         dampUniform.value += (blurAmt - dampUniform.value) * 0.1;
+        if (blurAmt === 0 && dampUniform.value < 0.01) dampUniform.value = 0;
       }
       if (composerRef.current) composerRef.current.render();
       else renderer.render(scene, cam);
@@ -1720,12 +1737,27 @@ export function DriveGame(props: DriveGameProps) {
     }
     if (!rendererRef.current) return;
     const sim = buildSim(trackDef);
+    reconcilePeers();
     buildTrackScene(trackDef, sim.curve);
     resetRace();
     setScreen("lobby");
     pausedRef.current = false;
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [trackId]);
+
+  // Connect to room handed over by the main menu or invite link once the
+  // renderer and initial sim exist (avoiding double scene builds).
+  useEffect(() => {
+    if (initialNet) {
+      autoStartRef.current = Boolean(initialNet.autoStart);
+      setupNet(initialNet.code, initialNet.host, initialNet.duel);
+      return;
+    }
+    const params = new URLSearchParams(window.location.search);
+    const code = (params.get("drive") ?? "").toUpperCase().replace(/[^A-Z0-9]/g, "").slice(0, 6);
+    if (code.length >= 4) setupNet(code, false, params.get("duel") !== null);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
 
   // Keep the sim's player car in step with garage/shagno changes.
   useEffect(() => {
@@ -1753,6 +1785,7 @@ export function DriveGame(props: DriveGameProps) {
   }, [muted]);
   useEffect(() => {
     return () => {
+      if (linkCopiedTimerRef.current !== null) window.clearTimeout(linkCopiedTimerRef.current);
       audioRef.current?.dispose();
       netRef.current?.leave();
     };
@@ -1788,11 +1821,21 @@ export function DriveGame(props: DriveGameProps) {
     const up = (e: KeyboardEvent) => {
       keysRef.current.delete(e.code);
     };
+    const blur = () => {
+      keysRef.current.clear();
+      inputRef.current.left = false;
+      inputRef.current.right = false;
+      inputRef.current.gas = false;
+      inputRef.current.brake = false;
+      inputRef.current.nitro = false;
+    };
     window.addEventListener("keydown", down, { passive: false });
     window.addEventListener("keyup", up);
+    window.addEventListener("blur", blur);
     return () => {
       window.removeEventListener("keydown", down);
       window.removeEventListener("keyup", up);
+      window.removeEventListener("blur", blur);
     };
   }, [startRacePressed]);
 
@@ -1948,7 +1991,7 @@ export function DriveGame(props: DriveGameProps) {
 
           {/* Centre callout */}
           {hud.message && (
-            <div key={hud.message + hud.raceTime} className="pointer-events-none absolute top-[26%] left-1/2 z-20 -translate-x-1/2">
+            <div key={hud.messageId} className="pointer-events-none absolute top-[26%] left-1/2 z-20 -translate-x-1/2">
               <p className="logo animate-go-burst text-center text-2xl sm:text-4xl">
                 {hud.message}
               </p>
@@ -2099,7 +2142,7 @@ export function DriveGame(props: DriveGameProps) {
                       </span>
                       <span className="font-data mt-0.5 block text-[11px] leading-snug text-[#a89fc4]">{t.tagline}</span>
                       <span className="font-data mt-1.5 block whitespace-nowrap text-[10px] text-[#f8f4e6] uppercase">
-                        {t.laps}L * {lenKm.toFixed(1)}KM * x{t.rewardMult.toFixed(1)}
+                        {t.laps}L * {lenKm.toFixed(1)}KM * x{t.rewardMult.toFixed(2)}
                       </span>
                     </button>
                   );
@@ -2169,9 +2212,18 @@ export function DriveGame(props: DriveGameProps) {
                           url.search = "";
                           url.searchParams.set("drive", roomCode);
                           if (duel) url.searchParams.set("duel", "1");
-                          void navigator.clipboard?.writeText(url.toString());
-                          setLinkCopied(true);
-                          window.setTimeout(() => setLinkCopied(false), 1600);
+                          const text = url.toString();
+                          if (!navigator.clipboard?.writeText) return;
+                          void navigator.clipboard
+                            .writeText(text)
+                            .then(() => {
+                              setLinkCopied(true);
+                              if (linkCopiedTimerRef.current !== null) {
+                                window.clearTimeout(linkCopiedTimerRef.current);
+                              }
+                              linkCopiedTimerRef.current = window.setTimeout(() => setLinkCopied(false), 1600);
+                            })
+                            .catch(() => {});
                         }}
                         aria-label="Copy invite link"
                         className="btn font-data flex cursor-pointer items-center gap-1 px-2.5 py-1.5 text-[11px] font-bold text-[#7dd3fc] uppercase"
@@ -2230,16 +2282,18 @@ export function DriveGame(props: DriveGameProps) {
                 <button
                   type="button"
                   onClick={startRacePressed}
-                  disabled={(netStatus === "live" && !isHost) || (duel && peerNames.length === 0)}
+                  disabled={netStatus === "connecting" || (netStatus === "live" && !isHost) || (duel && peerNames.length === 0)}
                   className="btn-gold font-display flex cursor-pointer items-center justify-center gap-2 px-6 py-3.5 text-xs font-bold uppercase disabled:opacity-60 sm:min-w-[200px]"
                 >
                   <Play className="h-4 w-4 fill-current" />
                   <span>
-                    {netStatus === "live" && !isHost
-                      ? "WAIT HOST"
-                      : duel && peerNames.length === 0
-                        ? "WAIT CHALLENGER"
-                        : "RACE!"}
+                    {netStatus === "connecting"
+                      ? "CONNECTING..."
+                      : netStatus === "live" && !isHost
+                        ? "WAIT HOST"
+                        : duel && peerNames.length === 0
+                          ? "WAIT CHALLENGER"
+                          : "RACE!"}
                   </span>
                 </button>
               </div>
@@ -2378,7 +2432,7 @@ export function DriveGame(props: DriveGameProps) {
 
               <div className="inset-panel font-data mt-3 space-y-1 px-3 py-2.5 text-[11px] text-[#a89fc4] uppercase">
                 <div className="flex justify-between"><span>PLACEMENT</span><span className="text-[#f8f4e6]">{result.breakdown.base.toLocaleString()}</span></div>
-                <div className="flex justify-between"><span>TRACK x{trackDef.rewardMult.toFixed(1)}</span><span className="text-[#f8f4e6]">+{result.breakdown.trackBonus.toLocaleString()}</span></div>
+                <div className="flex justify-between"><span>TRACK x{trackDef.rewardMult.toFixed(2)}</span><span className="text-[#f8f4e6]">+{result.breakdown.trackBonus.toLocaleString()}</span></div>
                 <div className="flex justify-between"><span>PASSES x{result.overtakes}</span><span className="text-[#f8f4e6]">+{result.breakdown.overtakeBonus.toLocaleString()}</span></div>
                 <div className="flex justify-between"><span>NEAR MISS x{result.nearMisses}</span><span className="text-[#f8f4e6]">+{result.breakdown.nearMissBonus.toLocaleString()}</span></div>
               </div>

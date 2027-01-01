@@ -467,7 +467,7 @@ export class DriveSim {
           p.latVel += push * 5.5;
           p.speed *= 0.7;
           o.latVel -= push * 2.2;
-          o.speed *= Math.max(0.7, o.speed / Math.max(1, o.speed) * 0.82);
+          o.speed *= 0.82;
           this.crashes++;
           this.events.push({ type: "crash" });
         } else {
@@ -496,6 +496,7 @@ export class DriveSim {
   }
 
   private updateRaceEvents(): void {
+    if (this.phase !== "racing") return;
     const p = this.player;
     // Lap bookkeeping
     const lapNow = Math.floor(Math.max(0, p.totalDist) / this.curve.length);
@@ -532,10 +533,13 @@ export class DriveSim {
 
   resetToGrid(): void {
     this.phase = "grid";
+    this.countdownT = COUNTDOWN_SECONDS;
+    this.lastCountdownStep = 4;
     this.events = [];
     this.raceTime = 0;
     this.nitro = 35;
     this.nitroActive = false;
+    this.drafting = false;
     this.overtakes = 0;
     this.nearMisses = 0;
     this.crashes = 0;
@@ -553,6 +557,9 @@ export class DriveSim {
       r.aiLatTarget = r.lat;
       r.speed = 0;
       r.latVel = 0;
+      r.steerVisual = 0;
+      r.offroad = false;
+      r.drift = 0;
       r.finished = false;
       r.finishTime = null;
       r.remoteTotal = null;

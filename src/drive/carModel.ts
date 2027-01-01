@@ -78,6 +78,9 @@ function prepareTemplate(kind: CarModelKind, scene: THREE.Group): PreparedCarMod
       mesh.geometry.userData.keep = true;
       const mats = Array.isArray(mesh.material) ? mesh.material : [mesh.material];
       for (const mat of mats) {
+        // Shared template materials are reused directly on clones; clones that
+        // call .clone() clear userData.keep so only unique per-car mats dispose.
+        mat.userData.keep = true;
         for (const key of ["map", "normalMap", "roughnessMap", "metalnessMap", "emissiveMap", "aoMap"] as const) {
           const tex = (mat as unknown as Record<string, unknown>)[key] as THREE.Texture | undefined;
           if (tex) tex.userData.keep = true;
