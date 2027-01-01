@@ -16,6 +16,7 @@ import { cn } from "../utils/cn";
 import { DriveAudio } from "./audio";
 import { buildDriveCar, type DriveCarBuild } from "./carFactory";
 import { loadCarTemplates, type CarModelKind } from "./carModel";
+import { getTrackProp, loadTrackModels, type TrackPropKind } from "./trackModel";
 import { DriveNet, randomDriveRoomCode, type DriveNetStatus, type DrivePeerState } from "./net";
 import { DriveSim, type DriveInput, type SimRacer } from "./sim";
 import { DRIVE_TRACKS, TrackCurve, getTrackById, type DriveTrackDef } from "./tracks";
@@ -622,11 +623,300 @@ export function DriveGame(props: DriveGameProps) {
         mesh.setMatrixAt(i, dummy.matrix);
       };
 
+      // ---- GLB scenery (real 3D models, public/models/track) ----------------
+      type ScatterItem = {
+        s: number;
+        lat: number;
+        y?: number;
+        yaw: number;
+        scale: number;
+        tint?: THREE.Color;
+      };
+      const scatterProps = (groups: Map<TrackPropKind, ScatterItem[]>) => {
+        for (const [kind, items] of groups) {
+          if (!items.length) continue;
+          const prop = getTrackProp(kind);
+          if (!prop) continue;
+          const mesh = new THREE.InstancedMesh(prop.geometry, prop.material, items.length);
+          mesh.castShadow = true;
+          mesh.receiveShadow = true;
+          let tinted = false;
+          items.forEach((it, i) => {
+            place(mesh, i, it.s, it.lat, it.y ?? 0, it.yaw, it.scale, it.scale, it.scale);
+            if (it.tint) {
+              mesh.setColorAt(i, it.tint);
+              tinted = true;
+            }
+          });
+          if (tinted && mesh.instanceColor) mesh.instanceColor.needsUpdate = true;
+          scene.add(mesh);
+        }
+      };
+
+      const buildModelScenery = (): boolean => {
+        const theme = def.scenery;
+        const len = curve.length;
+        const groups = new Map<TrackPropKind, ScatterItem[]>();
+        const push = (kind: TrackPropKind, item: ScatterItem) => {
+          const arr = groups.get(kind) ?? [];
+          arr.push(item);
+          groups.set(kind, arr);
+        };
+        const pick = <T,>(arr: T[]): T => arr[Math.floor(rand() * arr.length)];
+
+        if (theme === "palms" || theme === "alpine") {
+          const isPalm = theme === "palms";
+          const treeKinds: TrackPropKind[] = isPalm
+            ? ["palmA", "palmB", "palmC", "oak", "greenTree"]
+            : ["pineA", "pineB", "pineC", "pineD"];
+          const treeProps = treeKinds.map((k) => getTrackProp(k));
+          if (treeProps.some((pr) => !pr)) return false;
+          const spacing = 24;
+          const perSide = Math.floor(len / spacing);
+          for (let side = 0; side < 2; side++) {
+            const sgn = side === 0 ? -1 : 1;
+            for (let i = 0; i < perSide; i++) {
+              const s = (i * spacing + side * spacing * 0.5 + rand() * 6) % len;
+              const deep = rand() < 0.18 ? 10 + rand() * 16 : 0;
+              const lat = sgn * (halfW + 4.5 + rand() * 7 + deep);
+              let kindIdx = Math.floor(rand() * (isPalm ? 3 : treeKinds.length));
+              if (isPalm && rand() < 0.16) kindIdx = 3 + Math.floor(rand() * 2);
+              const kind = treeKinds[kindIdx];
+              const prop = treeProps[kindIdx]!;
+              const targetH = (isPalm ? 5.2 : 6.4) + rand() * 2.8;
+              push(kind, {
+                s,
+                lat,
+                yaw: rand() * Math.PI * 2,
+                scale: targetH / prop.size.y,
+                tint: new THREE.Color().setScalar(0.82 + rand() * 0.3),
+              });
+              if (rand() < 0.3) {
+                const rockKind: TrackPropKind = rand() < 0.5 ? "rockA" : "rockB";
+                const rock = getTrackProp(rockKind);
+                if (rock) {
+                  push(rockKind, {
+                    s: (s + rand() * 8) % len,
+                    lat: sgn * (halfW + 5 + rand() * 10),
+                    yaw: rand() * Math.PI * 2,
+                    scale: (0.7 + rand() * 1.3) / rock.size.y,
+                    tint: new THREE.Color().setScalar(0.8 + rand() * 0.35),
+                  });
+                }
+              }
+            }
+          }
+          scatterProps(groups);
+          // Distant modeled mountain ring (kept clear of the ribbon itself)
+          const mtn = getTrackProp("mountain");
+          if (mtn) {
+            const farFromTrack = (x: number, z: number, clear: number) => {
+              for (let i = 0; i < curve.samples.length; i += 40) {
+                const sp = curve.samples[i];
+                const dx = sp.x - x;
+                const dz = sp.z - z;
+                if (dx * dx + dz * dz < clear * clear) return false;
+              }
+              return true;
+            };
+            const ring = 14;
+            const mesh = new THREE.InstancedMesh(mtn.geometry, mtn.material, ring);
+            const tint = new THREE.Color(isPalm ? 0x9a7ba8 : 0x86a894);
+            let placedMtn = 0;
+            for (let i = 0; i < ring; i++) {
+              const targetH = (isPalm ? 85 : 100) + rand() * 60;
+              const sc = targetH / mtn.size.y;
+              const rad = 0.5 * Math.max(mtn.size.x, mtn.size.z) * sc * 1.25 + 70;
+              let x = 0;
+              let z = 0;
+              let ok = false;
+              for (let tries = 0; tries < 8 && !ok; tries++) {
+                const ang = (i / ring) * Math.PI * 2 + rand() * 0.35;
+                const r = 440 + rand() * 100;
+                x = Math.cos(ang) * r;
+                z = Math.sin(ang) * r;
+                ok = farFromTrack(x, z, rad);
+              }
+              if (!ok) continue;
+              dummy.position.set(x, -targetH * 0.1, z);
+              dummy.rotation.set(0, rand() * Math.PI * 2, 0);
+              dummy.scale.set(sc * (0.9 + rand() * 0.4), sc, sc * (0.9 + rand() * 0.4));
+              dummy.updateMatrix();
+              mesh.setMatrixAt(placedMtn, dummy.matrix);
+              mesh.setColorAt(placedMtn, tint);
+              placedMtn++;
+            }
+            mesh.count = placedMtn;
+            if (mesh.instanceColor) mesh.instanceColor.needsUpdate = true;
+            scene.add(mesh);
+          }
+          return true;
+        }
+
+        if (theme === "neon" || theme === "city") {
+          const neon = theme === "neon";
+          const tallKinds: TrackPropKind[] = ["buildingGlass", "buildingModern"];
+          const allKinds: TrackPropKind[] = [
+            ...tallKinds,
+            "buildingBusiness",
+            "buildingCommercial",
+            "buildingApartment",
+            "buildingOffice",
+          ];
+          if (allKinds.map((k) => getTrackProp(k)).some((pr) => !pr)) return false;
+          const spacing = 26;
+          const perSide = Math.floor(len / spacing);
+          for (let side = 0; side < 2; side++) {
+            const sgn = side === 0 ? -1 : 1;
+            for (let i = 0; i < perSide; i++) {
+              const s = (i * spacing + side * 9 + rand() * 8) % len;
+              const lat = sgn * (halfW + 15 + rand() * 26);
+              const targetH = (neon ? 18 : 13) + rand() * (neon ? 34 : 27);
+              const kind = targetH > 30 ? pick(tallKinds) : pick(allKinds);
+              const prop = getTrackProp(kind)!;
+              const f = curve.frameAt(s);
+              push(kind, {
+                s,
+                lat,
+                yaw: Math.atan2(f.tx, f.tz) + (rand() - 0.5) * 0.4,
+                scale: targetH / prop.size.y,
+                tint: neon
+                  ? new THREE.Color().setHSL(0.6, 0.35, 0.34 + rand() * 0.3)
+                  : new THREE.Color().setHSL(0, 0, 0.32 + rand() * 0.3),
+              });
+            }
+          }
+          scatterProps(groups);
+          // Continuous concrete barriers lining the street circuit
+          const barrier = getTrackProp("barrier");
+          if (barrier) {
+            const sc = 1.55;
+            const segLen = barrier.size.z * sc;
+            const items: ScatterItem[] = [];
+            const tint = new THREE.Color(neon ? 0x39606e : 0x6b6b6b);
+            for (let side = 0; side < 2; side++) {
+              const sgn = side === 0 ? -1 : 1;
+              for (let s = 0; s < len; s += segLen * 0.98) {
+                const f = curve.frameAt(s);
+                items.push({ s, lat: sgn * (halfW + 1.7), yaw: Math.atan2(f.tx, f.tz), scale: sc, tint });
+              }
+            }
+            scatterProps(new Map<TrackPropKind, ScatterItem[]>([["barrier", items]]));
+          }
+          return true;
+        }
+        return false;
+      };
+
+      const buildModelLamps = (): boolean => {
+        const prop = getTrackProp(def.scenery === "city" ? "lampOld" : "lamp") ?? getTrackProp("lamp");
+        if (!prop) return false;
+        const targetH = def.scenery === "city" ? 4.4 : 7.4;
+        const sc = targetH / prop.size.y;
+        const lampSpacing = 38;
+        const lampCount = Math.floor(curve.length / lampSpacing);
+        const poles = new THREE.InstancedMesh(prop.geometry, prop.material, lampCount);
+        poles.castShadow = true;
+        const bulbs = new THREE.InstancedMesh(
+          new THREE.SphereGeometry(0.3, 10, 8),
+          new THREE.MeshBasicMaterial({ color: def.colors.accent }),
+          lampCount
+        );
+        const head = prop.headOffset;
+        for (let i = 0; i < lampCount; i++) {
+          const sgn = i % 2 === 0 ? -1 : 1;
+          const s = i * lampSpacing + rand() * 4;
+          const latOff = sgn * (halfW + 2.1);
+          const f = curve.frameAt(s);
+          let yaw = Math.atan2(f.tx, f.tz);
+          if (head && (Math.abs(head.x) > 0.05 || Math.abs(head.z) > 0.05)) {
+            yaw = Math.atan2(-sgn * f.nx, -sgn * f.nz) - Math.atan2(head.x, head.z);
+          }
+          place(poles, i, s, latOff, 0, yaw, sc, sc, sc);
+          const hx = head?.x ?? 0;
+          const hz = head?.z ?? 0;
+          const wx = hx * Math.cos(yaw) + hz * Math.sin(yaw);
+          const wz = -hx * Math.sin(yaw) + hz * Math.cos(yaw);
+          dummy.position.set(
+            f.x + f.nx * latOff + wx * sc,
+            (head?.y ?? prop.size.y * 0.9) * sc,
+            f.z + f.nz * latOff + wz * sc
+          );
+          dummy.rotation.set(0, 0, 0);
+          dummy.scale.setScalar(1);
+          dummy.updateMatrix();
+          bulbs.setMatrixAt(i, dummy.matrix);
+        }
+        scene.add(poles, bulbs);
+        return true;
+      };
+
+      const buildModelTrackside = () => {
+        // Grandstands flanking the start straight and the far side
+        const gs = getTrackProp("grandstand");
+        if (gs) {
+          const spots: Array<[number, number]> = [
+            [10, -1],
+            [curve.length * 0.52, 1],
+          ];
+          for (const [sOff, sgn] of spots) {
+            const f = curve.frameAt(sOff);
+            const mesh = new THREE.Mesh(gs.geometry, gs.material);
+            mesh.castShadow = true;
+            mesh.receiveShadow = true;
+            mesh.position.set(f.x + f.nx * sgn * (halfW + 14), 0, f.z + f.nz * sgn * (halfW + 14));
+            mesh.rotation.y =
+              Math.atan2(-sgn * f.nx, -sgn * f.nz) + (gs.faceSign < 0 ? Math.PI : 0);
+            mesh.scale.setScalar(9.5 / gs.size.y);
+            scene.add(mesh);
+          }
+        }
+        // Apex cones on tighter corners
+        const cone = getTrackProp("cone");
+        if (cone) {
+          const items: ScatterItem[] = [];
+          const sc = 0.78 / cone.size.y;
+          for (let s = 0; s < curve.length; s += 14) {
+            if (Math.abs(curve.kappaAt(s)) > 0.012) {
+              for (const sgn of [-1, 1]) {
+                items.push({
+                  s,
+                  lat: sgn * (halfW - 0.45),
+                  yaw: rand() * Math.PI * 2,
+                  scale: sc,
+                });
+              }
+            }
+          }
+          if (items.length) scatterProps(new Map<TrackPropKind, ScatterItem[]>([["cone", items]]));
+        }
+        // Blank trackside billboards (brand artwork baked away)
+        const board = getTrackProp("billboard");
+        if (board) {
+          const sc = 6.2 / board.size.y;
+          [0.12, 0.3, 0.48, 0.66, 0.85].forEach((frac, i) => {
+            const sgn = i % 2 === 0 ? -1 : 1;
+            const s = curve.length * frac + rand() * 30;
+            const f = curve.frameAt(s);
+            const mesh = new THREE.Mesh(board.geometry, board.material);
+            mesh.castShadow = true;
+            mesh.position.set(f.x + f.nx * sgn * (halfW + 9), 0, f.z + f.nz * sgn * (halfW + 9));
+            const dirX = -f.tx - sgn * f.nx * 0.55;
+            const dirZ = -f.tz - sgn * f.nz * 0.55;
+            mesh.rotation.y = Math.atan2(dirX, dirZ) + (board.faceSign < 0 ? Math.PI : 0);
+            mesh.scale.setScalar(sc);
+            scene.add(mesh);
+          });
+        }
+      };
+
       const sceneryLen = curve.length;
       const spacing = 26;
       const perSide = Math.floor(sceneryLen / spacing);
       const totalProps = perSide * 2;
 
+      const builtModelScenery = buildModelScenery();
+      if (!builtModelScenery) {
       if (def.scenery === "palms" || def.scenery === "alpine") {
         const isPalm = def.scenery === "palms";
         const trunkGeo = new THREE.CylinderGeometry(isPalm ? 0.14 : 0.22, isPalm ? 0.3 : 0.34, isPalm ? 5.2 : 3.2, 6);
@@ -733,8 +1023,11 @@ export function DriveGame(props: DriveGameProps) {
         }
         scene.add(buildings);
       }
+      }
 
       // Trackside lamps (instanced poles + glowing heads)
+      const builtModelLamps = buildModelLamps();
+      if (!builtModelLamps) {
       {
         const lampSpacing = 38;
         const lampCount = Math.floor(sceneryLen / lampSpacing) * 1;
@@ -757,6 +1050,9 @@ export function DriveGame(props: DriveGameProps) {
         }
         scene.add(poles, bulbs);
       }
+      }
+
+      buildModelTrackside();
 
       // Particle pool (sparks / nitro trail / drift puffs)
       const pCount = 260;
@@ -779,6 +1075,26 @@ export function DriveGame(props: DriveGameProps) {
     },
     [disposeScene]
   );
+
+  const buildTrackSceneRef = useRef(buildTrackScene);
+  useEffect(() => {
+    buildTrackSceneRef.current = buildTrackScene;
+  }, [buildTrackScene]);
+  const trackDefRef = useRef(trackDef);
+  trackDefRef.current = trackDef;
+  // Rebuild the circuit with modeled scenery once the GLB props land
+  // (procedural scenery shows until then).
+  useEffect(() => {
+    let live = true;
+    void loadTrackModels().then(() => {
+      if (!live) return;
+      const sim = simRef.current;
+      if (sim && sceneRef.current) buildTrackSceneRef.current(trackDefRef.current, sim.curve);
+    });
+    return () => {
+      live = false;
+    };
+  }, []);
 
   const particlePoolRef = useRef<{
     points: THREE.Points; pos: Float32Array; col: Float32Array;

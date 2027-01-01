@@ -111,7 +111,7 @@ Preconfigured for static hosting (output directory: `dist`, build command: `npm 
 - **Vercel**: Run `npx vercel --prod` or import the repository using `vercel.json`.
 - **GitHub Pages**: Push to `main` to trigger `.github/workflows/deploy.yml` (enable **Settings → Pages → Source: GitHub Actions**).
 
-## 3D Car Models
+## 3D Models — Cars & Circuits
 
 Race cars are real-time 3D models from the
 [Khronos glTF Sample Assets](https://github.com/KhronosGroup/glTF-Sample-Assets),
@@ -125,5 +125,14 @@ or if a model file is unavailable.
 - `public/models/milk-truck.glb` — **Cesium Milk Truck** by Cesium,
   [CC-BY-4.0](https://creativecommons.org/licenses/by/4.0/). Its branded body
   texture is replaced with a plain tint in-game (trademarks excluded upstream).
+
+Circuits are dressed with real 3D scenery from
+[mintdotgg/free-low-poly-models](https://github.com/mintdotgg/free-low-poly-models)
+(CC0-1.0, `public/models/track/*.glb`, loaded by `src/drive/trackModel.ts`):
+modeled palms/pines/oaks, rocks, a snowy mountain ring, skyline buildings,
+grandstands, lamps, apex cones, street barriers and billboards — baked into
+merged instanced meshes around the spline road, with the original procedural
+scenery as automatic fallback. The billboard's brand artwork is dropped at
+load, like the milk truck's livery.
 
 Full notices: [`public/models/ATTRIBUTION.md`](public/models/ATTRIBUTION.md).

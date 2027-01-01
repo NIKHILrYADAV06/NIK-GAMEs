@@ -14,6 +14,7 @@ import {
 } from "lucide-react";
 import { DriveGame, type DriveRaceResult } from "./drive/DriveGame";
 import { loadCarTemplates } from "./drive/carModel";
+import { loadTrackModels } from "./drive/trackModel";
 import { QuickMatch, type QuickMatchStatus } from "./drive/matchmaking";
 import { randomDriveRoomCode } from "./drive/net";
 import { DRIVE_TRACKS, TrackCurve, getTrackById } from "./drive/tracks";
@@ -112,6 +113,7 @@ export default function App() {
   // loading now so the grid is modeled by the first race.
   useEffect(() => {
     void loadCarTemplates();
+    void loadTrackModels();
     const t = window.setInterval(() => {
       setBootProgress((p) => {
         const next = Math.min(1, p + 0.14);
