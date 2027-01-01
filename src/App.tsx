@@ -13,6 +13,7 @@ import {
   VolumeX,
 } from "lucide-react";
 import { DriveGame, type DriveRaceResult } from "./drive/DriveGame";
+import { loadCarTemplates } from "./drive/carModel";
 import { QuickMatch, type QuickMatchStatus } from "./drive/matchmaking";
 import { randomDriveRoomCode } from "./drive/net";
 import { DRIVE_TRACKS, TrackCurve, getTrackById } from "./drive/tracks";
@@ -107,8 +108,10 @@ export default function App() {
     window.setTimeout(() => setToast(null), 2400);
   }, []);
 
-  // Boot splash (~1s), then the menu.
+  // Boot splash (~1s), then the menu. The GLB car models (~12 MB) start
+  // loading now so the grid is modeled by the first race.
   useEffect(() => {
+    void loadCarTemplates();
     const t = window.setInterval(() => {
       setBootProgress((p) => {
         const next = Math.min(1, p + 0.14);

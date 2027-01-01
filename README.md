@@ -110,3 +110,20 @@ Preconfigured for static hosting (output directory: `dist`, build command: `npm 
 - **Netlify**: Drag and drop `dist` in Netlify Drop, run `npx netlify-cli deploy --prod --dir=dist`, or connect the repo using `netlify.toml`.
 - **Vercel**: Run `npx vercel --prod` or import the repository using `vercel.json`.
 - **GitHub Pages**: Push to `main` to trigger `.github/workflows/deploy.yml` (enable **Settings → Pages → Source: GitHub Actions**).
+
+## 3D Car Models
+
+Race cars are real-time 3D models from the
+[Khronos glTF Sample Assets](https://github.com/KhronosGroup/glTF-Sample-Assets),
+loaded with three.js `GLTFLoader` (`src/drive/carModel.ts`) and re-skinned per
+livery (two-tone paint, rims, underglow, wing pack) in `src/drive/carFactory.ts`.
+The original procedural car remains as an automatic fallback while models load
+or if a model file is unavailable.
+
+- `public/models/car-concept.glb` — **Car Concept** coupe by the Khronos Group,
+  [CC-BY-4.0](https://creativecommons.org/licenses/by/4.0/).
+- `public/models/milk-truck.glb` — **Cesium Milk Truck** by Cesium,
+  [CC-BY-4.0](https://creativecommons.org/licenses/by/4.0/). Its branded body
+  texture is replaced with a plain tint in-game (trademarks excluded upstream).
+
+Full notices: [`public/models/ATTRIBUTION.md`](public/models/ATTRIBUTION.md).
