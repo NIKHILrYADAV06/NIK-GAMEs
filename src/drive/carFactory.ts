@@ -1,12 +1,17 @@
 import * as THREE from "three";
+import { clone as cloneModel } from "three/examples/jsm/utils/SkeletonUtils.js";
 import type { CarLivery } from "./types";
 import { getBlobShadowTexture, getRadialGlowTexture, getTreadBumpTexture } from "./visualFx";
+import { getCarTemplate, type CarModelKind, type PreparedCarModel } from "./carModel";
 
 /**
- * Procedural "detailed" GT car built from an extruded side profile (bevelled
- * edges catch the light like sculpted panels), a glass canopy, spoked wheels
- * with steering pivots, aero variants, mirrors, diffuser, exhaust flames and
- * a floating name badge. One factory serves player, AI and remote peers.
+ * Car factory — one `buildDriveCar` serves player, AI and remote peers.
+ *
+ * Primary path: real GLB models (public/models, CC-BY-4.0) cloned from the
+ * templates in carModel.ts, re-skinned per livery (two-tone paint, rims,
+ * underglow, wing pack, exhaust flames, name badge).
+ * Fallback: the original procedural GT car (extruded profile, glass canopy,
+ * spoked wheels) used while a model is loading or if it fails to load.
  */
 
 interface Silhouette {
@@ -45,17 +50,13 @@ export interface DriveCarBuild {
   rimMat: THREE.MeshStandardMaterial;
   stripeGroups: THREE.Group[]; // [twin, center, offset]
   wingGroups: THREE.Group[]; // [gt, swan, ducktail]
+  wheelRadius: number;
   setLivery(livery: CarLivery, rimHex?: string): void;
+  setBrakeLight(on: boolean): void;
   setFlame(intensity: number, nitro: boolean): void;
 }
 
-export function buildDriveCar(opts: {
-  livery: CarLivery;
-  name: string;
-  variant: number;
-  rimHex?: string;
-  isPlayer?: boolean;
-}): DriveCarBuild {
+function buildProceduralCar(opts: BuildOpts): DriveCarBuild {
   const sil = SILHOUETTES[Math.abs(opts.variant) % SILHOUETTES.length];
   const L = sil.length;
   const W = sil.width;
@@ -472,6 +473,10 @@ export function buildDriveCar(opts: {
     rimMat,
     stripeGroups,
     wingGroups,
+    wheelRadius: 0.34,
+    setBrakeLight(on: boolean) {
+      tailMat.color.setHex(on ? 0xffd7dd : 0xff2438);
+    },
     setLivery(next: CarLivery, rimHex?: string) {
       bodyMat.color.set(next.body);
       shadeMat.color.set(next.bodyShade);
@@ -490,6 +495,343 @@ export function buildDriveCar(opts: {
       gt.visible = next.wingStyle === "gt";
       swan.visible = next.wingStyle === "swan";
       duck.visible = next.wingStyle === "ducktail";
+    },
+    setFlame(intensity: number, nitro: boolean) {
+      const show = intensity > 0.12;
+      for (let i = 0; i < flames.length; i++) {
+        flames[i].visible = show;
+        const len = Math.max(0.05, intensity * (nitro ? 1.7 : 0.85));
+        flames[i].scale.set(nitro ? 1.25 : 0.9, nitro ? 1.25 : 0.9, len);
+        flameMats[i].color.set(nitro ? "#38BDF8" : "#FFBE0B");
+        flameMats[i].opacity = 0.55 + intensity * 0.4;
+      }
+    },
+  };
+  build.setLivery(livery, opts.rimHex);
+  return build;
+}
+
+/* ------------------------------------------------------------------ */
+/* GLB model cars (public/models/*.glb, CC-BY-4.0)                     */
+/* ------------------------------------------------------------------ */
+
+type BuildOpts = {
+  livery: CarLivery;
+  name: string;
+  variant: number;
+  rimHex?: string;
+  isPlayer?: boolean;
+  modelKind?: CarModelKind;
+};
+
+/** Dispatcher: GLB model when its template is ready, procedural otherwise. */
+export function buildDriveCar(opts: BuildOpts): DriveCarBuild {
+  const tpl = getCarTemplate(opts.modelKind ?? "concept");
+  if (tpl) {
+    try {
+      return buildModelCar(opts, tpl);
+    } catch (err) {
+      console.warn("[carFactory] GLB car build failed; using procedural car", err);
+    }
+  }
+  return buildProceduralCar(opts);
+}
+
+function buildModelCar(opts: BuildOpts, tpl: PreparedCarModel): DriveCarBuild {
+  const sil = SILHOUETTES[Math.abs(opts.variant) % SILHOUETTES.length];
+  const livery = opts.livery;
+  const s = sil.length / tpl.size.z; // uniform scale to the silhouette length
+  const L = sil.length;
+  const W = tpl.size.x * s; // includes mirrors
+  const bodyW = tpl.kind === "concept" ? W * 0.82 : W * 0.96;
+  const H = tpl.size.y * s;
+
+  const group = new THREE.Group();
+  const body = new THREE.Group();
+  group.add(body);
+
+  // ---- Clone the template; swap in per-car paint / rim / brake materials --
+  const cloneRoot = cloneModel(tpl.root);
+  const matCache = new Map<string, THREE.Material>();
+  let paint1: THREE.MeshPhysicalMaterial | null = null;
+  let paint2: THREE.MeshPhysicalMaterial | null = null;
+  let brakeMat: THREE.MeshStandardMaterial | null = null;
+  let truckMat: THREE.MeshStandardMaterial | null = null;
+  const rimMats: THREE.MeshStandardMaterial[] = [];
+
+  const cached = (src: THREE.Material, make: () => THREE.Material): THREE.Material => {
+    const hit = matCache.get(src.uuid);
+    if (hit) return hit;
+    const made = make();
+    matCache.set(src.uuid, made);
+    return made;
+  };
+  const makePaint = (src: THREE.Material): THREE.MeshPhysicalMaterial => {
+    const std = src as THREE.MeshStandardMaterial;
+    const m = new THREE.MeshPhysicalMaterial({
+      color: std.color.clone(),
+      metalness: std.metalness,
+      roughness: std.roughness,
+      clearcoat: 0.9,
+      clearcoatRoughness: 0.12,
+      envMapIntensity: 1.15,
+    });
+    m.name = src.name;
+    return m;
+  };
+
+  cloneRoot.traverse((obj) => {
+    const mesh = obj as THREE.Mesh;
+    if (!mesh.isMesh) return;
+    const swap = (m: THREE.Material): THREE.Material => {
+      const name = m.name ?? "";
+      if (/^Paint 1\b/i.test(name)) {
+        return cached(m, () => {
+          paint1 = makePaint(m);
+          return paint1;
+        });
+      }
+      if (/^Paint 2\b/i.test(name)) {
+        return cached(m, () => {
+          paint2 = makePaint(m);
+          return paint2;
+        });
+      }
+      if (/^Brakelight/i.test(name)) {
+        return cached(m, () => {
+          const c = (m as THREE.MeshStandardMaterial).clone();
+          if (c.emissive.getHex() === 0) c.emissive.set(0xff2438);
+          c.emissiveIntensity = 0.55;
+          brakeMat = c;
+          return c;
+        });
+      }
+      if (/^Rim/i.test(name)) {
+        return cached(m, () => {
+          const c = (m as THREE.MeshStandardMaterial).clone();
+          c.metalness = 0.9;
+          c.roughness = 0.32;
+          rimMats.push(c);
+          return c;
+        });
+      }
+      if (name === "truck") {
+        return cached(m, () => {
+          const c = (m as THREE.MeshStandardMaterial).clone();
+          c.map = null;
+          truckMat = c;
+          return c;
+        });
+      }
+      return m;
+    };
+    mesh.material = Array.isArray(mesh.material) ? mesh.material.map(swap) : swap(mesh.material);
+  });
+
+  // Ground + center the model (offsets in raw model units; scaler applies s).
+  cloneRoot.position.set(-(tpl.min.x + tpl.size.x / 2), -tpl.min.y, -(tpl.min.z + tpl.size.z / 2));
+  const scaler = new THREE.Group();
+  scaler.scale.setScalar(s);
+  scaler.add(cloneRoot);
+  body.add(scaler);
+
+  const steerPivots: THREE.Group[] = [];
+  for (const n of tpl.steerNames) {
+    const o = cloneRoot.getObjectByName(n);
+    if (o) steerPivots.push(o as THREE.Group);
+  }
+  const spinners: THREE.Object3D[] = [];
+  for (const n of tpl.spinNames) {
+    const o = cloneRoot.getObjectByName(n);
+    if (o) spinners.push(o);
+  }
+
+  // ---- Ground shadow + underglow (same treatment as the procedural car) ----
+  const blobShadow = new THREE.Mesh(
+    new THREE.PlaneGeometry(W + 0.55, L + 0.45),
+    new THREE.MeshBasicMaterial({ map: getBlobShadowTexture(), transparent: true, opacity: 0.95, depthWrite: false })
+  );
+  blobShadow.rotation.x = -Math.PI / 2;
+  blobShadow.position.y = 0.02;
+  group.add(blobShadow);
+
+  const glowMat = new THREE.MeshBasicMaterial({
+    color: livery.glow,
+    transparent: true,
+    opacity: opts.isPlayer ? 0.3 : 0.18,
+    depthWrite: false,
+    blending: THREE.AdditiveBlending,
+  });
+  const underGlow = new THREE.Mesh(new THREE.PlaneGeometry(W + 0.9, L + 0.8), glowMat);
+  underGlow.rotation.x = -Math.PI / 2;
+  underGlow.position.y = 0.03;
+  group.add(underGlow);
+
+  const neonPoolMat = new THREE.MeshBasicMaterial({
+    map: getRadialGlowTexture(),
+    color: livery.glow,
+    transparent: true,
+    opacity: opts.isPlayer ? 0.34 : 0.18,
+    blending: THREE.AdditiveBlending,
+    depthWrite: false,
+  });
+  const neonPool = new THREE.Mesh(new THREE.PlaneGeometry(W + 1.7, L + 1.4), neonPoolMat);
+  neonPool.rotation.x = -Math.PI / 2;
+  neonPool.position.y = 0.045;
+  group.add(neonPool);
+
+  // ---- Wing pack on the coupe's decklid (truck stays wingless) -------------
+  const wingMat = new THREE.MeshStandardMaterial({ color: livery.wing, roughness: 0.38, metalness: 0.6 });
+  const accentMat = new THREE.MeshStandardMaterial({ color: livery.accent, roughness: 0.35, metalness: 0.5 });
+  const wingGroups: THREE.Group[] = [];
+  if (tpl.kind === "concept") {
+    const deckY = H * 0.74;
+    const wingGt = (): THREE.Group => {
+      const g = new THREE.Group();
+      const plate = new THREE.Mesh(new THREE.BoxGeometry(bodyW * 1.04, 0.07, 0.46), wingMat);
+      plate.position.set(0, deckY + 0.34, -L / 2 + 0.18);
+      plate.rotation.x = -0.1;
+      g.add(plate);
+      for (const px of [-0.52, 0.52]) {
+        const pylon = new THREE.Mesh(new THREE.BoxGeometry(0.08, 0.36, 0.24), wingMat);
+        pylon.position.set(px * (bodyW / 2), deckY + 0.16, -L / 2 + 0.2);
+        g.add(pylon);
+      }
+      for (const ex of [-1, 1]) {
+        const end = new THREE.Mesh(new THREE.BoxGeometry(0.06, 0.26, 0.52), accentMat);
+        end.position.set(ex * bodyW * 0.52, deckY + 0.34, -L / 2 + 0.18);
+        g.add(end);
+      }
+      return g;
+    };
+    const wingSwan = (): THREE.Group => {
+      const g = new THREE.Group();
+      const plate = new THREE.Mesh(new THREE.BoxGeometry(bodyW * 0.98, 0.06, 0.38), wingMat);
+      plate.position.set(0, deckY + 0.4, -L / 2 + 0.1);
+      plate.rotation.x = -0.16;
+      g.add(plate);
+      const neck = new THREE.Mesh(new THREE.BoxGeometry(0.2, 0.42, 0.14), wingMat);
+      neck.position.set(0, deckY + 0.2, -L / 2 + 0.3);
+      neck.rotation.x = 0.38;
+      g.add(neck);
+      for (const ex of [-1, 1]) {
+        const end = new THREE.Mesh(new THREE.BoxGeometry(0.05, 0.22, 0.44), accentMat);
+        end.position.set(ex * bodyW * 0.49, deckY + 0.4, -L / 2 + 0.1);
+        g.add(end);
+      }
+      return g;
+    };
+    const wingDuck = (): THREE.Group => {
+      const g = new THREE.Group();
+      const lip = new THREE.Mesh(new THREE.BoxGeometry(bodyW * 0.96, 0.18, 0.3), wingMat);
+      lip.position.set(0, deckY + 0.02, -L / 2 + 0.06);
+      lip.rotation.x = -0.42;
+      g.add(lip);
+      const trim = new THREE.Mesh(new THREE.BoxGeometry(bodyW * 0.98, 0.06, 0.08), accentMat);
+      trim.position.set(0, deckY + 0.12, -L / 2 + 0.02);
+      trim.rotation.x = -0.42;
+      g.add(trim);
+      return g;
+    };
+    wingGroups.push(wingGt(), wingSwan(), wingDuck());
+    for (const g of wingGroups) body.add(g);
+  }
+
+  // ---- Exhaust flames --------------------------------------------------------
+  const flames: THREE.Mesh[] = [];
+  const flameMats: THREE.MeshBasicMaterial[] = [];
+  const flameGeo = new THREE.ConeGeometry(0.13, 1.05, 10);
+  flameGeo.rotateX(-Math.PI / 2); // cone tip toward -z (rear)
+  flameGeo.translate(0, 0, -0.5);
+  for (const fx of [-bodyW * 0.18, bodyW * 0.18]) {
+    const fm = new THREE.MeshBasicMaterial({
+      color: 0xffbe0b,
+      transparent: true,
+      opacity: 0.85,
+      blending: THREE.AdditiveBlending,
+      depthWrite: false,
+    });
+    const flame = new THREE.Mesh(flameGeo, fm);
+    flame.position.set(fx, 0.34, -L / 2 - 0.02);
+    flame.visible = false;
+    flames.push(flame);
+    flameMats.push(fm);
+    body.add(flame);
+  }
+
+  // ---- Name badge sprite -------------------------------------------------------
+  const badgeCanvas = document.createElement("canvas");
+  badgeCanvas.width = 256;
+  badgeCanvas.height = 64;
+  const badgeTex = new THREE.CanvasTexture(badgeCanvas);
+  badgeTex.colorSpace = THREE.SRGBColorSpace;
+  const badge = new THREE.Sprite(new THREE.SpriteMaterial({ map: badgeTex, transparent: true, depthTest: false }));
+  badge.scale.set(2.3, 0.58, 1);
+  badge.position.set(0, H + 0.62, 0);
+  badge.renderOrder = 20;
+  group.add(badge);
+  {
+    const ctx = badgeCanvas.getContext("2d");
+    if (ctx) {
+      const label = opts.name.toUpperCase().slice(0, 10);
+      const bw = Math.min(240, Math.max(110, label.length * 24 + 46));
+      const bx = (256 - bw) / 2;
+      ctx.fillStyle = livery.badgeBg;
+      ctx.beginPath();
+      ctx.roundRect(bx, 10, bw, 44, 12);
+      ctx.fill();
+      if (opts.isPlayer) {
+        ctx.strokeStyle = "#FFFFFF";
+        ctx.lineWidth = 4;
+        ctx.stroke();
+      }
+      ctx.fillStyle = livery.badgeText;
+      ctx.font = '800 24px system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif';
+      ctx.textAlign = "center";
+      ctx.textBaseline = "middle";
+      ctx.fillText(label, 128, 32);
+      badgeTex.needsUpdate = true;
+    }
+  }
+
+  const build: DriveCarBuild = {
+    group,
+    body,
+    steerPivots,
+    spinners,
+    flames,
+    flameMats,
+    bodyMat: (paint1 ?? new THREE.MeshPhysicalMaterial()) as THREE.MeshPhysicalMaterial,
+    shadeMat: (paint2 ?? new THREE.MeshStandardMaterial()) as THREE.MeshStandardMaterial,
+    stripeMat: new THREE.MeshBasicMaterial({ color: livery.stripe }),
+    accentMat,
+    wingMat,
+    glowMat,
+    tailMat: (brakeMat ?? new THREE.MeshBasicMaterial({ color: 0xff2438 })) as unknown as THREE.MeshBasicMaterial,
+    rimMat: rimMats[0] ?? new THREE.MeshStandardMaterial(),
+    stripeGroups: [],
+    wingGroups,
+    wheelRadius: tpl.wheelRadius * s,
+    setBrakeLight(on: boolean) {
+      if (brakeMat) brakeMat.emissiveIntensity = on ? 2.6 : 0.55;
+    },
+    setLivery(next: CarLivery, rimHex?: string) {
+      // Two-tone paint: primary panels take the body colour; secondary panels
+      // take the shade (stripeStyle "none") or the stripe colour — so the
+      // stripe picker visibly restyles the GLB car.
+      const secondary = next.stripeStyle === "none" ? next.bodyShade : next.stripe;
+      if (paint1) paint1.color.set(next.body);
+      if (paint2) paint2.color.set(secondary);
+      if (truckMat) truckMat.color.set(next.body);
+      if (rimHex) for (const r of rimMats) r.color.set(rimHex);
+      wingMat.color.set(next.wing);
+      accentMat.color.set(next.accent);
+      glowMat.color.set(next.glow);
+      neonPoolMat.color.set(next.glow);
+      const [gt, swan, duck] = wingGroups;
+      if (gt) gt.visible = next.wingStyle === "gt";
+      if (swan) swan.visible = next.wingStyle === "swan";
+      if (duck) duck.visible = next.wingStyle === "ducktail";
     },
     setFlame(intensity: number, nitro: boolean) {
       const show = intensity > 0.12;

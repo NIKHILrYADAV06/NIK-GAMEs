@@ -3,7 +3,7 @@
  * online), cache fallback when the network is gone; cache-first for static
  * assets and web fonts. Bump CACHE_VERSION when shipping breaking changes.
  */
-const CACHE_VERSION = "apex-gp-v1";
+const CACHE_VERSION = "apex-gp-v2";
 const SHELL_CACHE = `${CACHE_VERSION}-shell`;
 const RUNTIME_CACHE = `${CACHE_VERSION}-runtime`;
 

@@ -15,6 +15,7 @@ import { CarPreview } from "../components/CarPreview";
 import { cn } from "../utils/cn";
 import { DriveAudio } from "./audio";
 import { buildDriveCar, type DriveCarBuild } from "./carFactory";
+import { loadCarTemplates, type CarModelKind } from "./carModel";
 import { DriveNet, randomDriveRoomCode, type DriveNetStatus, type DrivePeerState } from "./net";
 import { DriveSim, type DriveInput, type SimRacer } from "./sim";
 import { DRIVE_TRACKS, TrackCurve, getTrackById, type DriveTrackDef } from "./tracks";
@@ -53,12 +54,19 @@ interface DriveGameProps {
   initialNet?: { code: string; host: boolean; duel: boolean; autoStart?: boolean } | null;
 }
 
-const AI_GRID = [
+const AI_GRID: Array<{
+  name: string;
+  carId: string;
+  variant: number;
+  topDelta: number;
+  modelKind?: CarModelKind;
+}> = [
   { name: "NIKHIL", carId: "venom", variant: 1, topDelta: 0.6 },
   { name: "MANAV", carId: "ultraviolet", variant: 0, topDelta: 1.9 },
   { name: "ANAND", carId: "chrome", variant: 2, topDelta: -0.6 },
   { name: "ARJUN", carId: "inferno", variant: 2, topDelta: 1.2 },
-  { name: "ZARA", carId: "solaris", variant: 1, topDelta: -1.6 },
+  // Backmarker traffic: the slowest AI drives the (unbranded) milk truck.
+  { name: "ZARA", carId: "solaris", variant: 1, topDelta: -1.6, modelKind: "truck" },
 ];
 
 function mulberry32(seed: number) {
@@ -158,6 +166,18 @@ export function DriveGame(props: DriveGameProps) {
   const carsGroupRef = useRef<THREE.Group | null>(null);
   const carMeshes = useRef(new Map<string, DriveCarBuild>());
   const carSigs = useRef(new Map<string, string>());
+
+  // Load the real GLB car models once; when they land, drop cached car sigs
+  // so every racer rebuilds from the modeled car (procedural until then).
+  useEffect(() => {
+    let live = true;
+    void loadCarTemplates().then(() => {
+      if (live) carSigs.current.clear();
+    });
+    return () => {
+      live = false;
+    };
+  }, []);
   const simRef = useRef<DriveSim | null>(null);
   const curveRef = useRef<TrackCurve | null>(null);
   const audioRef = useRef<DriveAudio | null>(null);
@@ -239,6 +259,7 @@ export function DriveGame(props: DriveGameProps) {
       let carLivery: CarLivery;
       let variant: number;
       let rim: string | null = null;
+      let modelKind: CarModelKind | undefined;
       let isPlayer = racer.isPlayer;
       if (racer.isPlayer) {
         carLivery = livery;
@@ -255,14 +276,15 @@ export function DriveGame(props: DriveGameProps) {
         carLivery = getCarById(ai.carId).livery;
         variant = ai.variant;
         name = ai.name;
+        modelKind = ai.modelKind;
       }
-      const sig = `${name}|${carLivery.body}|${carLivery.stripeStyle}|${carLivery.wingStyle}|${carLivery.glow}|${variant}|${rim ?? ""}`;
+      const sig = `${name}|${carLivery.body}|${carLivery.stripeStyle}|${carLivery.wingStyle}|${carLivery.glow}|${variant}|${rim ?? ""}|${modelKind ?? "concept"}`;
       if (carSigs.current.get(racer.id) === sig) {
         return carMeshes.current.get(racer.id) ?? null;
       }
       const old = carMeshes.current.get(racer.id);
       if (old) sceneCars.remove(old.group);
-      const build = buildDriveCar({ livery: carLivery, name, variant, rimHex: rim ?? undefined, isPlayer });
+      const build = buildDriveCar({ livery: carLivery, name, variant, rimHex: rim ?? undefined, isPlayer, modelKind });
       build.group.rotation.order = "YXZ";
       sceneCars.add(build.group);
       carMeshes.current.set(racer.id, build);
@@ -317,7 +339,9 @@ export function DriveGame(props: DriveGameProps) {
     scene.environment?.dispose();
     scene.traverse((obj) => {
       const mesh = obj as THREE.Mesh;
-      if (mesh.geometry) mesh.geometry.dispose();
+      // GLB template geometry/textures are shared by every cloned car and
+      // flagged `keep` in carModel.ts — never free them here.
+      if (mesh.geometry && !mesh.geometry.userData.keep) mesh.geometry.dispose();
       const mat = (mesh as THREE.Mesh).material as THREE.Material | THREE.Material[] | undefined;
       const disposeMat = (m: THREE.Material) => {
         const map = (m as THREE.MeshBasicMaterial).map;
@@ -1241,13 +1265,13 @@ export function DriveGame(props: DriveGameProps) {
           build.body.position.y = THREE.MathUtils.clamp(st.y, -0.06, 0.08);
           build.body.rotation.z = THREE.MathUtils.clamp(-r.steerVisual * 0.035, -0.05, 0.05);
         }
-        for (const spin of build.spinners) spin.rotation.x += (r.speed * dt) / 0.34;
+        for (const spin of build.spinners) spin.rotation.x += (r.speed * dt) / (build.wheelRadius || 0.34);
         for (const pivot of build.steerPivots) pivot.rotation.y = -r.steerVisual * 0.4;
         const isNitroCar = r.isPlayer && s.nitroActive;
         const flameI = Math.min(1.5, Math.max(0, (input.throttle > 0.5 && r.speed < r.topSpeed * 0.98 ? 0.55 : 0.12) + (isNitroCar ? 1 : 0) + Math.max(0, accel) * 0.03));
         build.setFlame(r.isPlayer ? flameI : Math.min(0.8, flameI * 0.8), isNitroCar);
         const braking = r.isPlayer ? input.brake > 0.2 : accel < -4;
-        build.tailMat.color.setHex(braking ? 0xffd7dd : 0xff2438);
+        build.setBrakeLight(braking);
         // Particles
         if (r.isPlayer && s.nitroActive && r.speed > 8) {
           emitParticles(pose.x - pose.tx * 2.5, 0.5, pose.z - pose.tz * 2.5, 2, nitroColor, 2.5, 0.8, 0.4);
